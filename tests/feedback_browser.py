@@ -1,5 +1,7 @@
 """Interactive integration against an isolated copy of the real application, without external calls."""
 import asyncio
+import time
+import base64
 import hashlib
 import json
 import os
@@ -55,8 +57,8 @@ async def main():
                         await r.fulfill(status=res.status,headers=dict(res.headers),body=await res.read())
                     return
                 errors.append('Unexpected network request');await r.abort()
-            async def page(width):
-                p=await b.new_page(viewport={'width':width,'height':826},service_workers='block')
+            async def page(width,mobile=False):
+                p=await b.new_page(viewport={'width':width,'height':826},is_mobile=mobile,has_touch=mobile,service_workers='block')
                 p.set_default_timeout(6500)
                 await p.route('**/*',route)
                 p.on('pageerror',lambda e:errors.append(str(e)[:100]))
@@ -70,6 +72,7 @@ async def main():
                 await p.goto(ORIGIN+'/')
                 await p.wait_for_selector('.trial-light[data-state=ready]')
                 await check(p,'front')
+                screenshot=await p.screenshot()
                 await p.fill('#q','Do not attach this private question')
                 async def submit(trigger,option,txt=''):
                     await p.click(trigger)
@@ -84,11 +87,30 @@ async def main():
                 assert await p.inner_text('.fb-error')
                 await p.click('[data-tag=field]')
                 await p.fill('#fb-text',msg)
+                # Exercise native Paste in a headless test browser with a public, empty screenshot.
+                await p.context.grant_permissions(['clipboard-read','clipboard-write'],origin=ORIGIN)
+                await p.evaluate("""async b=>{
+                  const bin=Uint8Array.from(atob(b),x=>x.charCodeAt(0));
+                  await navigator.clipboard.write([new ClipboardItem({'image/png':new Blob([bin],{type:'image/png'})})])
+                }""",base64.b64encode(screenshot).decode('ascii'))
+                await p.focus('#fb-text')
+                await p.keyboard.press('Control+v')
+                await p.wait_for_selector('.fb-tile img')
+                assert await p.input_value('#fb-text')==msg
+                assert all(x!='/feedback/submit'for x,_ in requests)
+                await p.click('.fb-tile button:first-child')
+                await p.wait_for_selector('.fb-zoom img')
+                await p.keyboard.press('Escape')
                 await check(p,'dialog')
                 await p.click('.fb-go');await p.wait_for_selector('.fb-success')
                 assert '已加赠' in await p.inner_text('.fb-success')
                 assert not any('private question' in str(v) for k,v in requests)
                 await p.click('.fb-go');assert 'private question' in await p.input_value('#q')
+                await p.click('[data-trial-button]')
+                assert '今日 3 + 加赠 1' in await p.inner_text('.trial-credit')
+                await check(p,'one-reward')
+                await p.keyboard.press('Escape')
+                trial.db.clock=lambda: time.time()+125
                 await p.fill('#q','2025年厦门岛内每个月的降雨量是多少？')
                 await p.click('#ask .submit')
                 assert '已加赠'in await submit('[data-mood=good]',None)
@@ -101,18 +123,57 @@ async def main():
                 await p.click('.fb-go')
                 await p.click('[data-trial-button]')
                 assert '6 次' in await p.inner_text('[data-choice=high]')
+                await p.click('.trial-batches summary')
+                assert await p.locator('.trial-batches>div').count()>=2
                 await check(p,'benefits')
                 await p.keyboard.press('Escape')
+                phone=await page(360,True)
+                await phone.goto(ORIGIN+'/feedback.html')
+                await phone.wait_for_selector('#fb-add')
+                file={'name':'private.png','mimeType':'image/png','buffer':screenshot}
+                second={'name':'album.png','mimeType':'image/png','buffer':await phone.screenshot()}
+                await phone.set_input_files('#fb-files',dict(file,buffer=b'invalid'))
+                await phone.wait_for_selector('.fb-error:not(:empty)')
+                assert not await phone.locator('.fb-tile').count()
+                async with phone.expect_file_chooser() as picker:
+                    await phone.click('#fb-add')
+                selected=await picker.value
+                assert selected.is_multiple()
+                await selected.set_files([file,second,file,second])
+                await phone.wait_for_selector('.fb-tile:nth-child(3)')
+                await phone.wait_for_selector('.fb-go:enabled')
+                assert '最多 3' in await phone.inner_text('.fb-error')
+                await phone.locator('.fb-remove').first.click()
+                assert await phone.locator('.fb-tile').count()==2
+                await check(phone,'mobile-images')
+                await phone.click('.fb-go')
+                await phone.wait_for_selector('.fb-success')
+                assert '已加赠' in await phone.inner_text('.fb-success')
+                assert len(requests[-1][1]['value']['images'])==2
+                assert 'private.png' not in str(requests[-1])
+                await phone.close()
                 await a.goto(ORIGIN+'/manage.html');assert not await a.is_visible('#inbox')
                 await a.set_input_files('#key',out/'other.key')
                 await a.wait_for_selector('#alert:not(:empty)')
                 assert not await a.is_visible('#inbox')
                 await a.set_input_files('#key',out/'test.key')
                 await a.wait_for_selector('#cards article')
-                assert await a.locator('#cards article').count()==4
+                assert await a.locator('#cards article').count()==5
                 assert msg in await a.inner_text('#cards')
                 assert not await a.locator('article p b').count()
+                assert await a.locator('.photos img').count()==3
+                await a.wait_for_function("()=>[...document.querySelectorAll('.photos img')].every(i=>i.naturalWidth>0)")
                 await check(a,'inbox')
+                await a.locator('[data-row="5"] [data-photo="0"]').click()
+                await a.wait_for_selector('#photo-stage img')
+                assert await a.eval_on_selector('#photo-stage img','el=>el.naturalWidth')==360
+                await a.click('#next-img');await a.wait_for_selector('#photo-stage img')
+                assert await a.eval_on_selector('#photo-stage img','el=>el.naturalWidth')==390
+                await a.click('#zoom-img');await a.wait_for_selector('#photo-stage.full')
+                await check(a,'large-picture')
+                await a.keyboard.press('ArrowLeft');await a.wait_for_selector('#photo-stage img')
+                await a.click('#close-img')
+                assert not await a.locator('#photo-stage img').count()
                 await a.select_option('#category','field');assert await a.locator('#cards article').count()==1
                 await a.click('[data-award="1"]')
                 await a.fill('#amount','7');await a.click('#dialog button[type=submit]')
@@ -127,7 +188,7 @@ async def main():
                 await check(a,'grant')
                 await a.click('#dialog button[type=submit]');await a.wait_for_selector('dialog code')
                 code=await a.inner_text('dialog code')
-                await a.click('dialog button:last-child')
+                await a.click('#dialog button:last-child')
                 await p.click('[data-trial-button]');await p.click('[data-choice=redeem]')
                 await p.fill('.fb-form input',code);await p.click('.fb-go')
                 await p.wait_for_selector('.fb-success');await p.click('.fb-go')
@@ -150,7 +211,7 @@ async def main():
                     await p.set_viewport_size({'width':width,'height':780})
                     await check(p,'finder-'+str(width))
                 assert not errors,errors
-                print('OK: private access, four submissions, three rewards, redemption, direct grant, revoke, source and layout.')
+                print('OK: paste, mobile picker, preview, remove, image-only send, owner gallery, bonus, issue, redeem, revoke, layout.')
             except Exception:
                 print('Page errors:',errors)
                 for tab in [p,a]:

@@ -40,3 +40,17 @@ body[data-feedback-page] .fb-head a{font-size:13px}
 @media(max-width:415px){.topline:has(.fb-top) #nav{gap:9px}.topline .fb-top{margin-left:10px;min-width:22px}.brand svg{width:30px}}
 @media(max-width:380px){.topline:has(.fb-top) .brand span{display:none}}
 @media(max-width:335px){.topline:has(.fb-top) #nav{gap:8px;font-size:12px}.fb-form{padding:14px}.fb-options button{padding:6px}.fb-rate span{width:100%}}
+
+.fb-add-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:4px 0 9px}
+.fb-add-row button{color:var(--blue);gap:5px;padding:4px 1px;font-size:14px;min-height:35px}
+.fb-add-row span{font-size:12px;color:var(--sub)}
+.fb-images{display:flex;gap:12px;flex-wrap:wrap;margin:13px 0 2px}
+.fb-images:empty,.fb-body input[type=file]{display:none}
+.fb-tile{position:relative}
+.fb-tile button:first-child{padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in}
+.fb-tile img{display:block;width:72px;height:64px;object-fit:cover}
+.fb-tile .fb-remove{position:absolute;border-radius:50%;background:#19364a;color:#fff;top:-8px;right:-8px;border:2px solid white;width:25px;height:25px;line-height:1;font-size:17px;padding:0}
+dialog.fb-zoom{border:0;border-radius:10px;position:fixed;padding:0;max-width:96vw;max-height:94dvh;overflow:auto;background:white}
+dialog.fb-zoom::backdrop{background:#102639b8}
+.fb-zoom img{max-width:95vw;max-height:90dvh;display:block;object-fit:contain;cursor:zoom-out}
+.fb-zoom button{position:absolute;top:8px;right:8px;background:#14334edb;color:white;border-radius:50%;width:36px;height:36px;font-size:23px}

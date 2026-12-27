@@ -29,3 +29,9 @@ dialog.trial-disclosure{padding:22px;width:min(425px,calc(100vw - 28px));backgro
 .trial-switch:hover{background:var(--tint)}
 @media(max-width:980px){.trial-button{gap:4px;font-size:13px}.trial-button small{display:none}.trial-button:has([data-state=paused],[data-state=budget],[data-state=offline],[data-state=exhausted],[data-state=daily],[data-state=busy]) span[data-trial-name]{display:none}.trial-button:has([data-state=paused],[data-state=budget],[data-state=offline],[data-state=exhausted],[data-state=daily],[data-state=busy]) small{display:block;color:var(--alert)}}
 @media(max-width:410px){.bar:has(.trial-button){gap:4px}.trial-button{padding-inline:1px;gap:4px}.bar .trial-button svg{width:11px}.bar:has(.trial-button) .submit{padding-inline:9px}}
+
+.trial-panel .trial-credit{font-size:13px;font-variant-numeric:tabular-nums;padding:7px 9px;line-height:1.55}
+.trial-batches summary{cursor:pointer;min-height:24px;line-height:24px}
+.trial-batches>div{display:flex;justify-content:space-between;gap:8px;margin:4px 0}
+.trial-batches[open]{max-height:150px;overflow:auto}
+@media(max-width:340px){.trial-panel .trial-credit{font-size:12px;padding:6px}}

@@ -2,6 +2,9 @@
 import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
+import io
+from PIL import Image
+from unittest.mock import patch
 from pathlib import Path
 import secrets
 import sqlite3
@@ -185,6 +188,64 @@ class CreditTests(unittest.TestCase):
         recovered=Ledger(other,clock=lambda:self.now)
         self.assertEqual(recovered.status('a')['daily']['high'],2)
 
+    def picture(self,size=(280,182)):
+        out=io.BytesIO()
+        img=Image.new('RGB',size,'navy')
+        meta=Image.Exif()
+        meta[0x010e]='DO_NOT_EXPORT_THIS_COMMENT'
+        img.save(out,'JPEG',exif=meta)
+        return base64.b64encode(out.getvalue()).decode('ascii')
+
+    def test_private_images_and_rerun(self):
+        item=dict(comment(),rating='',images=[self.picture(),self.picture((240,200))])
+        self.box.submit('a','campus',item)
+        self.assertTrue(self.box.submit('a','campus',item)['repeated'])
+        self.assertEqual(self.bonus()['remaining'],1)
+        listing=self.admin('list')['items'][0]
+        self.assertEqual(len(listing['previews']),2)
+        self.assertNotIn('images',listing)
+        self.assertNotIn('previews',self.db.status('a'))
+        req=signed(self.owner,'image',id=1,slot=1)
+        with self.assertRaisesRegex(Denied,'denied'):
+            self.box.manage(dict(req,body=req['body'].replace('"slot": 1','"slot": 0')))
+        value=self.box.manage(req)['image']
+        decoded=base64.b64decode(value)
+        with Image.open(io.BytesIO(decoded)) as im:
+            self.assertEqual((im.size,im.format),((240,200),'WEBP'))
+            self.assertFalse(im.getexif())
+        self.assertNotIn(b'DO_NOT_EXPORT_THIS_COMMENT',decoded)
+        self.assertNotIn(value[:40].encode(),self.path.read_bytes())
+        self.assertNotIn(listing['previews'][0][:40].encode(),self.path.read_bytes())
+        with self.assertRaisesRegex(Denied,'image'):
+            self.admin('image',id=1,slot=2)
+        with self.assertRaisesRegex(Denied,'denied'):
+            self.box.manage(req)
+
+    def test_invalid_or_excessive_images_do_not_record_or_pay(self):
+        img=self.picture()
+        for images in [[img,'not a picture'],[img]*4,'file',[None],['A'*310000],
+                       [self.picture((2561,35))], [base64.b64encode(b'<svg/>').decode()]]:
+            with self.assertRaises(Denied):
+                self.box.submit('a','n',dict(comment(),images=images))
+        with patch('feedback.INBOX_CAPACITY',1):
+            with self.assertRaisesRegex(Denied,'image_space'):
+                self.box.submit('a','n',dict(comment(),images=[img]))
+        self.assertEqual(self.bonus()['remaining'],0)
+        self.assertEqual(self.admin('list')['total'],0)
+        self.post()
+        self.assertEqual(self.bonus()['remaining'],1)
+
+    def test_expiry_groups_track_unspent_credits(self):
+        self.post()
+        self.post()
+        self.now+=120
+        self.post()
+        self.assertEqual([b[1]for b in self.bonus()['expiries']],[2,1])
+        for _ in range(4):self.use()
+        self.assertEqual([b[1]for b in self.bonus()['expiries']],[1,1])
+        self.now+=7*DAY-119
+        self.assertEqual([b[1]for b in self.bonus()['expiries']],[1])
+
 class EndpointTests(unittest.IsolatedAsyncioTestCase):
     async def test_api_permissions(self):
         with tempfile.TemporaryDirectory() as t:
@@ -201,7 +262,7 @@ class EndpointTests(unittest.IsolatedAsyncioTestCase):
                 body={'client':who,'session':auth['session'],'value':comment('test message')}
                 await send('/feedback/submit',body,403,'https://example.org')
                 await send('/feedback/submit',dict(body,session='bad'),400)
-                for op in ['list','create','award','revoke','mark']:
+                for op in ['list','create','award','revoke','mark','image']:
                     await send('/feedback/owner',dict(body,op=op),403)
                 first=await send('/feedback/submit',body)
                 self.assertNotIn('test message',json.dumps(first))

@@ -4,7 +4,7 @@
 
 **[打开鹭问](https://garrykin-luwen.ms.show/)**　[课程与项目](https://garrykin-luwen.ms.show/course/)　[意见反馈](https://garrykin-luwen.ms.show/feedback.html)　[下载安装包](https://github.com/GarryKin824/research-database-catalog/releases/latest)
 
-网页版可以直接试用，也可以接入个人模型。每次反馈送 1 次深度思考，每天最多 3 次，7 天内有效。请在常用浏览器提交。
+网页版可以直接试用，也可以接入个人模型。反馈时可以粘贴截图或从相册选图。每次反馈送 1 次深度思考，每天最多 3 次，7 天内有效。请在常用浏览器提交。
 
 ## 安装到 AI 工具
 

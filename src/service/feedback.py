@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import hmac
+import io
 import json
 import re
 import secrets
@@ -9,6 +10,7 @@ import time
 import unicodedata
 from pathlib import Path
 
+from PIL import Image, ImageOps
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, utils
@@ -43,8 +45,47 @@ def bounded(value, maximum):
     return value.strip()
 
 
+IMAGE_LIMIT = 224 * 1024
+INBOX_CAPACITY = 512 * 1024 * 1024
+
+
+def prepare_image(encoded):
+    """Allow only bounded still rasters. Re-encode pixels without file metadata."""
+    if not isinstance(encoded,str) or len(encoded) > 4*((IMAGE_LIMIT+2)//3):
+        raise Denied('image_size')
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if not raw or len(raw) > IMAGE_LIMIT:
+            raise Denied('image_size')
+        with Image.open(io.BytesIO(raw), formats=('WEBP','JPEG','PNG')) as im:
+            w,h=im.size
+            if max(w,h)>2560 or w*h>4608000:
+                raise Denied('image_size')
+            if getattr(im,'is_animated',False):
+                raise Denied('image')
+            im.load()
+            im = ImageOps.exif_transpose(im)
+            picture = Image.new('RGB',im.size,'white')
+            if 'A' in im.getbands() or 'transparency' in im.info:
+                layer=im.convert('RGBA')
+                picture.paste(layer,mask=layer.getchannel('A'))
+            else:
+                picture.paste(im.convert('RGB'))
+        buf = io.BytesIO()
+        picture.save(buf,format='WEBP',quality=92,method=3)
+        if buf.tell()>512*1024:
+            raise Denied('image_size')
+        preview=io.BytesIO()
+        picture=ImageOps.fit(picture,(200,148),method=Image.Resampling.LANCZOS)
+        picture.save(preview,format='WEBP',quality=68)
+        return (base64.b64encode(buf.getvalue()).decode('ascii'),
+                base64.b64encode(preview.getvalue()).decode('ascii'))
+    except (OSError, ValueError, TypeError, SyntaxError, Image.DecompressionBombError, OverflowError, RuntimeError):
+        raise Denied('image') from None
+
+
 def validate(item):
-    if not isinstance(item, dict) or set(item) != {'id', 'rating', 'area', 'tags', 'text', 'source'}:
+    if not isinstance(item, dict) or set(item)-{'images'} != {'id', 'rating', 'area', 'tags', 'text', 'source'}:
         raise Denied('invalid')
     if not valid_id(item['id']) or bounded(item['rating'], 12) not in RATINGS or bounded(item['area'], 20) not in AREAS:
         raise Denied('invalid')
@@ -56,7 +97,10 @@ def validate(item):
     source = bounded(item['source'], 128)
     if SECRET.search(msg+' '+source) or re.search(r'(?i)\bLW-(?:[A-Z2-7]{4}-){5}[A-Z2-7]{4}', msg):
         raise Denied('sensitive')
-    if not (item['rating'].strip() or tags or re.search(r'[\w\u2600-\u27bf\U0001f300-\U0001faff]', msg)):
+    images=item.get('images',[])
+    if not isinstance(images,list) or len(images)>3:
+        raise Denied('image')
+    if not (images or item['rating'].strip() or tags or re.search(r'[\w\u2600-\u27bf\U0001f300-\U0001faff]', msg)):
         raise Denied('empty')
     return dict(text=msg, tags=tags, area=item['area'].strip(), source=source, rating=item['rating'].strip())
 
@@ -75,6 +119,9 @@ class Inbox:
             CREATE INDEX IF NOT EXISTS feedback_received ON feedback(received);
             CREATE INDEX IF NOT EXISTS feedback_person ON feedback(visitor,received);
             CREATE INDEX IF NOT EXISTS feedback_network ON feedback(net,received);
+            CREATE TABLE IF NOT EXISTS feedback_images(
+                feedback_id INTEGER NOT NULL REFERENCES feedback(id), slot INTEGER NOT NULL,
+                content BLOB NOT NULL, PRIMARY KEY(feedback_id,slot));
             CREATE TABLE IF NOT EXISTS admin_requests (nonce TEXT PRIMARY KEY, issued INTEGER NOT NULL);
             """)
 
@@ -87,6 +134,12 @@ class Inbox:
 
     def submit(self, visitor, net, item):
         content = validate(item)
+        images=[]
+        for slot,raw in enumerate(item.get('images',[])):
+            full,thumb=prepare_image(raw)
+            content.setdefault('previews',[]).append(thumb)
+            aad='feedback-image:'+visitor+':'+item['id']+':'+str(slot)
+            images.append(self.seal(full,aad))
         now = int(self.ledger.clock())
         with self.ledger.transaction() as db:
             db.execute("UPDATE feedback SET net='' WHERE received<? AND net!=''", (now-DAY,))
@@ -100,9 +153,15 @@ class Inbox:
                 if db.execute(f'SELECT COUNT(*) FROM feedback WHERE {column}=? AND received>?',
                               (group, now-600)).fetchone()[0] >= maximum:
                     raise Denied('rapid')
+            if images:
+                used=db.execute('SELECT COALESCE(SUM(length(content)),0) FROM feedback_images').fetchone()[0]
+                if used+sum(map(len,images))>INBOX_CAPACITY:
+                    raise Denied('image_space')
             rid = db.execute("""INSERT INTO feedback(received,visitor,net,operation,content)
                               VALUES(?,?,?,?,?)""", (now, visitor, net, item['id'],
                               self.seal(content, visitor+item['id']))).lastrowid
+            db.executemany('INSERT INTO feedback_images(feedback_id,slot,content) VALUES(?,?,?)',
+                           [(rid,i,payload) for i,payload in enumerate(images)])
             reward = self.ledger.earned(db, visitor, now) < REWARD_MAX
             if reward:
                 self._grant(db, now, visitor, 'feedback', rid, 'extra', 1, 7)
@@ -172,6 +231,16 @@ class Inbox:
             if op=='list':
                 before=number(req.get('before',0),0,2**52)
                 return self.listing(db,now,before,req.get('kind','messages'))
+            if op=='image':
+                rid=number(req.get('id'),1,2**52)
+                slot=number(req.get('slot'),0,2)
+                row=db.execute("""SELECT f.visitor,f.operation,i.content FROM feedback_images i
+                                  JOIN feedback f ON f.id=i.feedback_id
+                                  WHERE i.feedback_id=? AND i.slot=?""",(rid,slot)).fetchone()
+                if not row:
+                    raise Denied('image')
+                aad='feedback-image:'+row[0]+':'+row[1]+':'+str(slot)
+                return {'image':self.open(row[2],aad)}
             if op=='mark':
                 rid=number(req.get('id'),1,2**52)
                 db.execute('UPDATE feedback SET done=? WHERE id=?',(number(req.get('done'),0,1),rid))

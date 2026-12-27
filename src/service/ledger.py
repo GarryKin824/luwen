@@ -118,7 +118,14 @@ class Ledger:
             elif kind=='daily' and amount>=limits['high']:
                 limits['high']=amount
                 daily_until=expires
-        bonus=dict(earned=self.earned(db,uid,now),cap=REWARD_MAX,
+        # Group by the minute shown to students. Charging still uses the exact expiry.
+        batches={}
+        for _,expiry,count,_ in available:
+            minute=expiry//60
+            if minute not in batches:
+                batches[minute]=[expiry,0]
+            batches[minute][1]+=count
+        bonus=dict(earned=self.earned(db,uid,now),cap=REWARD_MAX,expiries=list(batches.values()),
                    remaining=sum(r[2] for r in available),
                    nextExpiry=available[0][1] if available else 0,
                    ownerExtra=sum(r[2] for r in available if r[3]!='feedback'),

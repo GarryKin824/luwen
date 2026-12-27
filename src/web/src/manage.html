@@ -34,6 +34,18 @@ dialog{color:inherit;width:min(410px,100% - 28px);padding:24px;border:0;border-r
 dialog label{font-size:14px}dialog select,dialog input{width:100%;margin-top:5px}dialog code{font:15px/1.8 monospace;display:block;padding:10px;background:#f2f6f7;overflow-wrap:anywhere;user-select:all}
 #pager{margin-top:16px}.danger{color:#982d26}
 @media(max-width:600px){header>div,main{width:calc(100% - 28px)}.brand{font-size:21px}.brand svg{width:28px}.brand span{margin-left:3px;padding-left:9px;font-size:13px}#gate{padding:24px}main{padding-top:22px}h1{font-size:22px}article{padding:15px 14px}#filter input{flex-basis:100%}#filter select{flex:1}input,select{font-size:16px}header .bar{gap:0}header button{padding:6px 7px}.meta{gap:6px}article p{font-size:15px}}
+article .photos{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 2px}
+article .photos button{padding:0;border-radius:8px;overflow:hidden;cursor:zoom-in;line-height:0}
+.photos img{width:100px;height:74px;object-fit:cover;display:block}
+#picture{width:min(96vw,1160px);max-width:96vw;max-height:94dvh;padding:0;overflow:hidden;border-radius:12px}
+#picture::backdrop{background:#0c1c2cba}
+#picture .row{padding:9px 12px;gap:6px;border-bottom:1px solid var(--line)}
+#picture h2{font-size:14px}
+#photo-stage{height:min(78dvh,850px);display:grid;place-items:center;background:#edf1f4;overflow:auto}
+#photo-stage img{display:block;max-width:100%;max-height:min(78dvh,850px);object-fit:contain;cursor:zoom-in}
+#photo-stage.full{display:block}
+#photo-stage.full img{margin:auto;max-width:none;max-height:none;cursor:zoom-out}
+@media(max-width:530px){article .photos{gap:6px}.photos img{width:68px;height:59px}#picture .row{padding:7px}#picture button{font-size:13px;padding:6px}#picture .bar{gap:4px}#picture h2{font-size:13px}}
 </style></head>
 <body>
 <header><div><a class="brand" href="./" aria-label="返回鹭问"><svg viewBox="0 0 48 42" aria-hidden="true"><path fill="currentColor" d="M1 12c10-1 17 2 23 10C27 11 33 5 44 2c-7 5-12 11-14 19l6-4c2-1 4-1 6 0l5 1-6 1c-7 4-7 9-13 10L7 32l9-5C13 20 8 15 1 12ZM8 36l19-3v2L8 38Z"/></svg>鹭问<span>反馈管理</span></a><div id="actions" class="bar" hidden><button class="plain" id="reload">刷新</button><button id="exit">退出</button></div></div></header>
@@ -49,6 +61,10 @@ dialog label{font-size:14px}dialog select,dialog input{width:100%;margin-top:5px
 <div id="filter"><input type="search" id="q" autocomplete="off" aria-label="搜索本页反馈" placeholder="搜索本页意见、来源或编号"><select id="state" aria-label="按处理状态筛选"></select><select id="category" aria-label="按问题筛选"></select></div>
 <div id="cards"></div><div id="pager" class="row"><small id="page"></small><div class="bar"><button id="back">上一页</button><button id="next">下一页</button></div></div>
 </section></main>
+<dialog id="picture" aria-labelledby="photo-label">
+<div class="row"><h2 id="photo-label">反馈图片</h2><div class="bar"><button id="prev-img" aria-label="上一张">←</button><button id="next-img" aria-label="下一张">→</button><button id="zoom-img">放大</button><button id="close-img">关闭</button></div></div>
+<div id="photo-stage" role="status"></div>
+</dialog>
 <dialog id="dialog" aria-labelledby="heading"></dialog>
 <script>
 'use strict';
@@ -60,7 +76,7 @@ const time=t=>new Date((t+28800)*1000).toISOString().slice(0,16).replace('T',' '
 const hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
 let key=null,data,mode='messages',pages=[0],tracker=0,idle;
 function lock(){
- key=data=null;tracker++;clearTimeout(idle);dialog.close();dialog.replaceChildren();
+ clearPhoto();key=data=null;tracker++;clearTimeout(idle);dialog.close();dialog.replaceChildren();
  $('inbox').hidden=$('actions').hidden=true;$('gate').hidden=false;$('q').value='';
  for(const id of ['cards','status','stats','alert','page'])$(id).replaceChildren();
  $('login').disabled=false;mode='messages';pages=[0];
@@ -115,6 +131,7 @@ function render(){
      <span class="label ${x.rating==='poor'?'alert':x.rating==='fair'?'quiet':''}">${moods[x.rating]||'意见'}</span>
      <b>${safe([areas[x.area],x.source].filter(Boolean).join(' · '))}</b>${x.tags.map(t=>tags[t]).join(' · ')}</div><small>#${x.id}　${time(x.at)}</small></div>
      ${x.text?' <p>'+safe(x.text)+'</p>':''}
+     ${x.previews?.length?`<div class="photos">${x.previews.map((src,i)=>`<button type="button" data-photo="${i}" aria-label="查看第 ${i+1} 张图片"><img src="data:image/webp;base64,${safe(src)}" alt="反馈截图 ${i+1}" loading="lazy"></button>`).join('')}</div>`:''}
      <footer class="row"><small>${x.done?'已处理':'待处理'}　${x.reward?'提交奖励 +1':'当日奖励已领满'}${x.grant?(x.revoked?'　加赠已撤销':'　已加赠 #'+x.grant):''}</small>
        <div class="bar"><button class="plain" data-mark="${x.id}">${x.done?'恢复待处理':'标为已处理'}</button>
        ${x.grant?'':`<button data-award="${x.id}">给 TA 加赠</button>`}</div></footer></article>`;
@@ -190,10 +207,50 @@ function form(id=0,revoke=false){
  dialog.showModal();
 }
 async function copy(code,b){try{await navigator.clipboard.writeText(code);b.textContent='已复制'}catch{b.textContent='请选中复制'}}
+let currentPhoto=null, photoTicket=0;
+const viewer=$('picture'), stageBox=$('photo-stage');
+function clearPhoto(){
+ photoTicket++;currentPhoto=null;stageBox.replaceChildren();
+ if(viewer.open)viewer.close();
+}
+async function viewPhoto(item,slot){
+ if(!key||!item?.previews?.[slot])return;
+ const my=++photoTicket;
+ currentPhoto={item,slot};
+ $('photo-label').textContent='截图 '+(slot+1)+' / '+item.previews.length;
+ $('prev-img').disabled=slot===0;
+ $('next-img').disabled=slot===item.previews.length-1;
+ $('zoom-img').disabled=true;$('zoom-img').textContent='放大';
+ stageBox.classList.remove('full');stageBox.textContent='正在读取图片…';
+ if(!viewer.open)viewer.showModal();
+ try{
+   const res=await request('image',{id:item.id,slot});
+   if(!key||!viewer.open||my!==photoTicket)return;
+   const img=new Image();img.alt='反馈 #'+item.id+' 截图 '+(slot+1);
+   img.src='data:image/webp;base64,'+res.image;
+   await img.decode();
+   if(!key||!viewer.open||my!==photoTicket)return;
+   stageBox.replaceChildren(img);stageBox.scrollTo(0,0);
+   $('zoom-img').disabled=false;
+   img.onclick=()=>$('zoom-img').click();
+ }catch{if(my===photoTicket)stageBox.textContent='未能读取图片，请关闭后重试。'}
+}
+$('zoom-img').onclick=()=>{
+ const img=stageBox.querySelector('img');if(!img)return;
+ const width=img.clientWidth,large=stageBox.classList.toggle('full');
+ img.style.width=large?Math.max(img.naturalWidth,width*2)+'px':'';
+ $('zoom-img').textContent=large?'适应窗口':'放大';stageBox.scrollTo(0,0);
+};
+$('close-img').onclick=clearPhoto;
+viewer.onclose=()=>{if(!viewer.open)clearPhoto()};
+$('prev-img').onclick=()=>viewPhoto(currentPhoto.item,currentPhoto.slot-1);
+$('next-img').onclick=()=>viewPhoto(currentPhoto.item,currentPhoto.slot+1);
+viewer.onkeydown=e=>{if(e.key==='ArrowLeft')$('prev-img').click();if(e.key==='ArrowRight')$('next-img').click()};
 $('create').onclick=()=>form();
 $('cards').onclick=async e=>{
  const b=e.target.closest('button');if(!b||!data)return;
  const it=data.items.find(x=>x.id===Number(b.closest('article').dataset.row));if(!it)return;
+ if(b.dataset.photo!==undefined)return viewPhoto(it,Number(b.dataset.photo));
  if(b.dataset.copy)return copy(it.code,b);
  if(b.dataset.revoke)return form(it.id,true);
  if(b.dataset.award)return form(it.id);

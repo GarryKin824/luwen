@@ -19,6 +19,7 @@ from policy import checked_packet, valid_id
 
 ORIGIN = 'https://garrykin-luwen.ms.show'
 MAX_BODY = 256 * 1024
+FEEDBACK_BODY = 960 * 1024
 COMMON = {'Cache-Control': 'no-store, private', 'Vary':'Origin',
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
           'Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'",
@@ -81,6 +82,7 @@ class Trial:
         self.trust_edge=trust_edge
         self.provider=provider
         self.inbox=Inbox(db,self.salt,verify_key())
+        self.image_slots=asyncio.Semaphore(2)
         self.burst=Burst()
         self.session=None
 
@@ -116,11 +118,11 @@ class Trial:
         net=self.fingerprint('net',address(req,self.trust_edge))
         if not self.burst.accept(net,generate):
             return response({'error':'rapid'},429)
-        size=MAX_BODY if generate else 10000 if submission else 2048 if owner else 512 if redeem else 160
+        size=MAX_BODY if generate else FEEDBACK_BODY if submission else 2048 if owner else 512 if redeem else 160
         if req.content_length is None or not 0<req.content_length<=size:
             return response({'error':'large'},413)
         try:
-            blob=await asyncio.wait_for(req.read(),timeout=12)
+            blob=await asyncio.wait_for(req.read(),timeout=35 if submission else 12)
             obj=json.loads(blob.decode('utf-8'))
             if owner:
                 return response(self.inbox.manage(obj))
@@ -144,8 +146,13 @@ class Trial:
             if submission or redeem:
                 if set(obj)!={'client','session','value'}:
                     raise Denied('invalid')
-                result=(self.inbox.submit(uid,net,obj['value']) if submission else
-                        self.inbox.redeem(uid,obj['value']))
+                if submission:
+                    if self.image_slots.locked():
+                        raise Denied('busy')
+                    async with self.image_slots:
+                        result=await asyncio.to_thread(self.inbox.submit,uid,net,obj['value'])
+                else:
+                    result=self.inbox.redeem(uid,obj['value'])
                 return response({'result':result,'status':self.db.status(uid)})
             packet, maximum=checked_packet(obj)
             call=self.db.reserve(uid,net,obj['job'],obj['level'],obj['stage'],maximum)
@@ -200,7 +207,7 @@ class Trial:
         return res
 
     def application(self):
-        app=web.Application(client_max_size=MAX_BODY)
+        app=web.Application(client_max_size=FEEDBACK_BODY)
         app.cleanup_ctx.append(self.start)
         async def home(req):
             return web.Response(headers=COMMON,text='鹭问 · 共享试用服务。请从 https://garrykin-luwen.ms.show/ 进入。')

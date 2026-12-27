@@ -35,13 +35,21 @@ function createSharedTrial(hooks) {
  function credits(){
    const c=extra();if(!c)return '';
    const hints=[];
-   if(infinite())hints.push('个人不限次至 '+when(c.unlimitedUntil));
-   if(c.dailyUntil>clock())hints.push('每日深度 '+status.limits.high+' 次至 '+when(c.dailyUntil));
+   const stamp=t=>{
+     const date=new Date((t+28800)*1000);
+     return (date.getUTCMonth()+1)+'/'+date.getUTCDate()+' '+date.toISOString().slice(11,16);
+   };
+   if(infinite())hints.push('不限次至 '+stamp(c.unlimitedUntil));
+   else if(c.dailyUntil>clock())hints.push('深度每天 '+status.limits.high+' 次至 '+stamp(c.dailyUntil));
    if(c.remaining){
-     hints.push('深度加赠 '+c.remaining+' 次，'+(c.remaining>1?'最早 ':'')+when(c.nextExpiry)+' 到期');
-     if(!infinite())hints.push('先用每日次数，再用加赠次数。');
+     const n='加赠 '+c.remaining;
+     const mix=infinite()?n:'今日 '+status.daily.high+' + '+n;
+     const batch=Array.isArray(c.expiries)?c.expiries.filter(b=>Array.isArray(b)&&b.length===2&&b.every(Number.isSafeInteger)):[];
+     if(batch.length>1){
+       hints.push(`<details class="trial-batches"><summary>${mix} · 分批到期</summary>${batch.map(([t,k])=>`<div><span>${k} 次</span><span>${stamp(t)} 到期</span></div>`).join('')}</details>`);
+     }else hints.push(mix+'（'+(!batch.length&&c.remaining>1?'最早 ':'')+stamp(c.nextExpiry)+' 到期）');
    }
-   return hints.length?'<p class="trial-credit">'+hints.join('<br>')+'</p>':'';
+   return hints.length?'<div class="trial-credit">'+hints.join('<br>')+'</div>':'';
  }
  function state(){
    if(!status)return 'checking';
@@ -157,10 +165,12 @@ function createSharedTrial(hooks) {
     <p class="trial-muted trial-model"><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer" aria-label="DeepSeek V4.1 Flash 1214 官方模型说明">DeepSeek V4.1 Flash 1214</a></p>
     ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${k===level}">
       <span>${full[k]}</span><span>${allowance(k)}</span>${k===level?icon('check',15):'<i></i>'}</button>`).join('')}
-    ${credits()}<p class="trial-muted">每日次数按本浏览器计，北京时间 0 点重置。</p>
+    ${credits()}<p class="trial-muted">每日次数 0 点重置（北京时间）</p>
     ${!infinite()&&status?.daily&&left('high')===0&&extra()?.earned<extra()?.cap?'<button class="trial-get" data-choice="reward">反馈使用体验，领 1 次深度思考 →</button>':''}
     ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,status?.retryAt)}</p>`:''}
     <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button><button type="button" data-choice="redeem">使用激活码</button></div>`;
+   const batches=menu.querySelector('.trial-batches');
+   if(batches)batches.ontoggle=position;
    if(focus)menu.querySelector('[data-choice="'+focus+'"]')?.focus({preventScroll:true});
    position();
  }
@@ -354,14 +364,14 @@ function createSharedTrial(hooks) {
    for(let tries=0;tries<2;tries++){
      await refresh(tries>0);
      if(!session)throw Error('暂时连不上鹭问，请稍后再试。');
-     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),value?.images?.length?45000:20000);
      let x;
      try{
        const r=await fetch(new URL('../feedback/'+kind,base),policy(ctrl.signal,{client,session,value}));
-       x=await r.json();
+       x=r.status===413?{error:'large'}:await r.json();
      }catch{throw Error('网络不稳定，请重试。')}finally{clearTimeout(timer)}
      if(x.error==='session'&&!tries)continue;
-     if(x.error||!x.result)throw Error(({code:'激活码无效、已使用或已过期。',rapid:'提交太频繁，请稍后再试。',sensitive:'请先删除密钥或激活码。',empty:'请选择一项或写下意见。'})[x.error]||'未提交，请稍后重试。');
+     if(x.error||!x.result)throw Error(({image:'无法识别图片，请换用 JPG 或 PNG。',large:'图片较大，请减少张数再试。',image_size:'图片较大，请先裁剪再试。',image_space:'暂时无法保存图片，可移除图片后提交。',busy:'正在处理其他图片，请稍后重试。',code:'激活码无效、已使用或已过期。',rapid:'提交太频繁，请稍后再试。',sensitive:'请先删除密钥或激活码。',empty:'请选择一项或写下意见。'})[x.error]||'未提交，请稍后重试。');
      seq++;accept(x.status);
      try{localStorage.setItem('luwen.trial.sync',random())}catch{}
      return x.result;
