@@ -21,6 +21,10 @@ def build(extension=None,site=None):
     data=json.dumps(db,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
     html=read(SRC/"index.html").replace("@@STYLE@@",read(SRC/"style.css"))
     script="\n".join(read(SRC/(p+".js")) for p in ("icons","paths","engine","sourcing","local","guide","analytics","files","charts","tools","remember","effort","evidence","sample","phone","model","thread","research","plan","app"))
+    shared=ROOT/"shared"
+    if (shared/"trial.js").is_file():
+        script=read(shared/"trial.js")+"\n"+script
+        html=html.replace("</style>", "\n"+read(shared/"trial.css")+"\n</style>",1)
     if "</script" in script.lower():
         raise ValueError("Inline closing tag in JS")
     html=html.replace("@@DATA@@",data).replace("@@SCRIPTS@@",script)

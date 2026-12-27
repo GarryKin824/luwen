@@ -96,7 +96,7 @@ const course=(()=>{
        <div id="c-notes" ${own?'hidden':''}>${D.brief?choose('viewBrief','查看原文','','c-link'):''}
          <details class="c-note"><summary>文件和隐私</summary>
            <p>导入表格可在本机核对缺失和重复。导入 PDF、DOCX、PPTX、TXT 或 Markdown 时只在本页提取文字，请核对图表、扫描页和备注。刷新会清空草稿和表格。</p>
-           <p>使用自己的模型时，发送前可以检查和修改文字。作业原件和核对用的表格不会随提问发送。</p>${choose('license','PDF.js 许可','','c-link')}
+           <p>使用模型时，发送前可以检查和修改文字。作业原件和核对用的表格不会随提问发送。</p>${choose('license','PDF.js 许可','','c-link')}
          </details>
        </div>
        ${D.tab==='ai'?`<div class="c-shortcuts">${toggle('topics','还没选题','bulb')}${choose('sourceReview',icon('search',17)+'只找资料','','c-shortcut')}${toggle('own','安排分工','calendar')}</div>`:''}
@@ -249,7 +249,7 @@ const course=(()=>{
     <div class="pv-opt" data-course-lookup ${modelSession.supportsCourseSearch()?'':'hidden'}><label><input type="checkbox" id="c-use-web"> 允许 DeepSeek 联网查原始资料</label>
     ${plus('模型可根据题目搜索并打开网页，计入个人用量。请不要提交未公开材料。')}</div>
     <div class="c-between c-tools">${choose('copyPrompt',icon('copy',15)+' 复制提问','','secondary')}${choose('firstOnly','只生成方案','','secondary')}${choose('findData','生成方案并找数据','','primary')}</div>
-    ${plus('生成方案调用一次模型，找数据再调用一次。鹭问试读前会列出网址。')}
+    ${plus(modelSession.shared()?'同一方案的自动寻源与核对只计一次。试读前会列出网址。':'生成方案调用一次模型，找数据再调用一次。鹭问试读前会列出网址。')}
     <div class="c-live" id="c-model-error" role="alert"></div>
     <details class="c-note"><summary>已有方案？粘贴首稿</summary><textarea id="c-paste-ai" aria-label="已有方案" maxlength="64000" placeholder="粘贴已脱敏的方案正文"></textarea>${choose('parse','使用这份首稿','','secondary')}</details>
    </div>`);
@@ -321,6 +321,7 @@ const course=(()=>{
      const raw=await run('',req);
      if(!live(j,id))return;
      const s=makeSession(req,rv.safeCopy(raw),sourceBrief);
+     run.bindTrial?.(s);
      s.useWeb=search;s.refs=refs;
      if(!s.draft)throw Error('没有收到可阅读的方案。请重试。');
      D.modelInfo=modelLog();D.session=s;
@@ -496,7 +497,7 @@ const course=(()=>{
      const job=new AbortController(),identity=modelSession.identity();
      t.busy='正在复查方案…';D.job=job;t.error='';draw(false);
      try{
-       const raw=await modelSession.start(job.signal,{search:t.web&&modelSession.supportsCourseSearch(),capture:r=>t.refs.check=r})(req.system,req.input);
+       const raw=await modelSession.start(job.signal,{trialGroup:s,search:t.web&&modelSession.supportsCourseSearch(),capture:r=>t.refs.check=r})(req.system,req.input);
        if(!live(job,identity)||s!==D.session||!s.traceOpen)return;
        if(!modelSession.secretFree(raw))throw Error('请检查内容中是否含有密钥。');
        const result=proofCheck.apply(t.answer,raw,spec);
@@ -609,7 +610,7 @@ const course=(()=>{
        input.legend+=' userSelectedSampleCounts 仅为用户选中的本机样本计数，文件来源、版本、全量覆盖与表间交集均未获证实。与公开试读分列，不可外推。';
        req.input=JSON.stringify(input);
      }
-     const answer=await modelSession.start(j.signal,{search:t.web&&!sampleCounts&&modelSession.supportsCourseSearch(),capture:r=>t.refs[op]=r})(req.system,req.input);
+     const answer=await modelSession.start(j.signal,{trialGroup:s,search:t.web&&!sampleCounts&&modelSession.supportsCourseSearch(),capture:r=>t.refs[op]=r})(req.system,req.input);
      if(!live(j,id)||!valid())return;
      if(!modelSession.secretFree(answer))throw Error('模型返回了疑似密钥，已停止。');
      if(op==='final'){
@@ -636,7 +637,7 @@ const course=(()=>{
      if(D.job)return;
      if(s.findings){s.verifying=true;view.show(s);return}
      if(!modelSession.active()){modelSession.settings();return}
-     const id=modelSession.identity(),j=new AbortController(),run=modelSession.start(j.signal);
+     const id=modelSession.identity(),j=new AbortController(),run=modelSession.start(j.signal,{trialGroup:s});
      D.job=j;s.verifying=true;s.dataError='';s.phase='finding';view.show(s);
      try{
        const reply=await run(sourceCheck.system,sourceCheck.request(s));
@@ -723,8 +724,8 @@ const course=(()=>{
       if(!modelSession.active()){modelSession.settings();return}
       const j=new AbortController();D.job=j;
       const z=modelLog();if(D.modelInfo?.provider!==z.provider)D.modelInfo={...z,provider:(D.modelInfo?.provider||'首稿')+'，复核用 '+z.provider};
-      if(op==='followup'&&!s.feedback)await revisit(s,modelSession.start(j.signal),j,modelSession.identity());
-      else await inspectDraft(s,modelSession.start(j.signal),j,modelSession.identity());return;
+      if(op==='followup'&&!s.feedback)await revisit(s,modelSession.start(j.signal,{trialGroup:s}),j,modelSession.identity());
+      else await inspectDraft(s,modelSession.start(j.signal,{trialGroup:s}),j,modelSession.identity());return;
     }
     case 'tab':{
       if(!s.plan||!['work','materials','checks','raw'].includes(v))return;

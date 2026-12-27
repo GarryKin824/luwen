@@ -12,8 +12,13 @@ let timer;
 function toast(v){clearTimeout(timer);$('toast').textContent=v;$('toast').classList.add('show');timer=setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function notice(v){if($('inlineErr'))$('inlineErr').textContent=v;else toast(v)}
 function nav(){
- $('nav').innerHTML=(S.view==='finder'||S.view==='saved'?btn('home',icon('pen',17)+'提问'):'')+
- btn('finder',icon('books',17)+'数据库导航','',S.view==='finder'?'active':'')+btn('saved',icon('bookmark',17)+'收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''),'',S.view==='saved'?'active':'');
+ const here=['finder','saved','course'].includes(S.view)?S.view:'home';
+ const item=(id,glyph,name)=>id==='course'?(location.protocol==='chrome-extension:'?'':
+  `<a class="course-entry" href="./course/index.html">${icon(glyph,17)}${name}</a>`):
+  btn(id,icon(glyph,17)+name,'',here===id?'active':'');
+ $('nav').innerHTML=item('home','pen','提问')+item('course','notebook','课程与项目')+
+  item('finder','books','数据库导航')+item('saved','bookmark','收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''));
+ $('nav').querySelector('.active')?.setAttribute('aria-current','page');
 }
 const ideas=[
  ['厦门岛内和岛外，哪里的人口增长更快？','一个国家越富裕，生育率就越低吗？','中学生每周学习越久，数学成绩就越好吗？'],
@@ -411,6 +416,8 @@ function openPaste(){
 }
 function act(name,v,b){
  const r=S.report,d=$('modal');
+ const inNav=b?.closest?.('#nav');
+ if(inNav&&name===S.view){scrollTo(0,0);return}
  switch(name){
   case 'model':modelSession.toggle(b);break;
   case 'tuneModel':modelSession.toggle(b,true);break;
@@ -434,7 +441,13 @@ function act(name,v,b){
   case 'jumpDiscussion':focusDiscussion();break;
   case 'studyHandoff':handoff();break;
   case 'studyJSON':downloadFile('鹭问-研究方案.json',JSON.stringify(studyPacket(),null,2),'application/json;charset=utf-8');d.close();break;
-  case 'home':home();break;
+  case 'home':
+   if((inNav||b?.classList.contains('brand'))&&S.view!=='result'){
+     if(S.view==='home'){scrollTo(0,0);break}
+     if(S.active){renderAnswer(true);break}
+     home(!!S.input||!!S.file);
+   }else home();
+   break;
   case 'edit':home(true);break;
   case 'resume':renderAnswer(true);break;
   case 'finder':case 'saved':
@@ -510,11 +523,11 @@ function act(name,v,b){
   case 'template':csvDownload('鹭问-记录表',S.guide.cols,[]);break;
   case 'questions':showDialog('匿名调查 · 参考问题',`<ol class="qs">${S.guide.questions.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="muted">参与者自愿回答，不收集姓名、学号和联系方式。</p>${btn('copyQuestions','复制问题','','secondary')}`);break;
   case 'copyQuestions':copyText(S.guide.questions.join('\n'),b);break;
-  case 'privacy':showDialog('隐私',`<section class="info-block"><p>默认在当前页面检索与计算。接入模型后，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
+  case 'privacy':showDialog('隐私',`<section class="info-block">${typeof createSharedTrial==='function'&&location.origin==='https://garrykin-luwen.ms.show'?'<p>共享试用会经魔搭创空间把确认发送的材料转给 OpenDesign，使用 DeepSeek 处理。鹭问的试用后端不保存正文或模型回复。为限次和防刷，浏览器保存随机编号，后端会将编号和网络地址转成代号，连同操作类型、时间和用量保留约七天。服务平台按各自政策处理请求。</p>':''}<p>本页数据模式在当前页面检索与计算。使用模型时，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
   case 'forget':b.textContent='确认清除 '+S.saved.size+' 个收藏';b.dataset.act='forgetYes';break;
   case 'forgetYes':S.saved.clear();try{localStorage.removeItem(saveKey)}catch{}d.close();nav();if(S.view==='saved'||S.view==='finder')listDB();if(S.view==='result')renderAnswer();break;
   case 'about':showDialog('关于鹭问',`<section class="info-block"><p>为研究问题查找数据、计算和比较的独立工具。灵感来自厦门大学芙蓉湖。与学校和图书馆无隶属关系。</p>
-  <p>默认在本页匹配资料和计算统计。接入个人模型后可定制研究方案，并结合候选资料和试算结果修订。模型提出的方案和候选来源仍需核实。</p>
+  <p>可在本页匹配资料和计算统计。使用模型时，鹭问会结合候选资料和试算结果修订方案。模型提出的方案和候选来源仍需核实。</p>
   <h3>馆藏目录</h3><p>${out('https://library.xmu.edu.cn/sjklb_sjkdh.jsp?urltype=tree.TreeTempUrl&wbtreeid=5231','厦大图书馆数据库导航')} · ${DB.date}。馆藏状态、校外访问与批量授权以馆方、平台和账户权限为准。</p></section>`);break;
  }
 }

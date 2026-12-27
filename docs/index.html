@@ -739,6 +739,75 @@ th{position:sticky;top:0;background:var(--tint);font-weight:500;z-index:1}
 .guideMock i:after{content:'';display:block;background:white;width:11px;height:11px;border-radius:50%;margin-left:auto}
 .copyQuestion{margin-top:10px}
 @media(max-width:520px){.guideBody{padding:14px 16px 20px}.guideMock{gap:8px}.guideAddress{font-size:13px}}
+/* Keep the same navigation and hit areas on every page. */
+body header{border-bottom:1px solid var(--line)}
+body header .topline,body:not([data-view=home]) header .topline{min-height:68px}
+#nav{align-self:stretch;align-items:stretch;flex-wrap:nowrap}
+#nav :is(button,a){position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:44px;padding:0 3px;gap:7px;color:#405364;text-decoration:none}
+#nav :is(button,a):hover{color:var(--blue)}
+#nav [aria-current=page]{color:var(--ink);font-weight:600}
+#nav [aria-current=page]::after{content:"";position:absolute;inset:auto 3px -1px;height:2px;border-radius:2px;background:var(--ink)}
+@media(max-width:740px){
+ body header .topline,body:not([data-view=home]) header .topline{min-height:58px;width:calc(100% - 32px)}
+ #nav{gap:16px;font-size:14px}
+ #nav :is(button,a){padding:0;gap:5px}
+ #nav [aria-current=page]::after{left:0;right:0}
+}
+@media(max-width:590px){
+ #nav svg,#nav .count{display:none}
+ #nav{gap:13px}
+}
+@media(max-width:420px){
+ #nav{gap:12px;font-size:13px}
+ .brand{gap:3px}
+ .brand span{letter-spacing:1px;font-size:21px}
+}
+@media(max-width:365px){
+ body header .topline,body:not([data-view=home]) header .topline{width:calc(100% - 24px)}
+ .brand span{display:none}
+ #nav{gap:12px;font-size:13px}
+}
+@media(max-width:294px){
+ body header .topline{flex-wrap:wrap;justify-content:center}
+ #nav{width:100%;gap:4px;flex-wrap:wrap;justify-content:space-around;font-size:12px}
+}
+@media(max-width:380px){.brand{gap:4px}.brand svg{width:29px}.brand span{font-size:20px}}
+
+/* Shared service controls use the same anchor as personal models. */
+.trial-button{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:36px;border-radius:7px;padding:4px 6px;white-space:nowrap;color:var(--ink);font-size:14px}
+.trial-button:hover{background:var(--tint)}
+.trial-light{width:7px;height:7px;border-radius:50%;background:#a96224;flex:none}
+.trial-light[data-state=ready]{background:#168467}
+.trial-light:is([data-state=checking],[data-state=local]){background:var(--muted)}
+.trial-button small{color:var(--sub);font-size:12px}
+.trial-button:has([data-state=ready]) small{color:var(--green)}
+.trial-panel{position:fixed;z-index:800;overflow-y:auto;width:min(320px,calc(100vw - 16px));background:#fff;color:var(--text);padding:13px 14px 9px;box-shadow:0 8px 36px #12355017,0 2px 7px #1235500c;border:1px solid var(--line);border-radius:13px;font-size:14px;text-align:left;line-height:1.55;overscroll-behavior:contain}
+.trial-head,.trial-foot,.trial-budget>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.trial-head button,.trial-foot button{font-size:13px;min-height:32px;color:var(--blue)}
+.trial-head strong{font-size:16px;color:var(--ink)}
+.trial-panel .trial-muted{font-size:12px;color:var(--sub);margin:2px 0 8px}
+.trial-row{display:grid;width:100%;align-items:center;gap:9px;grid-template-columns:1fr auto 16px;padding:9px 8px;text-align:left;min-height:40px;border-radius:7px;color:var(--text)}
+.trial-row:hover,.trial-row[aria-pressed=true]{color:var(--green);background:#eff7f4}
+.trial-row span+span{font-variant-numeric:tabular-nums;font-size:13px}
+.trial-budget,.trial-foot{border-top:1px solid var(--line);margin-top:9px;padding:9px 1px 2px}
+.trial-budget>div{padding:2px 0}
+.trial-budget small,.trial-budget span{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+.trial-budget span:first-child{min-width:50px}
+.trial-budget span:last-child{min-width:36px;text-align:right}
+.trial-budget meter{flex:1;height:12px;border:none;background:none;min-width:40px}
+.trial-budget meter::-webkit-meter-bar{background:#edf1f4;border:0}
+.trial-budget meter::-webkit-meter-optimum-value{background:#447f97;border-radius:4px}
+.trial-alert{color:#8e4e22;font-size:13px;margin:6px 0}
+dialog.trial-disclosure{padding:22px;width:min(425px,calc(100vw - 28px));background:white;color:var(--text);border:1px solid var(--line);border-radius:15px}
+.trial-disclosure h2{font-size:18px;color:var(--ink)}
+.trial-disclosure p{font-size:14px;margin:12px 0}
+.trial-disclosure div{display:flex;gap:20px;align-items:center;justify-content:flex-end;margin-top:16px}
+.trial-disclosure button{min-height:38px}
+.trial-switch{color:var(--blue);font-size:14px;min-height:39px;justify-content:flex-start;width:100%;padding:6px 10px}
+.trial-switch:hover{background:var(--tint)}
+@media(max-width:980px){.trial-button{gap:4px;font-size:13px}.trial-button small{display:none}.trial-button:has([data-state=paused],[data-state=budget],[data-state=offline],[data-state=exhausted],[data-state=daily],[data-state=busy]) span[data-trial-name]{display:none}.trial-button:has([data-state=paused],[data-state=budget],[data-state=offline],[data-state=exhausted],[data-state=daily],[data-state=busy]) small{display:block;color:var(--alert)}}
+@media(max-width:410px){.bar:has(.trial-button){gap:4px}.trial-button{padding-inline:1px;gap:4px}.bar .trial-button svg{width:11px}.bar:has(.trial-button) .submit{padding-inline:9px}}
+
 </style>
 </head>
 <body>
@@ -832,6 +901,335 @@ SOFTWARE.
 <script>
 'use strict';
 const DB=JSON.parse(document.getElementById('bundle').textContent);
+// Shared service is available only on the official deployment. BYOK never uses this transport.
+function createSharedTrial(hooks) {
+ if(location.origin!=='https://garrykin-luwen.ms.show')return null;
+ const base='https://garrykin-luwentrial.ms.show/trial/', names={off:'快速',low:'轻度',high:'深度'};
+ const full={off:'快速回答',low:'轻度思考',high:'深度思考'};
+ const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ function get(key){try{return localStorage.getItem('luwen.trial.'+key)}catch{return null}}
+ function put(key,value){try{localStorage.setItem('luwen.trial.'+key,value)}catch{}}
+ let client=get('id');
+ if(!/^[a-f0-9]{32}$/.test(client||'')){client=random();put('id',client)}
+ let mode=get('mode')==='local'?'local':'shared';
+ let level=Object.hasOwn(names,get('level'))?get('level'):'off';
+ let status=null,session='',stamp=0,loading=null,seq=0,menu,trigger,consent=false,resetTimer;
+ const groups=new WeakMap();
+ const clock=()=>status?status.now+Math.floor((Date.now()-stamp)/1000):Date.now()/1000;
+ const when=at=>{
+   if(!Number.isSafeInteger(at)||at<=clock())return '';
+   const date=new Date((at+28800)*1000).toISOString(),now=new Date((clock()+28800)*1000).toISOString();
+   return (date.slice(0,10)===now.slice(0,10)?'':date.slice(5,10).replace('-','月')+'日 ')+date.slice(11,16);
+ };
+ const span=(n)=>n===18000?'5 小时':'7 天';
+ function state(){
+   if(!status)return 'checking';
+   if(status.state!=='ready')return status.state;
+   return status.daily[level]===0?'daily':'ready';
+ }
+ function brief(){
+   switch(state()){
+    case 'checking':return '查询中';
+    case 'ready':return level==='off'?'可用':'剩 '+status.daily[level]+' 次';
+    case 'daily':return '今日已用完';
+    case 'rapid':case 'busy':return '繁忙';
+    case 'offline':return '连接中断';
+    default:return when(status.retryAt)?when(status.retryAt)+' 恢复':'共享暂停';
+   }
+ }
+ function problem(code,at){
+   const until=when(at);
+   const pause=until?'预计北京时间 '+until+' 恢复。':'恢复时间待确认。';
+   return ({
+    daily:'本浏览器今日的'+names[level]+'次数已用完。可改用快速回答，或等到北京时间 0 点。',
+    rapid:'请求过于频繁，请稍后再试。',busy:'同时使用的人较多，请稍后再试。',
+    budget:'鹭问本轮共享预算已用完。'+pause,exhausted:'服务商可用额度不足。'+pause,
+    paused:'共享试用暂停。'+pause,offline:'暂时连不上共享服务。请刷新状态或使用自己的 Key。',
+    large:'这份材料超过共享试用的长度限制，请分段或使用自己的 Key。',
+    sensitive:'材料里可能含有密钥，请先移除。',
+    length:'思考和正文用满了单次额度。请改用快速回答，或缩小问题范围。',
+    empty:'模型没有返回正文。请切换到快速回答后重试。',
+    incomplete:'模型没有完整返回，请稍后重试。',format:'模型未给出可用的研究结果，请重试。',
+    expired:'本轮研究已结束，请重新提问。',duplicate:'这一步已经完成，请查看已有结果。',
+    session:'试用状态已过期，请刷新后重试。',invalid:'无法识别本次研究请求，请刷新页面后重试。',
+    rejected:'模型未接受这份材料，请缩短要求后再试。',timeout:'模型响应超时，请改用快速回答或稍后再试。',
+    upstream:'模型服务暂时不可用，请稍后重试。'
+   })[code]||'未收到完整结果，请稍后再试。';
+ }
+ function valid(s){
+   return s&&Number.isSafeInteger(s.now)&&Number.isSafeInteger(s.retryAt)&&
+    ['ready','exhausted','budget','paused','busy'].includes(s.state)&&
+    ['low','high'].every(k=>Number.isSafeInteger(s.daily?.[k])&&s.daily[k]>=0&&s.daily[k]<=s.limits?.[k]&&Number.isSafeInteger(s.limits[k]))&&
+    Array.isArray(s.windows)&&s.windows.length===2&&s.windows.every(w=>[18000,604800].includes(w.seconds)&&Number.isInteger(w.remaining)&&w.remaining>=0&&w.remaining<=100);
+ }
+ function accept(s){
+   if(!valid(s))return;
+   status=s;stamp=Date.now();paint();
+   clearTimeout(resetTimer);
+   const next=[s.dayReset,s.retryAt].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
+   if(next)resetTimer=setTimeout(()=>{
+     if(mode==='shared'&&!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
+   },(next-s.now+1)*1000);
+ }
+ function policy(signal,data){
+   return {method:'POST',signal,mode:'cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+     redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
+ }
+ function refresh(force=false){
+   if(loading)return loading;
+   if(!force&&session&&Date.now()-stamp<45000&&status?.state==='ready'&&clock()<status.dayReset)return Promise.resolve();
+   const round=++seq;
+   loading=(async()=>{
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),18000);
+    try{
+     const r=await fetch(base+'status',policy(ctrl.signal,{client}));
+     const x=await r.json();
+     if(round!==seq)return;
+     if(!r.ok||!valid(x.status)||!/^[0-9a-f]{40}$/.test(x.session||'')){
+       throw Error(x.error==='paused'?'paused':x.error==='rapid'?'rapid':'offline');
+     }
+     session=x.session;accept(x.status);
+    }catch(e){
+     if(round!==seq)return;
+     session='';stamp=Date.now();
+     status={state:['paused','rapid'].includes(e.message)?e.message:'offline',now:Math.floor(stamp/1000),retryAt:0};paint();
+    }finally{clearTimeout(timer);loading=null}
+   })();
+   return loading;
+ }
+ function badge(){
+   const text=mode==='local'?'本页数据':'共享 · '+names[level];
+   return `<button type="button" class="trial-button" data-trial-button aria-label="共享试用、思考程度和个人模型" aria-expanded="false" aria-haspopup="dialog">
+   <span class="trial-light" data-state="${mode==='local'?'local':state()}"></span><span data-trial-name>${text}</span><small data-trial-balance>${mode==='local'?'':brief()}</small>${icon('down',14)}</button>`;
+ }
+ function paint(){
+   document.querySelectorAll('[data-trial-button]').forEach(el=>{
+    const s=mode==='local'?'local':state(),short=brief();
+    el.querySelector('.trial-light').dataset.state=s;
+    el.querySelector('[data-trial-balance]').textContent=mode==='local'?'':short;
+    el.querySelector('[data-trial-name]').textContent=mode==='local'?'本页数据':'共享 · '+names[level];
+    el.title=mode==='local'?'选择模型':'共享试用 · '+full[level]+' · '+short;
+    el.setAttribute('aria-label',el.title+'，查看额度和切换模型');
+   });
+   if(menu)render();
+ }
+ function close(focus=false){
+   if(!menu)return;
+   const old=trigger;old?.setAttribute('aria-expanded','false');
+   menu.remove();menu=null;trigger=null;
+   if(focus)old?.focus({preventScroll:true});
+ }
+ function position(){
+   if(!menu)return;
+   if(!trigger?.isConnected){close();return}
+   const r=trigger.getBoundingClientRect(),h=window.visualViewport?.height||innerHeight,w=document.documentElement.clientWidth;
+   const above=r.top-12,below=h-r.bottom-12,up=above>below&&below<menu.scrollHeight+6;
+   menu.style.maxHeight=Math.max(100,(up?above:below)-8)+'px';
+   const box=menu.getBoundingClientRect();
+   menu.style.left=Math.max(8,Math.min(r.left,w-box.width-8))+'px';
+   menu.style.top=Math.max(6,up?r.top-box.height-6:r.bottom+6)+'px';
+ }
+ function render(){
+   const note=state();
+   const block=!['ready','checking','daily'].includes(note);
+   const focus=menu.contains(document.activeElement)?document.activeElement.dataset.choice:null;
+   menu.innerHTML=`<div class="trial-head"><strong>共享试用</strong><button type="button" data-choice="refresh">${icon('restore',15)}刷新</button></div>
+    <p class="trial-muted">DeepSeek V4.1 Flash · OpenDesign</p>
+    ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${mode==='shared'&&k===level}">
+      <span>${full[k]}</span><span>${k==='off'?'不设每日次数':status?.daily?'剩 '+status.daily[k]+' / '+status.limits[k]+' 次':'—'}</span>${mode==='shared'&&k===level?icon('check',15):'<i></i>'}</button>`).join('')}
+    <p class="trial-muted">按本浏览器计次，每天北京时间 0 点重置。</p>
+    ${status?.windows?`<section class="trial-budget"><div>鹭问共享预算 <small>剩余</small></div>
+      ${status.windows.map(w=>`<div><span>${span(w.seconds)}</span><meter min="0" max="100" value="${w.remaining}" aria-label="${span(w.seconds)}剩余"></meter><span>${w.remaining}%</span></div>`).join('')}</section>`:''}
+    ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,status?.retryAt)}</p>`:''}
+    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 Key ${icon('right',14)}</button>
+    <button type="button" data-choice="local" aria-pressed="${mode==='local'}">仅用本页数据</button></div>`;
+   if(focus)menu.querySelector('[data-choice="'+focus+'"]')?.focus({preventScroll:true});
+   position();
+ }
+ function choose(value){
+   if(!Object.hasOwn(names,value)&&value!=='local')return;
+   if(hooks.locked()){toast('请先完成或停止当前研究。');return}
+   mode=value==='local'?'local':'shared';
+   if(mode==='shared'){level=value;put('level',level)}
+   put('mode',mode);
+   close();hooks.changed();paint();
+   if(mode==='shared')refresh();
+ }
+ function open(el){
+   if(el===trigger){close(true);return}
+   close();trigger=el;el.setAttribute('aria-expanded','true');
+   menu=document.createElement('div');menu.className='trial-panel';menu.setAttribute('role','dialog');
+   menu.setAttribute('aria-label','共享试用与额度');(el.closest('dialog[open]')||document.body).append(menu);
+   render();refresh();
+   menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+   menu.onclick=e=>{
+    const item=e.target.closest('[data-choice]');if(!item)return;
+    const choice=item.dataset.choice;
+    if(choice==='refresh'){refresh(true);return}
+    if(choice==='personal'){
+     if(hooks.locked()){toast('请先完成或停止当前研究。');return}
+     close();hooks.personal(el);return;
+    }
+    choose(choice);
+   };
+ }
+ document.addEventListener('click',e=>{
+   const b=e.target.closest('[data-trial-button]');
+   if(b){e.preventDefault();e.stopPropagation();open(b)}
+ },true);
+ document.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target)&&!trigger.contains(e.target))close()},true);
+ document.addEventListener('focusin',e=>{if(menu&&!menu.contains(e.target)&&!trigger.contains(e.target))close()});
+ document.addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){e.preventDefault();close(true)}});
+ window.addEventListener('resize',position);
+ window.addEventListener('scroll',position,{passive:true});
+ window.visualViewport?.addEventListener('resize',position);
+ window.addEventListener('pageshow',()=>{if(mode==='shared'&&document.querySelector('[data-trial-button]'))refresh()});
+ window.addEventListener('pagehide',()=>{close();seq++;session=''});
+ document.addEventListener('visibilitychange',()=>{
+   if(!document.hidden&&mode==='shared'&&document.querySelector('[data-trial-button]'))refresh();
+ });
+ function confirmShared(signal){
+  try{if(sessionStorage.getItem('luwen.trial.consented')==='v1')consent=true}catch{}
+  if(consent)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+   const d=document.createElement('dialog');
+   d.className='trial-disclosure';d.setAttribute('aria-labelledby','trial-confirm-title');
+   d.innerHTML=`<h2 id="trial-confirm-title">使用共享试用</h2>
+    <p>问题、相关对话及选中的资料会经鹭问的魔搭服务发给 OpenDesign，由 DeepSeek 处理。请先移除私人信息和未公开材料。</p>
+    <p>本次使用${full[level]}。首次生成失败不扣次数，同一方案的自动核对只计一次。</p>
+    <div><button type="button" data-cancel>取消</button><button type="button" data-ok class="primary">继续研究</button></div>`;
+   document.body.append(d);
+   const cancel=()=>d.close('cancel');
+   d.querySelector('[data-cancel]').onclick=cancel;
+   d.querySelector('[data-ok]').onclick=()=>d.close('ok');
+   d.onclose=()=>{
+    signal.removeEventListener('abort',cancel);d.remove();
+    if(d.returnValue!=='ok'||signal.aborted){reject(Error('已取消，未发送研究材料。'));return}
+    consent=true;
+    try{sessionStorage.setItem('luwen.trial.consented','v1')}catch{}
+    resolve();
+   };
+   signal.addEventListener('abort',cancel,{once:true});
+   d.showModal();d.querySelector('[data-ok]').focus();
+  });
+ }
+ function classify(system,input){
+  if(system===researchSystem){
+   const data=JSON.parse(input),review=Array.isArray(data.candidates)&&!!data.plan;
+   return typeof courseReview==='undefined'?(review?'review':'design'):(review?'courseReview':'courseDesign');
+  }
+  if(typeof courseReview!=='undefined'){
+   if(!system)return 'draft';
+   if(system===courseReview.followup)return 'revisit';
+   if(system===courseReview.system)return 'audit';
+   if(system===DB.courseColumns.system)return 'columns';
+   if(system===sourceCheck.system)return 'source';
+   if(system===proofCheck.system)return 'check';
+   for(const k of ['plan','repair','final']){
+    if(system===proofDialogue.system(k,DB.proofSpec))return k;
+    if(k!=='final'&&system===proofDialogue.system(k,DB.proofSpec,'sources'))return k==='plan'?'lookup':'refine';
+   }
+  }
+  throw Error('这一操作需要使用个人模型。');
+ }
+ function showActivity(code){
+    const el=document.getElementById('modelProgress')||document.getElementById('pv-progress')||document.getElementById('c-model-error');
+    if(!el||!el.isConnected||!el.getClientRects().length)return;
+    if(code!=='thinking'&&code!=='writing')return;
+    const old=el.querySelector('[data-trial-phase]');
+    const words=code==='thinking'?' · 思考中':' · 正在生成';
+    if(old){if(old.textContent!==words)old.textContent=words}
+    else if(el.id==='modelProgress'||el.id==='pv-progress'||el.textContent.includes('…')){
+     const span=document.createElement('span');span.dataset.trialPhase='';
+     span.textContent=words;el.append(span);
+    }
+ }
+ async function call(job,stage,input,signal,depth,renew=true){
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),285000);
+   const stop=()=>ctrl.abort();signal.addEventListener('abort',stop,{once:true});
+   try{
+    if(signal.aborted)throw Error('已停止本次请求。');
+    const r=await fetch(base+'run',policy(ctrl.signal,{session,client,job,stage,level:depth,input}));
+    if(!r.ok){
+     const err=await r.json().catch(()=>({error:'offline'}));
+     if(err.status)accept(err.status);
+     if(err.error==='budget'&&err.status&&Number.isSafeInteger(err.retryAt)){
+      accept({...err.status,state:'budget',retryAt:err.retryAt});
+     }
+     if(err.error==='session'){
+       session='';
+       // Session rejection happens before any reservation or model call.
+       if(renew&&!signal.aborted){
+        await refresh(true);
+        if(session)return call(job,stage,input,signal,depth,false);
+       }
+     }
+     throw Error(problem(err.error,err.retryAt));
+    }
+    if(!r.body)throw Error(problem('incomplete'));
+    const reader=r.body.getReader(),decoder=new TextDecoder();
+    let pending='',text='',issue='',bytes=0,done=false;
+    for(;;){
+     const part=await reader.read();
+     if(part.done)break;
+     bytes+=part.value.length;
+     if(bytes>800000){await reader.cancel();throw Error(problem('incomplete'))}
+     pending+=decoder.decode(part.value,{stream:true});
+     const lines=pending.split('\n');pending=lines.pop();
+     for(const line of lines){
+      if(!line)continue;
+      const chunk=JSON.parse(line);
+      if(chunk.progress)showActivity(chunk.progress);
+      if(chunk.error)issue=problem(chunk.error,chunk.retryAt);
+      if(typeof chunk.text==='string')text=chunk.text;
+      if(chunk.done){done=true;accept(chunk.status)}
+     }
+    }
+    if(issue)throw Error(issue);
+    if(!done||!text)throw Error(problem('incomplete'));
+    if(!hooks.safe(text))throw Error('已阻止含有密钥的回答。');
+    return text;
+   }catch(e){
+    if(signal.aborted)throw Error('已停止本次请求。');
+    if(ctrl.signal.aborted)throw Error(problem('timeout'));
+    if(e instanceof TypeError||e instanceof SyntaxError){
+     session='';refresh(true);throw Error(problem('offline'));
+    }
+    throw e;
+   }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+ }
+ function start(signal,scope){
+   const depth=level,identity=hooks.identity();
+   let record=scope&&groups.get(scope);
+   if(!record||record.depth!==level||record.identity!==identity||Date.now()-record.started>=7100000){
+     record={id:random(),depth,identity,started:Date.now(),sent:new Set()};
+     if(scope)groups.set(scope,record);
+   }
+   const run=async(system,input)=>{
+    if(signal.aborted)throw Error('已停止本次请求。');
+    if(!hooks.safe(input)||/(?:sk-|ghp_|github_pat_|ms-|Bearer\s+|AIza)[\w.-]{13,}/i.test(input))throw Error(problem('sensitive'));
+    const stage=classify(system,input);
+    if(record.sent.has(stage)){
+      record={id:random(),depth,identity,started:Date.now(),sent:new Set()};
+      if(scope)groups.set(scope,record);
+    }
+    await refresh();
+    if(!session)throw Error(problem(status?.state||'offline',status?.retryAt));
+    if(status?.state!=='ready')throw Error(problem(status.state,status.retryAt));
+    if(!record.sent.size&&status.daily[depth]===0)throw Error(problem('daily'));
+    await confirmShared(signal);
+    if(signal.aborted||identity!==hooks.identity())throw Error('本次研究已停止或模型已切换。');
+    const text=await call(record.id,stage,input,signal,depth);
+    record.sent.add(stage);
+    return text;
+   };
+   run.bindTrial=s=>groups.set(s,record);
+   return run;
+ }
+ return {badge,close,start,refresh,enabled:()=>mode==='shared',choose,
+         label:()=> '共享试用 · OpenDesign · DeepSeek V4.1 Flash · '+names[level]};
+}
+
 // Original line symbols in a common 24-unit grid.
 const glyphs={
  search:'M20.5 20.5 16 16 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
@@ -997,9 +1395,22 @@ function period(q){
   if(new RegExp(ys[0]+'年?(之前|前|为止|以前)').test(s)||s.includes('截至'))return [null,ys[0]];
   return [ys[0],ys[0]];
  }
- const n=s.match(/(?:最近|近|过去|过去的|这|前)(\d{1,2}|五十|四十|三十|二十|十五|十|五|三|两|一)年/);
+ // Use complete calendar years. An event-relative window has no calendar
+ // anchor and must not be silently rewritten as the last N years.
+ const compact=s.replace(/\s/g,'');
+ const count='([1-9][0-9]?|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])';
+ const recent=compact.match(new RegExp('(?:最近|近|过去|这|前|此前)(?:的)?'+count+'年'));
+ const within=compact.match(new RegExp('(?:^|[^0-9一二两三四五六七八九十百千万零])'+count+'年内'));
+ const n=recent||within;
  if(n){
-  const span=Number(n[1])||({'五十':50,'四十':40,'三十':30,'二十':20,'十五':15,'十':10,'五':5,'三':3,'两':2,'一':1})[n[1]];
+  const digit=c=>c==='两'?2:'零一二三四五六七八九'.indexOf(c);
+  const [tens,units]=n[1].split('十');
+  const span=Number(n[1])||(units===undefined?digit(tens):(tens?digit(tens):1)*10+(units?digit(units):0));
+  if(!recent){
+   const before=compact.slice(0,within.index+within[0].length-within[1].length-2);
+   if(/(?:未来|今后|接下来|往后)(?:的)?$/.test(before))return [thisYear+1,thisYear+span];
+   if(/(?:后|起|之后的|以内的|毕业|上市|入学|出生|发病|入职|成立)$/.test(before))return [null,null];
+  }
   return [thisYear-span,thisYear-1];
  }
  if(s.includes('去年'))return [thisYear-1,thisYear-1];
@@ -3342,7 +3753,13 @@ const modelSession=(()=>{
  const effortFor=(id,model)=>modelEffort.options(id,model);
  const supported=(id,model,effort)=>effort==='auto'||effortFor(id,model).levels.includes(effort);
  const defaultFor=(id,model)=>['qwen','deepseek'].includes(id)&&supported(id,model,'off')?'off':'auto';
- const active=()=>!!current||phoneLink.guest();
+ const trial=typeof createSharedTrial==='function'?createSharedTrial({
+   safe:v=>secretFree(v), identity:()=>generation, locked:()=>!!S.researchJob||busy,
+   personal:el=>accounts.length?toggle(el):settings(null),
+   changed:()=>{generation++;update()}
+ }):null;
+ const shared=()=>!!trial&&!current&&!phoneLink.guest()&&trial.enabled();
+ const active=()=>!!current||phoneLink.guest()||shared();
  const secretFree=(v,c=current)=>typeof v==='string'&&(!c||!v.includes(c.key))&&accounts.every(a=>!v.includes(a.key));
  const campusName=model=>campusModels.find(row=>row[0]===model)?.[1];
  function pretty(model){
@@ -3358,7 +3775,7 @@ const modelSession=(()=>{
  };
  const locationName=c=>c.id==='xmu'&&campusName(c.model)?(c.model==='local'?'校内':'云端'):'';
  const displayName=c=>[accountName(c),nameOf(c),locationName(c)].filter(Boolean).join(' · ');
- const label=()=>phoneLink.guest()?'电脑 · '+phoneLink.name():current?displayName(current):accounts.length?'选择模型':'接入 AI';
+ const label=()=>shared()?trial.label():phoneLink.guest()?'电脑 · '+phoneLink.name():current?displayName(current):accounts.length?'选择模型':'接入 AI';
  const ref=c=>c?{uid:c.uid,model:c.model}:null;
  const same=(a,b)=>a?.uid===b?.uid&&a?.model===b?.model&&a?.url===b?.url&&a?.key===b?.key;
  const findAccount=uid=>accounts.find(a=>a.uid===uid);
@@ -3407,6 +3824,7 @@ const modelSession=(()=>{
  }
  function badge(){
   if(phoneLink.guest())return btn('model',icon('cube',16)+'<span>电脑 · 南强智枢</span>'+icon('down',13),'','modelBadge connected',label());
+  if(trial&&!current)return trial.badge();
   if(!current)return btn('model',icon('cube',16)+'<span>'+label()+'</span>'+(accounts.length?'':'<span class="campusQuick">南强智枢</span>')+icon('down',14),'','modelBadge',accounts.length?'选择模型':'接入 AI · 南强智枢或其他模型');
   const name=nameOf(current),location=locationName(current);
   const adjustable=effortFor(current.id,current.model).levels.length;
@@ -3432,6 +3850,7 @@ const modelSession=(()=>{
    if($('sendReview'))$('modal').close();
   }
   accounts=list;current=next;update();
+  if(shared()&&document.querySelector("[data-trial-button]"))trial.refresh();
  }
  async function loadAccounts(initial=false){
   if(!savedModel.available)return;
@@ -3625,6 +4044,7 @@ const modelSession=(()=>{
  // The picker lives outside the question form so that its controls can never submit a query.
  let picker=null,anchor=null,sourceButton=null;
  function closePicker(focus=false){
+  trial?.close();
   if(!picker)return;
   const button=anchor?.querySelector('[data-act="'+sourceButton+'"]');
   picker.remove();picker=null;
@@ -3707,6 +4127,16 @@ const modelSession=(()=>{
     }).join('')}</div>
     ${campusHost?.personal&&current?.id==='xmu'?btn('phonePair',phoneLink.paired()?'手机已连接 · 管理':'连接手机','','pairAction'):''}
     <div class="pickerActions">${btn('addModel',icon('add',17)+'添加模型')}${btn('manageModels',icon('filter',16)+'管理')}</div>`;
+   if(trial&&current){
+    const change=document.createElement('button');
+    change.type='button';change.className='trial-switch';change.textContent='切换到共享试用';
+    change.onclick=async()=>{
+     if(busy||S.researchJob)return;
+     try{if(await commit(accounts,null)){closePicker();trial.choose('off')}}
+     catch(e){toast(e.message)}
+    };
+    panel.querySelector('.pickerActions').before(change);
+   }
    for(const el of panel.querySelectorAll('[data-act=pickModel]'))el.onclick=async()=>{
     const picked=all[+el.dataset.val];
     if(busy||panel!==picker)return;
@@ -4007,12 +4437,13 @@ const modelSession=(()=>{
   if(S.researchJob)finishPending();
  });
  window.addEventListener('pageshow',()=>{update();loading=loadAccounts(true)});
- return Object.freeze({active,badge,settings,label,toggle,update,closePicker,secretFree,identity:()=>generation,
+ return Object.freeze({active,shared,badge,settings,label,toggle,update,closePicker,secretFree,identity:()=>generation,
    canPair:()=>campusHost?.personal&&current?.id==='xmu',
    peerChanged:()=>{generation++;if(S.researchJob)finishPending();closePicker();update()},
-   name:()=>phoneLink.guest()?phoneLink.name():current?nameOf(current):'',
+   name:()=>shared()?trial.label():phoneLink.guest()?phoneLink.name():current?nameOf(current):'',
    start:signal=>{
     if(phoneLink.guest())return phoneLink.start(signal);
+    if(shared())return trial.start(signal,null);
     const chosen=current;
     // Both design and review use the model and effort chosen at submission.
     return (system,input)=>invoke(chosen,system,input,signal);
@@ -5094,8 +5525,13 @@ let timer;
 function toast(v){clearTimeout(timer);$('toast').textContent=v;$('toast').classList.add('show');timer=setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function notice(v){if($('inlineErr'))$('inlineErr').textContent=v;else toast(v)}
 function nav(){
- $('nav').innerHTML=(S.view==='finder'||S.view==='saved'?btn('home',icon('pen',17)+'提问'):'')+
- btn('finder',icon('books',17)+'数据库导航','',S.view==='finder'?'active':'')+btn('saved',icon('bookmark',17)+'收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''),'',S.view==='saved'?'active':'');
+ const here=['finder','saved','course'].includes(S.view)?S.view:'home';
+ const item=(id,glyph,name)=>id==='course'?(location.protocol==='chrome-extension:'?'':
+  `<a class="course-entry" href="./course/index.html">${icon(glyph,17)}${name}</a>`):
+  btn(id,icon(glyph,17)+name,'',here===id?'active':'');
+ $('nav').innerHTML=item('home','pen','提问')+item('course','notebook','课程与项目')+
+  item('finder','books','数据库导航')+item('saved','bookmark','收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''));
+ $('nav').querySelector('.active')?.setAttribute('aria-current','page');
 }
 const ideas=[
  ['厦门岛内和岛外，哪里的人口增长更快？','一个国家越富裕，生育率就越低吗？','中学生每周学习越久，数学成绩就越好吗？'],
@@ -5493,6 +5929,8 @@ function openPaste(){
 }
 function act(name,v,b){
  const r=S.report,d=$('modal');
+ const inNav=b?.closest?.('#nav');
+ if(inNav&&name===S.view){scrollTo(0,0);return}
  switch(name){
   case 'model':modelSession.toggle(b);break;
   case 'tuneModel':modelSession.toggle(b,true);break;
@@ -5516,7 +5954,13 @@ function act(name,v,b){
   case 'jumpDiscussion':focusDiscussion();break;
   case 'studyHandoff':handoff();break;
   case 'studyJSON':downloadFile('鹭问-研究方案.json',JSON.stringify(studyPacket(),null,2),'application/json;charset=utf-8');d.close();break;
-  case 'home':home();break;
+  case 'home':
+   if((inNav||b?.classList.contains('brand'))&&S.view!=='result'){
+     if(S.view==='home'){scrollTo(0,0);break}
+     if(S.active){renderAnswer(true);break}
+     home(!!S.input||!!S.file);
+   }else home();
+   break;
   case 'edit':home(true);break;
   case 'resume':renderAnswer(true);break;
   case 'finder':case 'saved':
@@ -5592,11 +6036,11 @@ function act(name,v,b){
   case 'template':csvDownload('鹭问-记录表',S.guide.cols,[]);break;
   case 'questions':showDialog('匿名调查 · 参考问题',`<ol class="qs">${S.guide.questions.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="muted">参与者自愿回答，不收集姓名、学号和联系方式。</p>${btn('copyQuestions','复制问题','','secondary')}`);break;
   case 'copyQuestions':copyText(S.guide.questions.join('\n'),b);break;
-  case 'privacy':showDialog('隐私',`<section class="info-block"><p>默认在当前页面检索与计算。接入模型后，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
+  case 'privacy':showDialog('隐私',`<section class="info-block">${typeof createSharedTrial==='function'&&location.origin==='https://garrykin-luwen.ms.show'?'<p>共享试用会经魔搭创空间把确认发送的材料转给 OpenDesign，使用 DeepSeek 处理。鹭问的试用后端不保存正文或模型回复。为限次和防刷，浏览器保存随机编号，后端会将编号和网络地址转成代号，连同操作类型、时间和用量保留约七天。服务平台按各自政策处理请求。</p>':''}<p>本页数据模式在当前页面检索与计算。使用模型时，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
   case 'forget':b.textContent='确认清除 '+S.saved.size+' 个收藏';b.dataset.act='forgetYes';break;
   case 'forgetYes':S.saved.clear();try{localStorage.removeItem(saveKey)}catch{}d.close();nav();if(S.view==='saved'||S.view==='finder')listDB();if(S.view==='result')renderAnswer();break;
   case 'about':showDialog('关于鹭问',`<section class="info-block"><p>为研究问题查找数据、计算和比较的独立工具。灵感来自厦门大学芙蓉湖。与学校和图书馆无隶属关系。</p>
-  <p>默认在本页匹配资料和计算统计。接入个人模型后可定制研究方案，并结合候选资料和试算结果修订。模型提出的方案和候选来源仍需核实。</p>
+  <p>可在本页匹配资料和计算统计。使用模型时，鹭问会结合候选资料和试算结果修订方案。模型提出的方案和候选来源仍需核实。</p>
   <h3>馆藏目录</h3><p>${out('https://library.xmu.edu.cn/sjklb_sjkdh.jsp?urltype=tree.TreeTempUrl&wbtreeid=5231','厦大图书馆数据库导航')} · ${DB.date}。馆藏状态、校外访问与批量授权以馆方、平台和账户权限为准。</p></section>`);break;
  }
 }

@@ -728,3 +728,36 @@ th{position:sticky;top:0;background:var(--tint);font-weight:500;z-index:1}
 .guideMock i:after{content:'';display:block;background:white;width:11px;height:11px;border-radius:50%;margin-left:auto}
 .copyQuestion{margin-top:10px}
 @media(max-width:520px){.guideBody{padding:14px 16px 20px}.guideMock{gap:8px}.guideAddress{font-size:13px}}
+/* Keep the same navigation and hit areas on every page. */
+body header{border-bottom:1px solid var(--line)}
+body header .topline,body:not([data-view=home]) header .topline{min-height:68px}
+#nav{align-self:stretch;align-items:stretch;flex-wrap:nowrap}
+#nav :is(button,a){position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:44px;padding:0 3px;gap:7px;color:#405364;text-decoration:none}
+#nav :is(button,a):hover{color:var(--blue)}
+#nav [aria-current=page]{color:var(--ink);font-weight:600}
+#nav [aria-current=page]::after{content:"";position:absolute;inset:auto 3px -1px;height:2px;border-radius:2px;background:var(--ink)}
+@media(max-width:740px){
+ body header .topline,body:not([data-view=home]) header .topline{min-height:58px;width:calc(100% - 32px)}
+ #nav{gap:16px;font-size:14px}
+ #nav :is(button,a){padding:0;gap:5px}
+ #nav [aria-current=page]::after{left:0;right:0}
+}
+@media(max-width:590px){
+ #nav svg,#nav .count{display:none}
+ #nav{gap:13px}
+}
+@media(max-width:420px){
+ #nav{gap:12px;font-size:13px}
+ .brand{gap:3px}
+ .brand span{letter-spacing:1px;font-size:21px}
+}
+@media(max-width:365px){
+ body header .topline,body:not([data-view=home]) header .topline{width:calc(100% - 24px)}
+ .brand span{display:none}
+ #nav{gap:12px;font-size:13px}
+}
+@media(max-width:294px){
+ body header .topline{flex-wrap:wrap;justify-content:center}
+ #nav{width:100%;gap:4px;flex-wrap:wrap;justify-content:space-around;font-size:12px}
+}
+@media(max-width:380px){.brand{gap:4px}.brand svg{width:29px}.brand span{font-size:20px}}

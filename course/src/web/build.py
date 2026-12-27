@@ -32,6 +32,10 @@ def build(extension=None,site=None):
     html=html.replace("@@PDFJS@@",binary("pdf.min.mjs")).replace("@@PDFWORKER@@",binary("pdf.worker.min.mjs"))
     html=html.replace("@@PDFLICENSE@@",escape(read(vendor/"LICENSE")))
     script="\n".join(read(SRC/(p+".js")) for p in ("icons","paths","engine","sourcing","probe","retrieval","registry","local","guide","analytics","files","charts","tools","remember","effort","evidence","sample","phone","model","thread","research","plan","course-core","course-io","course-intake","course-sheet","course-review","course-columns","source-check","source-data","source-view","proof-plan","proof-json","proof-distributions","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue","proof-check","course-output","course-view","proof-view","course","app"))
+    shared=ROOT.parents[1]/"shared"
+    if (shared/"trial.js").is_file():
+        script=read(shared/"trial.js")+"\n"+script
+        html=html.replace("</style>", "\n"+read(shared/"trial.css")+"\n</style>",1)
     if "</script" in script.lower():
         raise ValueError("Inline closing tag in JS")
     html=html.replace("@@DATA@@",data).replace("@@SCRIPTS@@",script)

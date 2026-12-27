@@ -61,9 +61,22 @@ function period(q){
   if(new RegExp(ys[0]+'年?(之前|前|为止|以前)').test(s)||s.includes('截至'))return [null,ys[0]];
   return [ys[0],ys[0]];
  }
- const n=s.match(/(?:最近|近|过去|过去的|这|前)(\d{1,2}|五十|四十|三十|二十|十五|十|五|三|两|一)年/);
+ // Use complete calendar years. An event-relative window has no calendar
+ // anchor and must not be silently rewritten as the last N years.
+ const compact=s.replace(/\s/g,'');
+ const count='([1-9][0-9]?|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九])';
+ const recent=compact.match(new RegExp('(?:最近|近|过去|这|前|此前)(?:的)?'+count+'年'));
+ const within=compact.match(new RegExp('(?:^|[^0-9一二两三四五六七八九十百千万零])'+count+'年内'));
+ const n=recent||within;
  if(n){
-  const span=Number(n[1])||({'五十':50,'四十':40,'三十':30,'二十':20,'十五':15,'十':10,'五':5,'三':3,'两':2,'一':1})[n[1]];
+  const digit=c=>c==='两'?2:'零一二三四五六七八九'.indexOf(c);
+  const [tens,units]=n[1].split('十');
+  const span=Number(n[1])||(units===undefined?digit(tens):(tens?digit(tens):1)*10+(units?digit(units):0));
+  if(!recent){
+   const before=compact.slice(0,within.index+within[0].length-within[1].length-2);
+   if(/(?:未来|今后|接下来|往后)(?:的)?$/.test(before))return [thisYear+1,thisYear+span];
+   if(/(?:后|起|之后的|以内的|毕业|上市|入学|出生|发病|入职|成立)$/.test(before))return [null,null];
+  }
   return [thisYear-span,thisYear-1];
  }
  if(s.includes('去年'))return [thisYear-1,thisYear-1];

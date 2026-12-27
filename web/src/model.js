@@ -35,7 +35,13 @@ const modelSession=(()=>{
  const effortFor=(id,model)=>modelEffort.options(id,model);
  const supported=(id,model,effort)=>effort==='auto'||effortFor(id,model).levels.includes(effort);
  const defaultFor=(id,model)=>['qwen','deepseek'].includes(id)&&supported(id,model,'off')?'off':'auto';
- const active=()=>!!current||phoneLink.guest();
+ const trial=typeof createSharedTrial==='function'?createSharedTrial({
+   safe:v=>secretFree(v), identity:()=>generation, locked:()=>!!S.researchJob||busy,
+   personal:el=>accounts.length?toggle(el):settings(null),
+   changed:()=>{generation++;update()}
+ }):null;
+ const shared=()=>!!trial&&!current&&!phoneLink.guest()&&trial.enabled();
+ const active=()=>!!current||phoneLink.guest()||shared();
  const secretFree=(v,c=current)=>typeof v==='string'&&(!c||!v.includes(c.key))&&accounts.every(a=>!v.includes(a.key));
  const campusName=model=>campusModels.find(row=>row[0]===model)?.[1];
  function pretty(model){
@@ -51,7 +57,7 @@ const modelSession=(()=>{
  };
  const locationName=c=>c.id==='xmu'&&campusName(c.model)?(c.model==='local'?'校内':'云端'):'';
  const displayName=c=>[accountName(c),nameOf(c),locationName(c)].filter(Boolean).join(' · ');
- const label=()=>phoneLink.guest()?'电脑 · '+phoneLink.name():current?displayName(current):accounts.length?'选择模型':'接入 AI';
+ const label=()=>shared()?trial.label():phoneLink.guest()?'电脑 · '+phoneLink.name():current?displayName(current):accounts.length?'选择模型':'接入 AI';
  const ref=c=>c?{uid:c.uid,model:c.model}:null;
  const same=(a,b)=>a?.uid===b?.uid&&a?.model===b?.model&&a?.url===b?.url&&a?.key===b?.key;
  const findAccount=uid=>accounts.find(a=>a.uid===uid);
@@ -100,6 +106,7 @@ const modelSession=(()=>{
  }
  function badge(){
   if(phoneLink.guest())return btn('model',icon('cube',16)+'<span>电脑 · 南强智枢</span>'+icon('down',13),'','modelBadge connected',label());
+  if(trial&&!current)return trial.badge();
   if(!current)return btn('model',icon('cube',16)+'<span>'+label()+'</span>'+(accounts.length?'':'<span class="campusQuick">南强智枢</span>')+icon('down',14),'','modelBadge',accounts.length?'选择模型':'接入 AI · 南强智枢或其他模型');
   const name=nameOf(current),location=locationName(current);
   const adjustable=effortFor(current.id,current.model).levels.length;
@@ -125,6 +132,7 @@ const modelSession=(()=>{
    if($('sendReview'))$('modal').close();
   }
   accounts=list;current=next;update();
+  if(shared()&&document.querySelector("[data-trial-button]"))trial.refresh();
  }
  async function loadAccounts(initial=false){
   if(!savedModel.available)return;
@@ -318,6 +326,7 @@ const modelSession=(()=>{
  // The picker lives outside the question form so that its controls can never submit a query.
  let picker=null,anchor=null,sourceButton=null;
  function closePicker(focus=false){
+  trial?.close();
   if(!picker)return;
   const button=anchor?.querySelector('[data-act="'+sourceButton+'"]');
   picker.remove();picker=null;
@@ -400,6 +409,16 @@ const modelSession=(()=>{
     }).join('')}</div>
     ${campusHost?.personal&&current?.id==='xmu'?btn('phonePair',phoneLink.paired()?'手机已连接 · 管理':'连接手机','','pairAction'):''}
     <div class="pickerActions">${btn('addModel',icon('add',17)+'添加模型')}${btn('manageModels',icon('filter',16)+'管理')}</div>`;
+   if(trial&&current){
+    const change=document.createElement('button');
+    change.type='button';change.className='trial-switch';change.textContent='切换到共享试用';
+    change.onclick=async()=>{
+     if(busy||S.researchJob)return;
+     try{if(await commit(accounts,null)){closePicker();trial.choose('off')}}
+     catch(e){toast(e.message)}
+    };
+    panel.querySelector('.pickerActions').before(change);
+   }
    for(const el of panel.querySelectorAll('[data-act=pickModel]'))el.onclick=async()=>{
     const picked=all[+el.dataset.val];
     if(busy||panel!==picker)return;
@@ -700,12 +719,13 @@ const modelSession=(()=>{
   if(S.researchJob)finishPending();
  });
  window.addEventListener('pageshow',()=>{update();loading=loadAccounts(true)});
- return Object.freeze({active,badge,settings,label,toggle,update,closePicker,secretFree,identity:()=>generation,
+ return Object.freeze({active,shared,badge,settings,label,toggle,update,closePicker,secretFree,identity:()=>generation,
    canPair:()=>campusHost?.personal&&current?.id==='xmu',
    peerChanged:()=>{generation++;if(S.researchJob)finishPending();closePicker();update()},
-   name:()=>phoneLink.guest()?phoneLink.name():current?nameOf(current):'',
+   name:()=>shared()?trial.label():phoneLink.guest()?phoneLink.name():current?nameOf(current):'',
    start:signal=>{
     if(phoneLink.guest())return phoneLink.start(signal);
+    if(shared())return trial.start(signal,null);
     const chosen=current;
     // Both design and review use the model and effort chosen at submission.
     return (system,input)=>invoke(chosen,system,input,signal);

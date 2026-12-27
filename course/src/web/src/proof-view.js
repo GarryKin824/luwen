@@ -360,9 +360,9 @@ const proofView=(()=>{
        <div class="c-between pv-next"><div data-model-slot>${modelSession.badge()}</div><div class="c-bar">
        ${t.round<2?button('repair','复查来源和字段','',next.recommendReview?'primary':'secondary'):''}
        ${s.sourcesOnly?button('save','下载资料和出处','',next.recommendReview?'secondary':'primary'):button('final',next.pending?'整理方案并标出待核项':'整理研究方案','',next.recommendReview||next.pending&&next.hasFileRoute?'secondary':'primary')}</div></div>
-       <div class="c-between pv-send">${small(s.sourcesOnly?'复查会把查询和公开核对记录发给模型。':'复查或整理各用一次模型。'+(t.web&&modelSession.supportsCourseSearch()?'已允许联网，附本机计数时不联网。':''))}${button('export','下载核对记录')}</div></div>`:
+       <div class="c-between pv-send">${small(s.sourcesOnly?'复查会把查询和公开核对记录发给模型。':(modelSession.shared()?'同一任务按原档位继续核对，不重复扣次。':'复查或整理各用一次模型。')+(t.web&&modelSession.supportsCourseSearch()?'已允许联网，附本机计数时不联网。':''))}${button('export','下载核对记录')}</div></div>`:
       answer?`<div class="c-bar pv-actions">${t.tab==='sources'?button('export','下载核对记录','','secondary'):t.tab==='answer'?button('copy','复制方案')+button('save',icon('download',15)+'下载方案','','secondary'):''}</div>`:
-      `<div class="c-bar">${button('retry','重新查找','','primary')}${s.sourcesOnly?'':button('close','返回原方案')}</div>`;
+      `<div class="c-bar">${modelSession.shared()?'<div data-model-slot>'+modelSession.badge()+'</div>':''}${button('retry','重新查找','','primary')}${s.sourcesOnly?'':button('close','返回原方案')}</div>`;
 
     return `<div class="r-head c-between">${button('close',icon('back',15)+(s.sourcesOnly?' 修改查询':' 原方案'),'','c-muted')}${courseView.act('brief',s.sourcesOnly?'查看查询':'作业要求','','c-muted')}</div>
       <div class="c-between pv-heading"><h1>${heading}</h1>${answer&&!t.busy?run:''}</div>${tab}

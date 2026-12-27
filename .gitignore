@@ -7,3 +7,4 @@ __pycache__/
 private-data/
 build/
 node_modules/
+/course/src/docs/
