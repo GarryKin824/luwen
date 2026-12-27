@@ -353,7 +353,11 @@ def _assess(obj, params, brief='', draft='', *, imported=False):
         warnings.append('部分条目无法解析，请对照首稿。')
     tasks = _schedule(_items(obj.get('tasks')), params, warnings)
     protocol = re.compile(r'\b(?:availability|sourceBrief|review_json|field_edits|use_data|public_only|sampleCounts)\b|\b(?:members|days|minutes)\b.{0,60}(?:null|undefined|为空|未填|[:=])',re.I)
-    alerts = [s for s in map(scrub, _items(obj.get('alerts'))) if s and not protocol.search(s)]
+    def notice(s):
+        if not re.search(r'[\u4e00-\u9fff]', s):
+            return s
+        return re.sub(r'\b[A-Za-z]+\b', lambda m: SPEC['noticeLabels'].get(m[0],m[0]), s, flags=re.ASCII)
+    alerts = [notice(s) for s in map(scrub, _items(obj.get('alerts'))) if s and not protocol.search(s)]
     if not imported and len(_items(obj.get('alerts'))) > 40:
         warnings.append('只列前 40 条提醒，请对照首稿。')
         alerts = alerts[:40]

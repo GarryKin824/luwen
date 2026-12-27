@@ -6,6 +6,13 @@ const courseReview=(()=>{
  const norm=x=>String(x||'').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
  const anchor=x=>norm(x).replace(/[\s*`_#]/g,'');
  const text=x=>typeof x==='string'?courseIntake.student(courseIntake.scrub(x)):'';
+ // Translate protocol labels only in generated notices, never in the user's
+ // instructions, the draft, column names, or an English title.
+ const notice=value=>{
+   const s=text(value);
+   if(!/[\u4e00-\u9fff]/u.test(s))return s;
+   return s.replace(/\b[A-Za-z]+\b/g,key=>Object.hasOwn(spec.noticeLabels,key)?spec.noticeLabels[key]:key);
+ };
  const positive=(s,q)=>{
    const t=anchor(q);
    if(/^(?:[1-9]\d?|[一二两三四五六七八九十]+)(?:个人|人|天|分钟)$/.test(t))
@@ -202,7 +209,7 @@ const courseReview=(()=>{
    const tasks=schedule(obj.tasks,p,warnings);
    warnings.push(...timing(tasks));
     if(arr(obj.alerts).length>40)warnings.push('只列前 40 条提醒，请对照首稿。');
-    const alerts=arr(obj.alerts).map(text).filter(Boolean).slice(0,40);
+    const alerts=arr(obj.alerts).map(notice).filter(Boolean).slice(0,40);
    const front=use(obj,['title','first','pass','fallback']);
    front.title=front.title||'课程作业';
    if(!front.first||!front.pass)warnings.push('先定好试做步骤和通过条件，再扩大工作量。');

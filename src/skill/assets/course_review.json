@@ -1,5 +1,15 @@
 {
  "version": "luwen.course.v2",
+ "noticeLabels": {
+  "brief": "题面",
+  "draft": "首稿",
+  "startDay": "开始日期",
+  "endDay": "结束日期",
+  "sourceBrief": "原始要求",
+  "members": "人数",
+  "days": "可用天数",
+  "minutes": "汇报时长"
+ },
  "kinds": {
   "data": "数据表",
   "campus": "馆藏",

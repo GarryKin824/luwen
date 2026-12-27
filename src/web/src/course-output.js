@@ -19,6 +19,9 @@ const courseOutput=(()=>{
    o.fields=r.fields.map(f=>({...take(f,'name column actual status'),valid:f.valid,missing:f.missing,numeric:f.numeric}));
    return o;
  }
+ // The checklist and schedule describe the same plan. Do not silently
+ // drop its limitations in a handoff, or send private checklist notes.
+ const cautions=p=>[...new Set([...p.alerts,...p.warnings].map(clean).filter(Boolean))];
  function packet(s){
    const p=s.plan;
    const core={version:courseReview.spec.version,params:courseReview.parameters(p.params),...take(p,'title first pass fallback'),
@@ -29,7 +32,7 @@ const courseOutput=(()=>{
       }),
      materials:p.materials.map(m=>({...take(m,'name kind source lead scope test backup'),fields:m.fields.map(f=>take(f,'name column unit'))})),
      tasks:p.tasks.map(t=>({...take(t,'name work output'),start:t.start,day:t.day,people:[...t.people]})),
-     alerts:[...new Set([...p.alerts,...p.warnings].map(clean).filter(Boolean))],
+     alerts:cautions(p),
      samples:p.materials.flatMap((m,i)=>s.reports[i]?[sampleSummary(i,s.reports[i])]:[])};
    for(const [i,m] of core.materials.entries()){
      if(s.notes[i]?.state==='no'||s.notes[i]?.state==='yes')core.alerts.push(m.name+' · '+manual[s.notes[i].state]+(s.notes[i].note?'　'+clean(s.notes[i].note):''));
@@ -84,14 +87,16 @@ const courseOutput=(()=>{
    const p=packet(s),params=p.params;
    const line=v=>clean(v).replace(/\s+/g,' ').trim();
    const list=[line(p.title),detail(params)];
-   if(p.first)list.push(line(p.first).replace(/^(?!先做|第一步)/,'先做：'));
+   const notes=cautions(s.plan);
+   if(notes.length)list.push('安排前请核对',...notes.map(n=>'· '+line(n)));
+   if(p.first)list.push(line(p.first).replace(/^(?!先做|第一步)/,notes.length?'拟先做：':'先做：'));
    // A multi-owner task has one deadline. Print it once, with its actual
    // assignees. Never cut a prerequisite in half or move it to the last day.
    const sorted=[...p.tasks].sort((a,b)=>(a.start??a.day??999)-(b.start??b.day??999)||(a.day??999)-(b.day??999));
    for(const t of sorted){
      const all=params.members>1&&new Set(t.people).size===params.members;
      const who=t.people.length===0?'待分配':all?'全组':params.members===1?'':people(t,params);
-     const when=t.start===null&&t.day===null?'':days(t);
+     const when=t.start===null&&t.day===null?'':(params.days?'':'建议')+days(t);
      const name=line(t.name),out=line(t.output);
      const brief=out&&out!==name&&(out.length<=20||!name)?[name,out].filter(Boolean).join(' · '):name;
      list.push([when,who,brief].filter(Boolean).join('　'));
@@ -119,5 +124,5 @@ const courseOutput=(()=>{
    if(!modelSession.secretFree(v))throw Error('请先移除密钥。');
    return v;
  }
- return {message,packet,note,html,detail,labels,trace,mapped,manual,access,days,people,localReport,gaps};
+ return {message,packet,note,html,cautions,detail,labels,trace,mapped,manual,access,days,people,localReport,gaps};
 })();

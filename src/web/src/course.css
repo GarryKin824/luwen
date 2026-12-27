@@ -271,6 +271,8 @@ body[data-view=course] main{width:min(998px,calc(100% - 72px))}
 .r-view .c-footnote{font-size:13px;margin:4px 0 0;font-weight:400}
 .r-warnings{margin:9px 0 11px;padding-left:20px;font-size:14px;color:#87521d;line-height:1.65}
 .r-warnings li+li{margin-top:5px}
+.r-cautions{margin:12px 0 16px;padding:0 0 0 12px;border-left:3px solid #dab16d;color:#75471d;font-size:14px;overflow-wrap:anywhere}
+.r-cautions .r-warnings{margin:4px 0 0;padding:0;list-style:none}
 .r-alerts{font-size:14px;color:#87521d;margin:10px 0}
 .r-alerts summary{cursor:pointer;display:list-item;padding-block:4px}
 .r-tabs{display:flex;gap:27px;border-bottom:1px solid var(--line);margin:18px 0 20px}

@@ -24,3 +24,16 @@ test('joint work keeps the right owner and date, prerequisites survive sharing',
   assert.match(text,/取得许可后才能开始。$/);
   assert.doesNotMatch(text,/…|undefined|null/);
 });
+
+test('review alerts reach the schedule summary once, private notes stay out',()=>{
+  const issue='预定的实验时长超出了排期。';
+  const plan={title:'安排草稿',params:{members:2,mode:'auto',days:3},requirements:[],
+    first:'启动试验',pass:'确认耗时',materials:[{name:'登记簿',fields:[]}],
+    tasks:[{name:'记录',start:1,day:2,people:[1,2],work:'计时',output:'记录表'}],
+    alerts:[issue,'尚需确认场地。'],warnings:[issue]};
+  const text=api.message({plan,reports:{},notes:{0:{state:'yes',note:'个人核对笔记'}}});
+  assert.equal(text.split(issue).length,2);
+  assert.ok(text.indexOf(issue)>=0&&text.indexOf(issue)<text.indexOf('启动试验'));
+  assert.match(text,/尚需确认场地/);
+  assert.doesNotMatch(text,/个人核对笔记/);
+});

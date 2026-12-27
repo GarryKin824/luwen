@@ -54,7 +54,9 @@ const courseView=(()=>{
    const p=s.plan;
    const tasks=p.tasks.map((t,i)=>`<li class="r-task"><div class="r-when">${o.days(t)}<small>${esc(o.people(t,p.params))}</small></div>
      <div><h3>${esc(t.name)}</h3><p>${esc(t.work)}</p><p class="r-give">交付　${esc(t.output)}</p></div></li>`).join('');
-   return `${warn(p.warnings)}
+   const notes=o.cautions(p);
+   const reminder=notes.length?`<section class="r-cautions"><div class="c-between"><strong>安排前请核对</strong>${notes.length>1?act('tab','查看全部 '+notes.length+' 项','checks'):''}</div>${warn(notes.slice(0,1))}</section>`:'';
+   return `${reminder}
     <section class="r-start"><div><h2>建议先试</h2><p>${esc(p.first||'请先对照作业要求。')}</p></div><div><h3>继续条件</h3><p>${esc(p.pass||'待确认。')}</p></div></section>
     <div class="c-between"><h2>${p.params.members===1?'个人安排草稿':'分工草稿'}</h2>${act('edit','调整分工与日期')}</div>
     <ol class="r-jobs">${tasks}</ol>${!tasks?small('暂未排出任务。请参照首稿添加。'):''}
@@ -63,7 +65,7 @@ const courseView=(()=>{
  function checks(s){
    const p=s.plan;
    return `${s.feedback?feedback(s):''}<h2>逐项核对</h2>${small('原句只供定位。勾选的修改建议会随分工导出，原方案保持不变。')}
-    ${warn([...new Set([...p.alerts,...p.warnings])])}
+    ${warn(o.cautions(p))}
     ${p.requirements.map((r,i)=>{
        const a=p.anchors[i];
        return `<details class="r-rule" ${r.status!=='linked'?'open':''}>
@@ -115,7 +117,7 @@ const courseView=(()=>{
  }
  function body(s){
    const p=s.plan;
-   const count=p.requirements.filter(r=>r.fix).length;
+   const count=p.requirements.filter(r=>r.fix).length+o.cautions(p).length;
    const tabs=[['raw','原方案'],['checks',s.feedback?'复查意见':'逐项核对'+(count?' · '+count:'')],['materials','材料与字段'],['work',p.params.members===1?'个人安排':'小组分工']];
    return `<div class="r-tabs">${tabs.map(([k,l])=>`<button type="button" data-course="rv-tab" data-value="${k}" aria-pressed="${s.tab===k}">${l}</button>`).join('')}</div>
     <section id="rv-panel">${({work,checks,materials,raw:original})[s.tab](s)}</section>`;
