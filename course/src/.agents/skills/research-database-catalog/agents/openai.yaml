@@ -1,0 +1,6 @@
+interface:
+  display_name: "鹭问"
+  short_description: "从研究想法设计方案、核对资料并试取数据"
+  default_prompt: "用 $research-database-catalog 把我的想法变成可检验的问题，核对资料并试取数据，再用证据修订研究方案。"
+policy:
+  allow_implicit_invocation: true

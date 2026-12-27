@@ -1,0 +1,1762 @@
+[
+  {
+    "title": "表1 2025年年末人口数及其构成",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 1,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "年末数（万人）",
+      "比重（%）"
+    ],
+    "units": [
+      "万人",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万人",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "c896eec1b988d764fef0c911866190c512ae75221221cece89034a43391e9a63"
+  },
+  {
+    "title": "表2 2025年居民消费价格比上年涨跌幅度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 2,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "全国",
+      "城市",
+      "农村"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      "%",
+      "%"
+    ],
+    "table_unit": "%",
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "20e04033ff76170c2fc3e9deb5e04ea4a051491eebb7645fc4c9baddaacce332"
+  },
+  {
+    "title": "表3 2025年规模以上工业主要产品产量及其增长速度[23]",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 3,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万套",
+      "万平方米",
+      "万个",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万套",
+      "万平方米",
+      "万个"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "49a4d4e51e0ab4485cbba2bda0b5a4d13c9a5d861aa4f3580052957390aa41b2"
+  },
+  {
+    "title": "表4 2025年主要能源产品产量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 4,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "86d2e6edbfa9ecc89237adb6995dd1f02cc985bb00eb0dfa7f2d997f21dc2664"
+  },
+  {
+    "title": "表5 2025年各种运输方式完成货物运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 5,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "8459beec48659c9fbc1bf8817bb3c10c85c0f59cbd5a1b06e6eb7dd2cb99a304"
+  },
+  {
+    "title": "表6 2025年各种运输方式完成旅客运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 6,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿人次",
+      "亿人公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿人次",
+      "亿人公里"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "b88fca827f0d419a7deaa048bdd9383281e48a756606ce821bda9679d1cf8d61"
+  },
+  {
+    "title": "表7 2025年分行业固定资产投资（不含农户）增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 7,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "行业",
+      "比上年增长（%）",
+      "行业",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      null,
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "587734c9ff065d177de08d03d4a3eec7b36b0bd1c7db2a07042eb028f8224ca6"
+  },
+  {
+    "title": "表8 2025年固定资产投资新增主要生产与运营能力",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 8,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数"
+    ],
+    "units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "4da0b80713aaf16f19fd3fdb66541f57ce7b2ca957884301e361a526488a7609"
+  },
+  {
+    "title": "表9 2025年房地产开发和销售主要指标及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 9,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "万平方米",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿元",
+      "万平方米"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "b687f1623a1b14f3e199910c56a10fd2b157de63b40bc7f88c435cdb8235ca73"
+  },
+  {
+    "title": "表10 2025年货物进出口总额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 10,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "a3e2528bd34708ae3a8f869754545c4e9bd1666d21cb9114cf873b58e526a80e"
+  },
+  {
+    "title": "表11 2025年主要商品出口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 11,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "1a0b1a831908ff9485cc07abb499756399f0f9cd414f53ef5d41075346e80815"
+  },
+  {
+    "title": "表12 2025年主要商品进口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 12,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿个",
+      "万辆"
+    ],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "38131aefa619b70dcbba6079e4d6f29a32cd0671bfb9849874f9c9be5b12922e"
+  },
+  {
+    "title": "表13 2025年对主要国家和地区货物进出口金额、增长速度及其比重",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 13,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "国家和地区",
+      "出口额（亿元）",
+      "比上年增长（%）",
+      "占全部出口比重（%）",
+      "进口额（亿元）",
+      "比上年增长（%）",
+      "占全部进口比重（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%",
+      "%",
+      "亿元",
+      "%",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "4f194d637f4610f05df2e3eeb75a714717e3bc48f504bfd08f7283906749cbdb"
+  },
+  {
+    "title": "表14 2025年外商直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 14,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "行业",
+      "企业数（家）",
+      "比上年增长（%）",
+      "实际使用金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "家",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      "家",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "48e912e99bc3c33fc2bd9463670b6d8b4a62fa298112a47d444800bc9f3f0f19"
+  },
+  {
+    "title": "表15 2025年对外非金融类直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 15,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "行业",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "afd8c1b25736889a2c97c625ae8193c7346a580620927e9091e09005fb21ca2d"
+  },
+  {
+    "title": "表16 2025年年末全部金融机构本外币存贷款余额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 16,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "年末数（亿元）",
+      "比上年末增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "8083711c306c8341008ab6163ff35dd43cbcb080c8005249eb3b267714d74548"
+  },
+  {
+    "title": "表17 2025年专利授权和有效专利情况",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202602/t20260228_1962662.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2025年国民经济和社会发展统计公报",
+    "table_no": 17,
+    "asof": "2026-12-26",
+    "published": "2026-02-28",
+    "period": "2025",
+    "columns": [
+      "指标",
+      "专利数（万件）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万件",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万件",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "38686120cd89155f7614f959d12252b386ada9cda282edd1777616afab0bfcc6",
+    "cells_sha256": "ad3f9ca9a77e34855efc24b46ddeb202068cf298c9e4bfc25fd76f4a43963899"
+  },
+  {
+    "title": "表1 2024年年末人口数及其构成",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 1,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "年末数（万人）",
+      "比重（%）"
+    ],
+    "units": [
+      "万人",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万人",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "3116cf9847dc586f491b8de9259ea1f1e9d8b307fcc8e39e8d3db66925a16458"
+  },
+  {
+    "title": "表2 2024年居民消费价格比上年涨跌幅度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 2,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "全国",
+      "城市",
+      "农村"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      "%",
+      "%"
+    ],
+    "table_unit": "%",
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "af04fdb602e786d55d3087a7502a7b8b9f9c1dba11cbc9ec0dc52f0116d5591b"
+  },
+  {
+    "title": "表3 2024年规模以上工业主要产品产量及其增长速度[22]",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 3,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万套",
+      "万平方米",
+      "万个",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万套",
+      "万平方米",
+      "万个"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "39a7eeff9cc7138075a499eaddf8fac5408ac8d31ecd1d6028fe9a7b37d1f35f"
+  },
+  {
+    "title": "表4 2024年主要能源产品产量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 4,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "2b9ae00d8bfb980e07a93b77062e7e90afa164cad4fca898cdbed52c32a3a1f1"
+  },
+  {
+    "title": "表5 2024年各种运输方式完成货物运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 5,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "6a4ffc37fb2acf1ad671cb25cf03fd0b3cce030e6d766eff8423bf8d767ac10a"
+  },
+  {
+    "title": "表6 2024年各种运输方式完成旅客运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 6,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿人次",
+      "亿人公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿人次",
+      "亿人公里"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "03eeeaa5d083a447208b02f86048f00dd526108481d32f2e6dc1a2fc279d90bc"
+  },
+  {
+    "title": "表7 2024年分行业固定资产投资（不含农户）增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 7,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "行业",
+      "比上年增长（%）",
+      "行业",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      null,
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "e1654ddb2b9b8d70f10690b754526435fc3dc0a6af9b16fefc3fa35b989ccb1b"
+  },
+  {
+    "title": "表8 2024年固定资产投资新增主要生产与运营能力",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 8,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数"
+    ],
+    "units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "f4311941b1b65b648004359bf9c6dd8060149cbc08eca70ff60ffbf45b99103a"
+  },
+  {
+    "title": "表9 2024年房地产开发和销售主要指标及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 9,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "万平方米",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿元",
+      "万平方米"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "313e7ddd957c5d8e56b4e615ab704b3356d26e84014a73640a50f50d50fb7e13"
+  },
+  {
+    "title": "表10 2024年货物进出口总额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 10,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "17eb8c19c4135844bd24aac3f3d01511cfc884b913e471adfe9211e63342ff6e"
+  },
+  {
+    "title": "表11 2024年主要商品出口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 11,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "万双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "万双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "31335d0b1772e387b686f7350ea967f8041c67850a6307b3af66f984132f82c4"
+  },
+  {
+    "title": "表12 2024年主要商品进口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 12,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿个",
+      "万辆"
+    ],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "8b17112c52f140703e530b5edb584c22f475262db1d0adf0ace67b8117d7d74e"
+  },
+  {
+    "title": "表13 2024年对主要国家和地区货物进出口金额、增长速度及其比重",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 13,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "国家和地区",
+      "出口额（亿元）",
+      "比上年增长（%）",
+      "占全部出口比重（%）",
+      "进口额（亿元）",
+      "比上年增长（%）",
+      "占全部进口比重（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%",
+      "%",
+      "亿元",
+      "%",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "304edbfaa95848f816d67aa85d5fdfe3f29e86d8ddf5eeaeb8fd02ea73b1d0cd"
+  },
+  {
+    "title": "表14 2024年外商直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 14,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "行业",
+      "企业数（家）",
+      "比上年增长（%）",
+      "实际使用金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "家",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      "家",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "3752a37e383f677a673c12ab183dd557ed014e2a5f2e9b757397b34cb4582b42"
+  },
+  {
+    "title": "表15 2024年对外非金融类直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 15,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "行业",
+      "金额（亿美元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿美元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿美元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "a1a64cdba72a93a0f2934d19cf2807e8aac94e8618123d86e358adf0e9df2c97"
+  },
+  {
+    "title": "表16 2024年年末全部金融机构本外币存贷款余额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 16,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "年末数（亿元）",
+      "比上年末增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "3c6eb3001b8319af33176fd6bc8d694b35fdf028a6270ab5c05420115b7e6a9f"
+  },
+  {
+    "title": "表17 2024年专利授权和有效专利情况",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202502/t20250228_1958817.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2024年国民经济和社会发展统计公报",
+    "table_no": 17,
+    "asof": "2026-12-26",
+    "published": "2025-02-28",
+    "period": "2024",
+    "columns": [
+      "指标",
+      "专利数（万件）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万件",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万件",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "3e732426d3cbdb84b13168a3fa2daa7aa30663e05d7247e090abd4506aa03e39",
+    "cells_sha256": "33752e7c2849af2a9ac91b5661efde073a4b9e6f2c7c1446cd74334cdea380d8"
+  },
+  {
+    "title": "表1 2023年年末人口数及其构成",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 1,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "年末数（万人）",
+      "比重（%）"
+    ],
+    "units": [
+      "万人",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万人",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "cbff65afed8a8d5b5a7e3e980aeca8998fc7461f79ed4dee684e5a935e7123c1"
+  },
+  {
+    "title": "表2 2023年居民消费价格比上年涨跌幅度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 2,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "全国",
+      "城市",
+      "农村"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      "%",
+      "%"
+    ],
+    "table_unit": "%",
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "c188189d2c2cfe84a3236708faa2e6fab67c4cb87e42d01fd5867de6e72ed643"
+  },
+  {
+    "title": "表3 2023年规模以上工业主要产品产量及其增长速度[22]",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 3,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万线",
+      "万套",
+      "万平方米",
+      "万个",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿米",
+      "亿支",
+      "万台",
+      "亿吨",
+      "万千瓦",
+      "万辆",
+      "亿块",
+      "万线",
+      "万套",
+      "万平方米",
+      "万个"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "3d09f76dd2ae1a5c8099d89a623451336df601c2cb9e7aa9f813f80cb3a77544"
+  },
+  {
+    "title": "表4 2023年主要能源产品产量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 4,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "产品名称",
+      "单位",
+      "产量",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿立方米",
+      "亿千瓦时"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "e114006b50d7085949db16fff1aebf7a68194e168e34946d5f91dcdd502c9b9f"
+  },
+  {
+    "title": "表5 2023年各种运输方式完成货物运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 5,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿吨",
+      "万吨",
+      "亿吨公里"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "de435fb2e7fdac73746386eba071b1f7860bdb41c63da0d3947e54e909f166e8"
+  },
+  {
+    "title": "表6 2023年各种运输方式完成旅客运输量及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 6,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿人次",
+      "亿人公里",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿人次",
+      "亿人公里"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "38f662bd70bc6553dc4af629dfbdc41d0778b14f37d01097e18efe6c7f132961"
+  },
+  {
+    "title": "表7 2023年分行业固定资产投资（不含农户）增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 7,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "行业",
+      "比上年增长（%）",
+      "行业",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "%"
+    ],
+    "column_units": [
+      null,
+      "%",
+      null,
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "4ebf9550234e0aab0045e21ec53e08bee5b0ef9c6e21f6d9a4187164da6af788"
+  },
+  {
+    "title": "表8 2023年固定资产投资新增主要生产与运营能力",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 8,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数"
+    ],
+    "units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万千伏安",
+      "公里",
+      "万吨/年",
+      "个",
+      "万公里"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "f06d0dcacee71fee7c777c978864edec380a26434ae99f7ac7538edc1a365a64"
+  },
+  {
+    "title": "表9 2023年房地产开发和销售主要指标及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 9,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "单位",
+      "绝对数",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "万平方米",
+      "%"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "亿元",
+      "万平方米"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "8dd8296de0926335c0bc92518c7d615d412973ba2890c27ed22c4a390b1f1ff1"
+  },
+  {
+    "title": "表10 2023年货物进出口总额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 10,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "025305a41afc37677a8d36b9ad7399a27b97555d4ffba8bcc2dd2c58a354d1f3"
+  },
+  {
+    "title": "表11 2023年主要商品出口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 11,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "万双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "万双",
+      "亿个",
+      "万台",
+      "万个",
+      "万辆"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "ece525627fee6df3e25e8045dcec7c932798777a609aabe7f91fd264ab55335d"
+  },
+  {
+    "title": "表12 2023年主要商品进口数量、金额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 12,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "商品名称",
+      "单位",
+      "数量",
+      "比上年增长（%）",
+      "金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万吨",
+      "亿个",
+      "万辆",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      null,
+      "逐行见单位列",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [
+      "万吨",
+      "亿个",
+      "万辆"
+    ],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "1ee078db01d3e659e28d7aed4aa56b073c7e489a7b79483a5203ca7836b1ff1b"
+  },
+  {
+    "title": "表13 2023年对主要国家和地区货物进出口金额、增长速度及其比重",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 13,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "国家和地区",
+      "出口额（亿元）",
+      "比上年增长（%）",
+      "占全部出口比重（%）",
+      "进口额（亿元）",
+      "比上年增长（%）",
+      "占全部进口比重（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%",
+      "%",
+      "亿元",
+      "%",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "e9d2eb5c771b10d68b51adff48640f3e255f856615fa6cc0ecd46d178e2f4add"
+  },
+  {
+    "title": "表14 2023年外商直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 14,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "行业",
+      "企业数（家）",
+      "比上年增长（%）",
+      "实际使用金额（亿元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "家",
+      "%",
+      "亿元"
+    ],
+    "column_units": [
+      null,
+      "家",
+      "%",
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "ed01a2ba3e5aec741558aef333c3a77061a4bda84bc3dfb5e5ce9c802051cd71"
+  },
+  {
+    "title": "表15 2023年对外非金融类直接投资额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 15,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "行业",
+      "金额（亿美元）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "亿美元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿美元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "6bce8102ec91ec0dca6899b1d4aed9a5f99368c8cdbedef7bddd9bd99016b968"
+  },
+  {
+    "title": "表16 2023年年末全部金融机构本外币存贷款余额及其增长速度",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 16,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "年末数（亿元）",
+      "比上年末增长（%）"
+    ],
+    "units": [
+      "亿元",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "亿元",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "09c22ede0bcb8ef24fd7104df3c3dc1ba5bbc5bf786917ccc813990d6cd217b3"
+  },
+  {
+    "title": "表17 2023年专利授权和有效专利情况",
+    "url": "https://www.stats.gov.cn/sj/zxfb/202402/t20240228_1947915.html",
+    "source": "国家统计局",
+    "source_title": "中华人民共和国2023年国民经济和社会发展统计公报",
+    "table_no": 17,
+    "asof": "2026-12-26",
+    "published": "2024-02-29",
+    "period": "2023",
+    "columns": [
+      "指标",
+      "专利数（万件）",
+      "比上年增长（%）"
+    ],
+    "units": [
+      "万件",
+      "%"
+    ],
+    "column_units": [
+      null,
+      "万件",
+      "%"
+    ],
+    "table_unit": null,
+    "row_units": [],
+    "sha256": "ef613339e709bc089254c051cfe167ca8f12713aa1f719dbdc34dc09a7c26d12",
+    "cells_sha256": "e908990f0d99ffcfe0e69304854ddec92e552f5a84f7ae8e6d54cdc83f90c398"
+  }
+]

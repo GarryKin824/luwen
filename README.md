@@ -8,6 +8,20 @@
 
 [打开鹭问网页版](https://luwen.unitedape.chatgpt.site/) · 查公开数据无需密钥。设计方案和连续追问使用你自己的模型。厦大学生可用 [Windows 免安装版或手机配对](#厦门大学学生)接入南强智枢。
 
+## 课程与项目
+
+手上有一份课程作业、大创选题或竞赛任务，可以从题面开始。先看研究方案，再对照原表核实字段、样本范围和分工。已有资料时可选「只查资料」。课程版和普通研究版可分别使用。
+
+[下载课程版完整包](https://raw.githubusercontent.com/GarryKin824/research-database-catalog/main/docs/course/luwen-course.zip) · [使用说明](course/GUIDE.md) · [终端插件](course/INSTALL.md) · [源码与测试](course/)
+
+解压后直接打开「鹭问-课程项目.html」。需要 AI 时接入自己的模型。网页读不到公开文件时，可从原站下载并在本机核对。仅使用浏览器无需安装插件。
+
+也可以把下面这句话发给能操作终端的 AI 助手。
+
+```text
+请阅读 https://raw.githubusercontent.com/GarryKin824/research-database-catalog/main/course/INSTALL.md ，在当前客户端安装并离线验收鹭问课程插件，保留原版。
+```
+
 ## 一句话安装
 
 复制下面这句话，发给能操作终端的 AI。

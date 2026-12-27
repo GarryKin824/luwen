@@ -1,0 +1,925 @@
+{
+  "wb": {
+    "file": "wb",
+    "url": "https://api.worldbank.org/v2/indicator?source=2&format=json&per_page=5000",
+    "extract": [
+      "dict",
+      [
+        1
+      ],
+      "id",
+      "name"
+    ],
+    "min": 1000
+  },
+  "wbzh": {
+    "file": "wbzh",
+    "url": "https://api.worldbank.org/v2/zh/indicator?source=2&format=json&per_page=5000",
+    "extract": [
+      "dict",
+      [
+        1
+      ],
+      "id",
+      "name"
+    ],
+    "min": 1000
+  },
+  "wdiapi": {
+    "file": "wdiapi",
+    "url": "https://api.worldbank.org/v2/country/all/indicator/SP.POP.TOTL?date=2020:2022&format=json&per_page=10",
+    "extract": [
+      "keys",
+      [
+        1
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "un": {
+    "file": "un",
+    "url": "https://unstats.un.org/SDGAPI/v1/sdg/Series/List",
+    "extract": [
+      "dict",
+      [],
+      "code",
+      "description"
+    ],
+    "min": 1
+  },
+  "who": {
+    "file": "who",
+    "url": "https://ghoapi.azureedge.net/api/Indicator?$format=json",
+    "extract": [
+      "dict",
+      [
+        "value"
+      ],
+      "IndicatorCode",
+      "IndicatorName"
+    ],
+    "min": 1
+  },
+  "whod": {
+    "file": "whod",
+    "url": "https://ghoapi.azureedge.net/api/WHOSIS_000001?$top=3",
+    "extract": [
+      "keys",
+      [
+        "value"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "emdat": {
+    "file": "emdat",
+    "url": "https://doc.emdat.be/docs/data-structure-and-content/emdat-public-table/",
+    "extract": [
+      "htmlhead"
+    ],
+    "min": 1
+  },
+  "book2011": {
+    "file": "book2011",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2011/left.htm",
+    "extract": [
+      "yearbook",
+      "2011"
+    ],
+    "min": 280
+  },
+  "book2012": {
+    "file": "book2012",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2012/left.htm",
+    "extract": [
+      "yearbook",
+      "2012"
+    ],
+    "min": 280
+  },
+  "book2013": {
+    "file": "book2013",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2013/left.htm",
+    "extract": [
+      "yearbook",
+      "2013"
+    ],
+    "min": 280
+  },
+  "book2014": {
+    "file": "book2014",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2014/left.htm",
+    "extract": [
+      "yearbook",
+      "2014"
+    ],
+    "min": 280
+  },
+  "book2015": {
+    "file": "book2015",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2015/left.htm",
+    "extract": [
+      "yearbook",
+      "2015"
+    ],
+    "min": 280
+  },
+  "book2016": {
+    "file": "book2016",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2016/left.htm",
+    "extract": [
+      "yearbook",
+      "2016"
+    ],
+    "min": 280
+  },
+  "book2017": {
+    "file": "book2017",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2017/left.htm",
+    "extract": [
+      "yearbook",
+      "2017"
+    ],
+    "min": 280
+  },
+  "book2018": {
+    "file": "book2018",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2018/left.htm",
+    "extract": [
+      "yearbook",
+      "2018"
+    ],
+    "min": 280
+  },
+  "book2019": {
+    "file": "book2019",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2019/left.htm",
+    "extract": [
+      "yearbook",
+      "2019"
+    ],
+    "min": 280
+  },
+  "book2020": {
+    "file": "book2020",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2020/left.htm",
+    "extract": [
+      "yearbook",
+      "2020"
+    ],
+    "min": 280
+  },
+  "book2021": {
+    "file": "book2021",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2021/left.htm",
+    "extract": [
+      "yearbook",
+      "2021"
+    ],
+    "min": 280
+  },
+  "book2022": {
+    "file": "book2022",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2022/left.htm",
+    "extract": [
+      "yearbook",
+      "2022"
+    ],
+    "min": 280
+  },
+  "book2023": {
+    "file": "book2023",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2023/left.htm",
+    "extract": [
+      "yearbook",
+      "2023"
+    ],
+    "min": 280
+  },
+  "book2024": {
+    "file": "book2024",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2024/left.htm",
+    "extract": [
+      "yearbook",
+      "2024"
+    ],
+    "min": 280
+  },
+  "book2025": {
+    "file": "book2025",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2025/left.htm",
+    "extract": [
+      "yearbook",
+      "2025"
+    ],
+    "min": 280
+  },
+  "book2026": {
+    "file": "book2026",
+    "url": "https://www.stats.gov.cn/sj/ndsj/2026/left.htm",
+    "extract": [
+      "yearbook",
+      "2026"
+    ],
+    "min": 280
+  },
+  "pisa18": {
+    "file": "pisa18",
+    "url": "https://www.oecd.org/content/dam/oecd/en/data/datasets/pisa/pisa-2018-datasets/codebook-and-compendia/PISA2018_CODEBOOK.xlsx",
+    "extract": [
+      "pisa",
+      "CY07_MSU_STU_QQQ"
+    ],
+    "min": 500
+  },
+  "iloheaders": {
+    "file": "iloheaders",
+    "url": "https://rplumber.ilo.org/metadata/toc/indicator/?lang=en&format=.csv",
+    "extract": [
+      "csvbook",
+      "id",
+      "indicator.label"
+    ],
+    "min": 900
+  },
+  "uis": {
+    "file": "uis",
+    "url": "https://api.uis.unesco.org/api/public/definitions/indicators",
+    "extract": [
+      "dict",
+      [],
+      "indicatorCode",
+      "name"
+    ],
+    "min": 2000
+  },
+  "powernames": {
+    "file": "powernames",
+    "url": "https://power.larc.nasa.gov/api/system/manager/parameters?community=AG&temporal=daily",
+    "extract": [
+      "names",
+      "name",
+      "units"
+    ],
+    "min": 1
+  },
+  "era5": {
+    "file": "era5",
+    "url": "https://cds.climate.copernicus.eu/api/catalogue/v1/collections/reanalysis-era5-single-levels/constraints.json",
+    "extract": [
+      "variables"
+    ],
+    "min": 1
+  },
+  "era5land": {
+    "file": "era5land",
+    "url": "https://cds.climate.copernicus.eu/api/catalogue/v1/collections/reanalysis-era5-land/constraints.json",
+    "extract": [
+      "variables"
+    ],
+    "min": 1
+  },
+  "eurostat": {
+    "file": "eurostat",
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/catalogue/toc/txt?lang=en",
+    "extract": [
+      "euro"
+    ],
+    "min": 1
+  },
+  "censusprofile": {
+    "file": "censusprofile",
+    "url": "https://api.census.gov/data/2022/acs/acs5/profile/variables.json",
+    "extract": [
+      "census"
+    ],
+    "min": 1
+  },
+  "usgsgauge": {
+    "file": "usgsgauge",
+    "url": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?limit=3&f=json",
+    "extract": [
+      "keys",
+      [
+        "features",
+        0,
+        "properties"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "eobs": {
+    "file": "eobs",
+    "url": "https://www.ecad.eu/download/ensembles/download.php",
+    "extract": [
+      "elements_text",
+      [
+        "TG",
+        "日均温"
+      ],
+      [
+        "TN",
+        "最低温"
+      ],
+      [
+        "TX",
+        "最高温"
+      ],
+      [
+        "RR",
+        "日降水总量"
+      ],
+      [
+        "PP",
+        "日平均海平面气压"
+      ],
+      [
+        "FG",
+        "日平均风速"
+      ],
+      [
+        "HU",
+        "日平均相对湿度"
+      ],
+      [
+        "QQ",
+        "全球辐射"
+      ]
+    ],
+    "min": 1
+  },
+  "psmsldef": {
+    "file": "psmsldef",
+    "url": "https://psmsl.org/data/obtaining/notes.php",
+    "extract": [
+      "elements_text",
+      [
+        "year",
+        "年度"
+      ],
+      [
+        "flag",
+        "质量标记"
+      ],
+      [
+        "mean sea level",
+        "平均海平面"
+      ]
+    ],
+    "min": 1
+  },
+  "pisa22": {
+    "file": "pisa22",
+    "url": "https://webfs.oecd.org/pisa2022/CY08MSP_CODEBOOK_27thJune24.xlsx",
+    "extract": [
+      "pisa",
+      "CY08MSP_STU_QQQ"
+    ],
+    "min": 100
+  },
+  "wpp": {
+    "file": "wpp",
+    "url": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_Demographic_Indicators_Medium.csv.gz",
+    "extract": [
+      "gzip"
+    ],
+    "min": 1,
+    "limit": 500000
+  },
+  "storm": {
+    "file": "storm",
+    "url": "https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/StormEvents_details-ftp_v1.0_d2022_c20260625.csv.gz",
+    "extract": [
+      "gzip"
+    ],
+    "min": 1
+  },
+  "ilo2": {
+    "file": "ilo2",
+    "url": "https://rplumber.ilo.org/data/indicator/?id=UNE_DEAP_SEX_AGE_RT_A&ref_area=FRA&timefrom=2020&timeto=2021&type=code&format=.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "ibtracs": {
+    "file": "ibtracs",
+    "url": "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r01/access/csv/ibtracs.last3years.list.v04r01.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "gg": {
+    "file": "gg",
+    "url": "https://www.ncei.noaa.gov/data/global-summary-of-the-day/access/2022/72503014732.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "gaia": {
+    "file": "gaia",
+    "url": "https://gea.esac.esa.int/tap-server/tap/sync?request=doQuery&lang=ADQL&format=csv&query=SELECT%20TOP%201%20*%20FROM%20gaiadr3.gaia_source",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "nga": {
+    "file": "nga",
+    "url": "https://raw.githubusercontent.com/NationalGalleryOfArt/opendata/main/data/objects.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1,
+    "limit": 500000
+  },
+  "moma1": {
+    "file": "moma1",
+    "url": "https://media.githubusercontent.com/media/MuseumofModernArt/collection/main/Artworks.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1,
+    "limit": 500000
+  },
+  "moma2": {
+    "file": "moma2",
+    "url": "https://media.githubusercontent.com/media/MuseumofModernArt/collection/main/Artists.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1,
+    "limit": 500000
+  },
+  "earth": {
+    "file": "earth",
+    "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=2022-01-01&endtime=2022-01-31&minmagnitude=5&eventtype=earthquake",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "undp": {
+    "file": "undp",
+    "url": "https://hdr.undp.org/sites/default/files/2025_HDR/HDR25_Composite_indices_complete_time_series.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "zones.csv": {
+    "file": "zones.csv",
+    "url": "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv",
+    "extract": [
+      "csv"
+    ],
+    "min": 1
+  },
+  "taxi": {
+    "file": "taxi.parquet",
+    "url": "https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2024-01.parquet",
+    "extract": [
+      "parquet"
+    ],
+    "min": 1
+  },
+  "btsdata": {
+    "file": "btsdata",
+    "url": "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2022_1.zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "flights": {
+    "file": "flights",
+    "url": "https://transtats.bts.gov/PREZIP/On_Time_Marketing_Carrier_On_Time_Performance_Beginning_January_2018_2022_1.zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "bike24": {
+    "file": "bike24",
+    "url": "https://s3.amazonaws.com/tripdata/JC-202401-citibike-tripdata.csv.zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "bikeBS": {
+    "file": "bikeBS",
+    "url": "https://s3.amazonaws.com/capitalbikeshare-data/202201-capitalbikeshare-tripdata.zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "epa": {
+    "file": "epa",
+    "url": "https://aqs.epa.gov/aqsweb/airdata/annual_aqi_by_county_2022.zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "owid-energy": {
+    "file": "owid-energy",
+    "url": "https://raw.githubusercontent.com/owid/energy-data/master/owid-energy-codebook.csv",
+    "extract": [
+      "csvbook",
+      "column",
+      "title"
+    ],
+    "min": 1
+  },
+  "owid-co2": {
+    "file": "owid-co2",
+    "url": "https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-codebook.csv",
+    "extract": [
+      "csvbook",
+      "column",
+      "title"
+    ],
+    "min": 1
+  },
+  "comtrade": {
+    "file": "comtrade",
+    "url": "https://comtradeapi.un.org/public/v1/preview/C/A/HS?period=2022&reporterCode=156&cmdCode=TOTAL&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&maxRecords=10",
+    "extract": [
+      "keys",
+      [
+        "data"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "gbif": {
+    "file": "gbif",
+    "url": "https://api.gbif.org/v1/occurrence/search?hasCoordinate=true&limit=25",
+    "extract": [
+      "keys",
+      [
+        "results"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "obis": {
+    "file": "obis",
+    "url": "https://api.obis.org/v3/occurrence?size=10",
+    "extract": [
+      "keys",
+      [
+        "results"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "met": {
+    "file": "met",
+    "url": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436535",
+    "extract": [
+      "keys",
+      [],
+      0
+    ],
+    "min": 1
+  },
+  "unesco": {
+    "file": "unesco",
+    "url": "https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?limit=5",
+    "extract": [
+      "keys",
+      [
+        "results"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "oga": {
+    "file": "oga",
+    "url": "https://api.openalex.org/works/https://doi.org/10.1038/nature12373",
+    "extract": [
+      "keys",
+      [],
+      2
+    ],
+    "min": 1
+  },
+  "va": {
+    "file": "va",
+    "url": "https://api.vam.ac.uk/v2/objects/search?page_size=5",
+    "extract": [
+      "keys",
+      [
+        "records"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "cr": {
+    "file": "cr",
+    "url": "https://api.crossref.org/works/10.1038/nature12373",
+    "extract": [
+      "keys",
+      [
+        "message"
+      ],
+      2
+    ],
+    "min": 1
+  },
+  "chi": {
+    "file": "chi",
+    "url": "https://data.cityofchicago.org/resource/85ca-t3if.json?$limit=10",
+    "extract": [
+      "keys",
+      [],
+      0
+    ],
+    "min": 1
+  },
+  "ny": {
+    "file": "ny",
+    "url": "https://data.cityofnewyork.us/resource/h9gi-nx95.json?$limit=10",
+    "extract": [
+      "keys",
+      [],
+      0
+    ],
+    "min": 1
+  },
+  "openmeteo": {
+    "file": "openmeteo",
+    "url": "https://archive-api.open-meteo.com/v1/archive?latitude=48.85&longitude=2.35&start_date=2022-01-01&end_date=2022-01-07&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max,temperature_2m_mean,rain_sum,snowfall_sum,sunshine_duration,shortwave_radiation_sum&timezone=UTC",
+    "extract": [
+      "keys",
+      [
+        "daily_units"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "usgswater": {
+    "file": "usgswater",
+    "url": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items?limit=10&f=json",
+    "extract": [
+      "keys",
+      [
+        "features",
+        0,
+        "properties"
+      ],
+      0
+    ],
+    "min": 1
+  },
+  "jpl": {
+    "file": "jpl",
+    "url": "https://ssd-api.jpl.nasa.gov/sbdb_query.api?info=field",
+    "extract": [
+      "jpl"
+    ],
+    "min": 1
+  },
+  "nasa-ap": {
+    "file": "nasa-ap",
+    "url": "https://ssd-api.jpl.nasa.gov/cad.api?date-min=2022-01-01&date-max=2022-01-31&diameter=true",
+    "extract": [
+      "list",
+      [
+        "fields"
+      ]
+    ],
+    "min": 1
+  },
+  "ps": {
+    "file": "ps",
+    "url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+table_name,column_name,description,unit+from+tap_schema.columns&format=json",
+    "extract": [
+      "tap",
+      "ps"
+    ],
+    "min": 1
+  },
+  "pscomppars": {
+    "file": "ps",
+    "url": "https://exoplanetarchive.ipac.caltech.edu/TAP/sync?query=select+table_name,column_name,description,unit+from+tap_schema.columns&format=json",
+    "extract": [
+      "tap",
+      "pscomppars"
+    ],
+    "min": 1
+  },
+  "noaa": {
+    "file": "noaa",
+    "url": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt",
+    "extract": [
+      "ghcn",
+      "ID",
+      "YEAR",
+      "MONTH",
+      "ELEMENT",
+      "VALUE",
+      "MFLAG",
+      "QFLAG",
+      "SFLAG",
+      "PRCP",
+      "SNOW",
+      "SNWD",
+      "TMAX",
+      "TMIN",
+      "TAVG",
+      "AWND",
+      "WSF2",
+      "WSF5",
+      "WDF2",
+      "WDF5",
+      "EVAP",
+      "DAPR",
+      "WESD",
+      "WESF",
+      "WT01",
+      "WT03",
+      "WT04",
+      "WT05",
+      "WT06",
+      "WT08"
+    ],
+    "min": 1
+  },
+  "qcl": {
+    "file": "rice.zip",
+    "url": "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "qcl-elem": {
+    "file": "rice.zip",
+    "url": "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip",
+    "extract": [
+      "elements"
+    ],
+    "min": 1
+  },
+  "rl": {
+    "file": "RL",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_LandUse_E_All_Data_(Normalized).zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "rl-elem": {
+    "file": "RL",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_LandUse_E_All_Data_(Normalized).zip",
+    "extract": [
+      "elements"
+    ],
+    "min": 1
+  },
+  "rfn": {
+    "file": "RFN",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_FertilizersNutrient_E_All_Data_(Normalized).zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "rfn-elem": {
+    "file": "RFN",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_FertilizersNutrient_E_All_Data_(Normalized).zip",
+    "extract": [
+      "elements"
+    ],
+    "min": 1
+  },
+  "fs": {
+    "file": "FS",
+    "url": "https://bulks-faostat.fao.org/production/Food_Security_Data_E_All_Data_(Normalized).zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "fs-elem": {
+    "file": "FS",
+    "url": "https://bulks-faostat.fao.org/production/Food_Security_Data_E_All_Data_(Normalized).zip",
+    "extract": [
+      "elements"
+    ],
+    "min": 1
+  },
+  "fbs": {
+    "file": "FBSfull",
+    "url": "https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_All_Data_(Normalized).zip",
+    "extract": [
+      "zip"
+    ],
+    "min": 1
+  },
+  "fbs-elem": {
+    "file": "FBSfull",
+    "url": "https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_All_Data_(Normalized).zip",
+    "extract": [
+      "elements"
+    ],
+    "min": 1
+  },
+  "qcl-items": {
+    "file": "rice.zip",
+    "url": "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_All_Data_(Normalized).zip",
+    "extract": [
+      "items"
+    ],
+    "min": 1
+  },
+  "fbs-items": {
+    "file": "FBSfull",
+    "url": "https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_All_Data_(Normalized).zip",
+    "extract": [
+      "items"
+    ],
+    "min": 1
+  },
+  "rl-items": {
+    "file": "RL",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_LandUse_E_All_Data_(Normalized).zip",
+    "extract": [
+      "items"
+    ],
+    "min": 1
+  },
+  "fs-items": {
+    "file": "FS",
+    "url": "https://bulks-faostat.fao.org/production/Food_Security_Data_E_All_Data_(Normalized).zip",
+    "extract": [
+      "items"
+    ],
+    "min": 1
+  },
+  "rfn-items": {
+    "file": "RFN",
+    "url": "https://bulks-faostat.fao.org/production/Inputs_FertilizersNutrient_E_All_Data_(Normalized).zip",
+    "extract": [
+      "items"
+    ],
+    "min": 1
+  },
+  "imfref": {
+    "url": "https://www.imf.org/external/datamapper/api/v1/indicators",
+    "file": "imfref",
+    "extract": [
+      "datamapper"
+    ]
+  },
+  "imfsdmx": {
+    "url": "https://api.imf.org/external/sdmx/3.0/structure/dataflow/*/*/~?detail=allstubs",
+    "file": "imfsdmx",
+    "extract": [
+      "dict",
+      [
+        "data",
+        "dataflows"
+      ],
+      "id",
+      "name"
+    ]
+  },
+  "bisfiles": {
+    "url": "https://data.bis.org/bulkdownload",
+    "file": "bisfiles",
+    "extract": [
+      "bulk"
+    ]
+  },
+  "oecdref": {
+    "url": "https://sdmx.oecd.org/public/rest/v1/dataflow/all/all/latest?detail=allstubs",
+    "file": "oecdref",
+    "extract": [
+      "sdmx"
+    ]
+  },
+  "wbclasses": {
+    "url": "https://databankfiles.worldbank.org/public/ddpext_download/site-content/OGHIST.xlsx",
+    "file": "wbclasses",
+    "extract": [
+      "historical",
+      "Country Analytical History"
+    ]
+  }
+}

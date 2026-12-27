@@ -1,0 +1,4196 @@
+{
+  "tables": [
+    {
+      "source": "ext-world-bank-wdi",
+      "title": "世界银行 · 世界发展指标",
+      "aliases": [
+        "WDI",
+        "World Bank",
+        "World Bank WDI",
+        "世界银行WDI",
+        "世界发展指标",
+        "世行WDI",
+        "世界银行世界发展指标",
+        "World Development Indicators",
+        "World Bank Open Data"
+      ],
+      "books": [
+        "wb",
+        "wdiapi"
+      ],
+      "match": "跨国|经济体|各国|不同国家|国家[—－-]?年|多国|全球|高收入国家|收入组|发展中国家|东南亚|东盟|拉美|非洲|欧盟|南亚|北欧|金砖|G20|经合组织|世界银行|世行|WDI\\b|国内生产总值|人均GDP|人均收入|城镇化|城市化率|总和生育率|通货膨胀|国内信贷|服务业增加值|货物和服务|劳动参与率|识字率|出口占|互联网普及|互联网使用|城镇人口|卫生支出|教育支出|人均国民|婴儿死亡率|失业率|人均用电|女性就业|入学率|预期寿命|人均寿命|人口增长率|老龄化率|抚养比|电力可及|用电可及|直接投资|研发经费占|国际旅游|人均耕地|粮食单产|森林覆盖率",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "经济体代码 + 年份",
+      "rules": [
+        [
+          "date",
+          "^年$|年份|年度|时间趋势|年固定|年份效应|年度效应"
+        ],
+        [
+          "countryiso3code",
+          "国家代码|经济体代码|国家标识|国家固定|国家编号|国家效应|^国家$|^经济体$|ISO[ -]?3"
+        ],
+        [
+          "SP.URB.TOTL.IN.ZS",
+          "城镇化率|城市化率|城镇人口占|城市人口占|城市化水平|城镇化水平"
+        ],
+        [
+          "IT.NET.USER.ZS",
+          "互联网(?:普及|使用|人口占|渗透)|网民占比|上网人口比|互联网用户占"
+        ],
+        [
+          "NY.GDP.PCAP.KD",
+          "人均(?:国内生产总值|GDP)|GDP人均",
+          "现价|当年价|购买力平价|PPP|本币|增速|增长率",
+          "不变价|实际|real|constant"
+        ],
+        [
+          "NY.GDP.PCAP.CD",
+          "人均(?:国内生产总值|GDP)|GDP人均",
+          "PPP|不变价|实际|本币",
+          "现价|当年价|current"
+        ],
+        [
+          "NY.GDP.MKTP.KD.ZG",
+          "经济增长率|GDP增长率|GDP增速",
+          "人均"
+        ],
+        [
+          "NY.GDP.MKTP.CD",
+          "国内生产总值|GDP总量|^GDP$",
+          "人均|占比|增长|PPP|不变价|实际",
+          "现价|当年价|current"
+        ],
+        [
+          "NY.GDP.MKTP.KD",
+          "国内生产总值|GDP总量|^GDP$",
+          "人均|占比|增长|PPP|现价|当年",
+          "不变价|实际"
+        ],
+        [
+          "SP.DYN.TFRT.IN",
+          "总和生育率|总生育率"
+        ],
+        [
+          "SP.POP.TOTL",
+          "^总人口|^人口总量|^人口规模|年中总人口|分母为总人口",
+          "占比|增长率|女性|农村|城市人口"
+        ],
+        [
+          "SP.DYN.LE00.IN",
+          "出生时预期寿命|预期寿命|平均预期寿命",
+          "男性|女性|男女|性别|健康"
+        ],
+        [
+          "SP.POP.65UP.TO.ZS",
+          "老龄化率|65岁(?:及|和)?以上人口(?:比例|占比|比重)|老年人口占比",
+          "60岁"
+        ],
+        [
+          "SP.POP.GROW",
+          "人口增长率"
+        ],
+        [
+          "SP.DYN.IMRT.IN",
+          "婴儿死亡率",
+          "男婴|女婴"
+        ],
+        [
+          "SL.TLF.CACT.FE.ZS",
+          "女性劳动(?:力)?参与率|女性劳参率",
+          "15.?64|国家估计"
+        ],
+        [
+          "SL.UEM.TOTL.ZS",
+          "失业率",
+          "女性|青年|男性|性别|国家估计|年轻"
+        ],
+        [
+          "SL.UEM.1524.ZS",
+          "青年失业率",
+          "女性|男性|性别|国家估计"
+        ],
+        [
+          "FP.CPI.TOTL.ZG",
+          "通货膨胀率|CPI同比|通胀率",
+          "GDP平减"
+        ],
+        [
+          "EN.POP.DNST",
+          "人口密度",
+          "城镇|城市|市区"
+        ],
+        [
+          "EG.ELC.ACCS.ZS",
+          "电力可及|电力普及|通电率|用电人口比例|电力获取",
+          "城市|城镇|农村|城乡"
+        ],
+        [
+          "EG.FEC.RNEW.ZS",
+          "可再生能源消费占|可再生能源占最终"
+        ],
+        [
+          "EG.ELC.RNEW.ZS",
+          "可再生能源发电占|可再生电力占比"
+        ],
+        [
+          "SH.XPD.CHEX.GD.ZS",
+          "卫生支出占|卫生总费用占",
+          "政府|公共|人均|自付"
+        ],
+        [
+          "SE.XPD.TOTL.GD.ZS",
+          "教育支出占|教育经费占",
+          "财政支出比|预算比",
+          "GDP|国内生产总值"
+        ],
+        [
+          "AG.LND.FRST.ZS",
+          "森林面积占|森林覆盖率",
+          "变化率"
+        ],
+        [
+          "AG.YLD.CREL.KG",
+          "谷物单产|谷物单位面积产量"
+        ],
+        [
+          "NE.TRD.GNFS.ZS",
+          "贸易开放度|贸易依存度",
+          "商品贸易|货物贸易"
+        ],
+        [
+          "BX.KLT.DINV.WD.GD.ZS",
+          "外商直接投资|FDI",
+          "流出|金额",
+          "占|比重"
+        ]
+      ],
+      "note": "年度经济体数据。先核对计价基期、分母和年龄组，汇总表不能替代个人样本。",
+      "family": "宏观统计",
+      "clue": "国内生产总值|人均GDP|人均收入|城镇化|城市化率|总和生育率|通货膨胀|国内信贷|服务业增加值|货物和服务|劳动参与率|识字率|出口占|互联网普及|互联网使用|城镇人口|卫生支出|教育支出|人均国民|婴儿死亡率|失业率|人均用电|女性就业|入学率|预期寿命|人均寿命|人口增长率|老龄化率|抚养比|电力可及|用电可及|直接投资|研发经费占|国际旅游|人均耕地|粮食单产|森林覆盖率",
+      "examples": [
+        "SP.POP.TOTL",
+        "NY.GDP.PCAP.KD",
+        "IT.NET.USER.ZS"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "rd-comtrade",
+      "title": "UN Comtrade · 商品贸易",
+      "aliases": [
+        "UN Comtrade",
+        "Comtrade",
+        "United Nations Comtrade Database",
+        "联合国商品贸易数据库",
+        "联合国贸易统计数据库",
+        "联合国商品贸易统计数据库"
+      ],
+      "books": [
+        "comtrade"
+      ],
+      "match": "双边贸易|商品出口|贸易伙伴|进口额|出口额|进口来源|海关编码|HS[0-9编码章]|产品出口|出口目的|进出口|出口市场|出口量|进口量|商品贸易|贸易集中|比较优势|贸易流量|comtrade",
+      "join": "报告方 + 伙伴方 + 年份 + 商品口径 + 流向",
+      "rules": [
+        [
+          "primaryValue+flowCode",
+          "贸易额|进出口金额|出口额|进口额|贸易金额|贸易总额|出口总值|出口金额|进口金额|贸易差额"
+        ],
+        [
+          "reporterISO",
+          "报告国|报告方|申报国|贸易国代码|报告经济体"
+        ],
+        [
+          "partnerISO",
+          "伙伴国|伙伴方|贸易伙伴|目的地|来源国"
+        ],
+        [
+          "flowCode",
+          "贸易流向|进出口方向"
+        ],
+        [
+          "cmdCode+classificationCode",
+          "HS编码|商品分类|商品代码|产品代码|类别编码"
+        ],
+        [
+          "refYear",
+          "年份|年度|贸易年"
+        ],
+        [
+          "netWgt",
+          "净重|净重量"
+        ],
+        [
+          "qty+qtyUnitCode",
+          "出口量|进口量|贸易数量"
+        ]
+      ],
+      "note": "核对 HS 修订版、镜像贸易和金额口径，排除合计行重复。",
+      "family": "贸易",
+      "level": "country",
+      "frequency": "month"
+    },
+    {
+      "source": "rd-wpp",
+      "title": "联合国 · 世界人口展望",
+      "aliases": [
+        "World Population Prospects",
+        "UN WPP",
+        "WPP 2024",
+        "联合国人口司",
+        "WPP2024",
+        "联合国世界人口展望",
+        "UN DESA WPP"
+      ],
+      "books": [
+        "wpp"
+      ],
+      "match": "人口年龄|性别比|人口结构|人口老龄化|年龄中位|人口中位|总和生育率|婴儿死亡|预期寿命|粗出生|粗死亡|出生人数|净迁移|净移民|人口自然增长|人口展望|WPP\\b",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "经济体代码 + 年份",
+      "rules": [
+        [
+          "ISO3_code",
+          "国家|经济体|ISO3"
+        ],
+        [
+          "Time",
+          "年份|年度"
+        ],
+        [
+          "MedianAgePop",
+          "年龄中位|中位年龄"
+        ],
+        [
+          "TPopulation1July",
+          "年中总人口|人口规模|总人口",
+          "男|女"
+        ],
+        [
+          "TFR",
+          "总和生育率|总生育率"
+        ],
+        [
+          "PopSexRatio",
+          "人口性别比",
+          "出生"
+        ],
+        [
+          "SRB",
+          "出生性别比"
+        ],
+        [
+          "Births",
+          "出生人数|出生数"
+        ],
+        [
+          "Deaths",
+          "死亡人数|死亡数",
+          "婴儿|儿童|性别"
+        ],
+        [
+          "NetMigrations",
+          "净迁移人数|净迁移数|净移民数"
+        ],
+        [
+          "CNMR",
+          "净迁移率|粗净移民率"
+        ],
+        [
+          "CBR",
+          "粗出生率|人口出生率"
+        ],
+        [
+          "CDR",
+          "粗死亡率|人口死亡率"
+        ],
+        [
+          "LExMale+LExFemale",
+          "性别寿命差|男女寿命|预期寿命性别差"
+        ],
+        [
+          "LEx",
+          "出生时预期寿命|平均预期寿命",
+          "男性|女性|男女|性别"
+        ],
+        [
+          "IMR",
+          "婴儿死亡率"
+        ],
+        [
+          "PopDensity",
+          "人口密度"
+        ],
+        [
+          "PopGrowthRate",
+          "人口增长率"
+        ]
+      ],
+      "note": "人口数与比率单位不同。分开估计和预测，年龄组统计另取年龄别表。",
+      "family": "人口",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "un-sdg",
+      "title": "联合国 SDG 全球指标",
+      "aliases": [
+        "SDG",
+        "UN SDG",
+        "UNSD SDG",
+        "联合国可持续发展目标数据库",
+        "SDG Global Database"
+      ],
+      "books": [
+        "un"
+      ],
+      "match": "可持续发展目标|SDG\\s*\\d|SDG全球指标",
+      "join": "经济体代码 + 年份",
+      "note": "核对指标的细分维度、来源机构和估算口径。",
+      "family": "社会发展",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "who-gho",
+      "title": "WHO · 全球卫生观察站",
+      "aliases": [
+        "GHO",
+        "WHO GHO",
+        "WHO",
+        "世界卫生组织",
+        "Global Health Observatory",
+        "WHO Global Health Observatory"
+      ],
+      "books": [
+        "who",
+        "whod"
+      ],
+      "match": "世界卫生组织|WHO\\b|GHO\\b|卫生服务覆盖|健康预期寿命|卫生人力|免疫接种率|疫苗接种率|肥胖率|吸烟率|孕产妇死亡|卫生支出|儿童死亡率|营养不良率|医师密度|医生密度|医护人员密度",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "经济体代码 + 年份 + 性别及年龄等分层",
+      "rules": [
+        [
+          "SpatialDim",
+          "国家|经济体|ISO3"
+        ],
+        [
+          "TimeDim",
+          "年份|年度"
+        ],
+        [
+          "Low+High",
+          "上下限|不确定区间|置信区间"
+        ]
+      ],
+      "note": "按 IndicatorCode 核对指标定义、年龄标准化及分层，使用 NumericValue 而非格式化文本。",
+      "family": "公共卫生",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "rd-ilo",
+      "title": "ILOSTAT · 劳工统计",
+      "aliases": [
+        "ILO",
+        "ILOSTAT",
+        "国际劳工组织",
+        "国际劳工组织统计数据库",
+        "ILO modelled estimates",
+        "ILOSTAT database"
+      ],
+      "books": [
+        "ilo2",
+        "iloheaders"
+      ],
+      "match": "就业|劳动力|劳动参与|女性就业|失业率|就业率|就业人口|就业结构|性别工资|劳动时间|青年失业|劳动报酬|就业比|非正规就业|ILOSTAT",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "经济体代码 + 年份 + 性别 + 分类 + 统计来源",
+      "rules": [
+        [
+          "ref_area",
+          "国家|经济体|报告地"
+        ],
+        [
+          "sex",
+          "性别|男女分组"
+        ],
+        [
+          "time",
+          "年份|年度|时间"
+        ],
+        [
+          "obs_value+indicator",
+          "失业率|劳动参与|就业率|就业人口|就业比例"
+        ],
+        [
+          "classif1",
+          "年龄组|年龄层",
+          "行业"
+        ]
+      ],
+      "note": "同一指标可能有多条来源。按 indicator 与 source 区分调查和模型估算，分类维度取决于表。",
+      "family": "劳动",
+      "level": "country",
+      "frequency": "month"
+    },
+    {
+      "source": "un-hdr",
+      "title": "联合国开发计划署 · 人类发展报告",
+      "aliases": [
+        "UNDP",
+        "HDR",
+        "Human Development Report",
+        "UNDP HDR",
+        "人类发展指数"
+      ],
+      "books": [
+        "undp"
+      ],
+      "match": "人类发展指数|HDI\\b|性别不平等指数|GII\\b|平均受教育年限|预期受教育年限",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "iso3 + 列名后缀年份",
+      "rules": [
+        [
+          "iso3",
+          "国家|经济体|ISO3"
+        ]
+      ],
+      "note": "同一发布版本内逐年取列，年度在列名末尾。",
+      "family": "社会发展",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "rd-pisa",
+      "title": "OECD · PISA 2022 学生问卷",
+      "aliases": [
+        "PISA",
+        "PISA2022",
+        "OECD PISA",
+        "PISA 2022"
+      ],
+      "books": [
+        "pisa22"
+      ],
+      "match": "PISA|国际学生评估|国际学生测评|国际学生评价",
+      "join": "CNT + CNTSTUID",
+      "rules": [
+        [
+          "CNT",
+          "国家|经济体|地区代码"
+        ],
+        [
+          "CNTSTUID",
+          "学生编号|学生标识|学生ID"
+        ],
+        [
+          "CNTSCHID",
+          "学校编号|学校标识|学校ID"
+        ],
+        [
+          "ESCS",
+          "家庭社会经济|经济社会文化|社会经济地位"
+        ],
+        [
+          "W_FSTUWT",
+          "最终权重|学生权重"
+        ]
+      ],
+      "note": "仅 2022 学生问卷。成绩须合并全部合理值，并按官方方法使用重复权重。",
+      "family": "教育",
+      "start": 2022,
+      "end": 2022,
+      "level": "person",
+      "frequency": "wave",
+      "wave": true,
+      "ranges": {
+        "PV1MATH": "PV10MATH",
+        "PV1READ": "PV10READ",
+        "PV1SCIE": "PV10SCIE",
+        "W_FSTURWT1": "W_FSTURWT80"
+      }
+    },
+    {
+      "source": "rd-year",
+      "title": "中国统计年鉴 · 历年分表",
+      "aliases": [
+        "中国统计年鉴",
+        "国家统计局年鉴",
+        "国家统计局中国统计年鉴",
+        "China Statistical Yearbook"
+      ],
+      "books": [
+        "nbs"
+      ],
+      "match": "中国.*(?:各省|分省|省际|省份|省级|各地区)|全国各省|大陆各省|我国各省|中国统计年鉴|中国省级|省际面板",
+      "join": "地区 + 统计年度",
+      "note": "目录索引定位到表，不代表每个年份可取得同口径序列。",
+      "family": "统计年鉴",
+      "level": "region",
+      "frequency": "year"
+    },
+    {
+      "source": "fao-qcl",
+      "title": "FAOSTAT · 作物与畜产品",
+      "aliases": [
+        "FAOSTAT",
+        "FAOSTAT QCL",
+        "FAO QCL",
+        "Crops and livestock products",
+        "粮农组织",
+        "FAO",
+        "联合国粮农组织",
+        "联合国粮食及农业组织",
+        "FAOSTAT作物和畜产品"
+      ],
+      "books": [
+        "qcl",
+        "qcl-elem",
+        "qcl-items"
+      ],
+      "match": "农作物|谷物|稻谷|水稻|小麦|玉米|大豆|粮食|种植|农业生产|单产|作物产量|采收|播种|收获面积|农产品|油料|肉类产量|蔬菜产量|水果产量|畜牧|FAOSTAT",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面|制造业|工业产量|出口金额|工业增加值",
+      "join": "Area Code + Item Code + Year + Element Code，数值列 Value，单位列 Unit",
+      "rules": [
+        [
+          "Area Code",
+          "国家代码|报告国|国家编号|^国家$|经济体|国家分组"
+        ],
+        [
+          "Year",
+          "年份|年度|^年$|年固定"
+        ],
+        [
+          "Item Code",
+          "品类|作物种类|产品编码|产品类别|作物代码|产品代码|商品代码|食品种类|作物类型"
+        ],
+        [
+          "Flag",
+          "数据质量|估算标记|数据标记"
+        ],
+        [
+          "Unit",
+          "^单位$|计量单位"
+        ],
+        [
+          "5312",
+          "收获面积|采收面积|收割面积|Area harvested"
+        ],
+        [
+          "5510",
+          "总产量|年产量|作物产量|稻谷产量|小麦产量|玉米产量|农产品产量|粮食产量|产量|production",
+          "单产|单位面积|牲畜|生肉|奶产量|鸡蛋|人均产量"
+        ],
+        [
+          "5412",
+          "单产|单位面积产量|公顷产量|每公顷产量|作物产率|yield",
+          "屠宰|胴体|每头|奶产量"
+        ]
+      ],
+      "note": "核对具体作物，不把收获面积当作播种面积。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "family": "农业",
+      "examples": [
+        "FAOSTAT QCL"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "fao-fbs",
+      "title": "FAOSTAT · 食物平衡表",
+      "aliases": [
+        "FAOSTAT FBS",
+        "FAO Food Balances",
+        "Food Balance Sheets",
+        "FAOSTAT Food Balances",
+        "食物平衡表",
+        "粮食平衡表"
+      ],
+      "books": [
+        "fbs",
+        "fbs-elem",
+        "fbs-items"
+      ],
+      "match": "人均食物|食物供给|粮食供给|膳食|热量供给|食物平衡|粮食平衡|热量供应|食物供应|蛋白质供|营养供给|自给率|食物消费|食物可供|进口依赖",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "Area Code + Item Code + Year + Element Code，数值列 Value，单位列 Unit",
+      "rules": [
+        [
+          "Area Code",
+          "国家代码|报告国|国家编号|^国家$|经济体|国家分组"
+        ],
+        [
+          "Year",
+          "年份|年度|^年$|年固定"
+        ],
+        [
+          "Item Code",
+          "品类|作物种类|产品编码|产品类别|作物代码|产品代码|商品代码|食品种类|作物类型"
+        ],
+        [
+          "Flag",
+          "数据质量|估算标记|数据标记"
+        ],
+        [
+          "Unit",
+          "^单位$|计量单位"
+        ],
+        [
+          "664",
+          "人均.*(?:热量|能量)|每日.*千卡|膳食能量|热量供应"
+        ],
+        [
+          "674",
+          "蛋白质.*(?:日|供给|供应)|人均.*蛋白质"
+        ],
+        [
+          "684",
+          "人均.*脂肪|脂肪.*(?:供应|供给)"
+        ],
+        [
+          "645",
+          "人均食物供应量|人均.*(?:公斤|千克)"
+        ],
+        [
+          "5301",
+          "国内供给|国内供应"
+        ],
+        [
+          "5511",
+          "产量|生产量"
+        ],
+        [
+          "5611",
+          "进口量"
+        ],
+        [
+          "5911",
+          "出口量"
+        ]
+      ],
+      "note": "2010 年起的平衡表。可供量不等于个人摄入量。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "family": "农业",
+      "examples": [
+        "FAOSTAT FBS"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "fao-rl",
+      "title": "FAOSTAT · 土地利用",
+      "aliases": [
+        "FAOSTAT RL",
+        "FAOSTAT Land Use",
+        "FAO Land Use"
+      ],
+      "books": [
+        "rl",
+        "rl-elem",
+        "rl-items"
+      ],
+      "match": "农业用地|耕地面积|永久牧场|土地利用|人均耕地|农用地",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "Area Code + Item Code + Year + Element Code，数值列 Value，单位列 Unit",
+      "rules": [
+        [
+          "Area Code",
+          "国家代码|报告国|国家编号|^国家$|经济体|国家分组"
+        ],
+        [
+          "Year",
+          "年份|年度|^年$|年固定"
+        ],
+        [
+          "Item Code",
+          "品类|作物种类|产品编码|产品类别|作物代码|产品代码|商品代码|食品种类|作物类型"
+        ],
+        [
+          "Flag",
+          "数据质量|估算标记|数据标记"
+        ],
+        [
+          "Unit",
+          "^单位$|计量单位"
+        ],
+        [
+          "5110",
+          "用地面积|耕地面积|面积",
+          "人均"
+        ],
+        [
+          "7277",
+          "人均面积|人均耕地"
+        ]
+      ],
+      "note": "面积与面积占比应分列。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "family": "农业",
+      "examples": [
+        "FAOSTAT RL"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "fao-rfn",
+      "title": "FAOSTAT · 化肥养分",
+      "aliases": [
+        "FAOSTAT RFN",
+        "FAO Fertilizers by Nutrient",
+        "Fertilizers by Nutrient"
+      ],
+      "books": [
+        "rfn",
+        "rfn-elem",
+        "rfn-items"
+      ],
+      "match": "化肥|氮肥|钾肥|磷肥|施肥|肥料",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "Area Code + Item Code + Year + Element Code，数值列 Value，单位列 Unit",
+      "rules": [
+        [
+          "Area Code",
+          "国家代码|报告国|国家编号|^国家$|经济体|国家分组"
+        ],
+        [
+          "Year",
+          "年份|年度|^年$|年固定"
+        ],
+        [
+          "Item Code",
+          "品类|作物种类|产品编码|产品类别|作物代码|产品代码|商品代码|食品种类|作物类型"
+        ],
+        [
+          "Flag",
+          "数据质量|估算标记|数据标记"
+        ],
+        [
+          "Unit",
+          "^单位$|计量单位"
+        ],
+        [
+          "5157",
+          "农业使用量|农业用量|施用量",
+          "每公顷|单位面积"
+        ],
+        [
+          "5159",
+          "每公顷|单位面积"
+        ],
+        [
+          "5510",
+          "产量|生产量"
+        ]
+      ],
+      "note": "按养分核对，注意农业用途和单位耕地的区别。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "family": "农业",
+      "examples": [
+        "FAOSTAT RFN"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "fao-fs",
+      "title": "FAOSTAT · 粮食安全与营养",
+      "aliases": [
+        "FAOSTAT FS",
+        "FAO Food Security",
+        "Suite of Food Security Indicators"
+      ],
+      "books": [
+        "fs",
+        "fs-elem",
+        "fs-items"
+      ],
+      "match": "营养不足|粮食安全|营养不良|食物不安全|饥饿率",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "Area Code + Item Code + Year + Element Code，数值列 Value，单位列 Unit",
+      "rules": [
+        [
+          "Area Code",
+          "国家代码|报告国|国家编号|^国家$|经济体|国家分组"
+        ],
+        [
+          "Year",
+          "年份|年度|^年$|年固定"
+        ],
+        [
+          "Item Code",
+          "品类|作物种类|产品编码|产品类别|作物代码|产品代码|商品代码|食品种类|作物类型"
+        ],
+        [
+          "Flag",
+          "数据质量|估算标记|数据标记"
+        ],
+        [
+          "Unit",
+          "^单位$|计量单位"
+        ],
+        [
+          "Item Code+Value",
+          "粮食安全指标|营养不足发生率|营养不良率"
+        ]
+      ],
+      "note": "部分指标是三年移动平均值。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "family": "农业",
+      "examples": [
+        "FAOSTAT FS"
+      ],
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "owid-energy",
+      "title": "Our World in Data · 能源",
+      "aliases": [
+        "OWID Energy",
+        "OWID Energy Data",
+        "Our World in Data Energy",
+        "OWID Energy Dataset",
+        "OWID能源数据库"
+      ],
+      "books": [
+        "owid-energy"
+      ],
+      "match": "低碳电力|发电|电力结构|火电|电力需求|煤电|水电|能源消费|能源结构|可再生能源|能源强度|一次能源|人均能源|碳强度|能源转型|化石能源|核电|风电|光伏|电力碳",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面|电价|日前|装机容量",
+      "join": "经济体代码 + 年份",
+      "rules": [
+        [
+          "iso_code",
+          "国家代码|经济体|国家标识|^国家$|ISO3"
+        ],
+        [
+          "year",
+          "年份|年度|^年$"
+        ],
+        [
+          "population",
+          "人口数|总人口|人口规模"
+        ],
+        [
+          "gdp",
+          "GDP总量|国内生产总值",
+          "人均|占|强度|增长|实际|不变价"
+        ],
+        [
+          "electricity_generation",
+          "总发电量|发电总量|全部发电量"
+        ],
+        [
+          "electricity_demand",
+          "电力需求|电力消费量"
+        ],
+        [
+          "primary_energy_consumption",
+          "一次能源消费|一次能源消耗"
+        ],
+        [
+          "carbon_intensity_elec",
+          "发电碳强度|电力碳强度|电力碳排放强度"
+        ],
+        [
+          "renewables_share_elec",
+          "可再生.*(?:电量占比|发电占比|发电比重)|可再生电力占比"
+        ],
+        [
+          "fossil_share_elec",
+          "化石.*(?:电量占比|发电占比|发电比重)"
+        ],
+        [
+          "renewables_share_energy",
+          "可再生.*一次能源占比|一次能源.*可再生.*占比"
+        ],
+        [
+          "coal_electricity",
+          "(?:煤炭|煤电).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "coal_share_elec",
+          "(?:煤炭|煤电).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "gas_electricity",
+          "(?:天然气|燃气).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "gas_share_elec",
+          "(?:天然气|燃气).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "hydro_electricity",
+          "(?:水电|水力).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "hydro_share_elec",
+          "(?:水电|水力).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "nuclear_electricity",
+          "(?:核电|核能).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "nuclear_share_elec",
+          "(?:核电|核能).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "solar_electricity",
+          "(?:光伏|太阳能).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "solar_share_elec",
+          "(?:光伏|太阳能).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "wind_electricity",
+          "(?:风电|风力).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "wind_share_elec",
+          "(?:风电|风力).*(?:发电占比|电量占比)",
+          "消费"
+        ],
+        [
+          "renewables_electricity",
+          "(?:可再生能源).*(?:发电量)",
+          "占|比重|比例|人均"
+        ],
+        [
+          "renewables_share_elec",
+          "(?:可再生能源).*(?:发电占比|电量占比)",
+          "消费"
+        ]
+      ],
+      "note": "按代码本确认发电、消费和一次能源的不同分母，核对单位与地区范围。",
+      "family": "能源",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "owid-carbon",
+      "title": "Our World in Data · CO₂ 和温室气体",
+      "aliases": [
+        "OWID CO2",
+        "OWID CO2 Data",
+        "Our World in Data CO2",
+        "OWID CO₂",
+        "OWID CO₂ and Greenhouse Gas Emissions",
+        "OWID碳排放数据库"
+      ],
+      "books": [
+        "owid-co2"
+      ],
+      "match": "二氧化碳|CO2|CO₂|排放量|排放强度|人均碳|碳排放|碳足迹|能源碳|温室气体|脱钩",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面|电价|日前",
+      "join": "经济体代码 + 年份",
+      "rules": [
+        [
+          "iso_code",
+          "国家代码|经济体|国家标识|^国家$|ISO3"
+        ],
+        [
+          "year",
+          "年份|年度|^年$"
+        ],
+        [
+          "population",
+          "人口数|总人口|人口规模"
+        ],
+        [
+          "gdp",
+          "GDP总量|国内生产总值",
+          "人均|占|强度|增长|实际|不变价"
+        ],
+        [
+          "co2_per_capita",
+          "人均.*(?:CO2|二氧化碳|碳排放)|人均碳",
+          "消费|土地利用|累计|温室气体"
+        ],
+        [
+          "co2",
+          "二氧化碳排放量|CO2排放总量|碳排放总量",
+          "人均|累计|强度|土地利用|消费"
+        ],
+        [
+          "co2_per_gdp",
+          "单位GDP.*排放|碳排放强度|二氧化碳排放强度",
+          "电力|发电|消费"
+        ],
+        [
+          "consumption_co2",
+          "消费侧.*排放|消费端.*二氧化碳",
+          "人均"
+        ],
+        [
+          "cumulative_co2",
+          "累计.*排放",
+          "土地利用|消费"
+        ]
+      ],
+      "note": "区分生产侧、消费侧和土地利用变化，二氧化碳与温室气体当量不可混用。",
+      "family": "能源",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "grid-entsoe",
+      "title": "ENTSO-E Transparency Platform",
+      "aliases": [
+        "ENTSO-E",
+        "ENTSOE",
+        "ENTSO E Transparency Platform",
+        "欧洲电力透明平台"
+      ],
+      "match": "日前电价|日前市场|负电价|负价格|电价|电网负荷|小时负荷|风电预测|光伏预测|现货市场",
+      "avoid": "中国|美国|日本|澳大利亚|PJM|ERCOT",
+      "join": "报价区 + UTC 交付时段 + 预测发布版本",
+      "note": "核实报价区与发布时点。日前预测的最后更新可能晚于竞价，不能据此声称事前可预测。",
+      "family": "电力",
+      "data": [
+        [
+          "wind|风电|光伏|太阳能|solar",
+          "14.1.D",
+          "分报价区风光预测，核对陆上与海上合计，MW。",
+          "https://transparencyplatform.zendesk.com/hc/en-us/articles/16648445340180-Generation-Forecasts-for-Wind-and-Solar-14-1-D"
+        ],
+        [
+          "load|负荷",
+          "6.1.B",
+          "日前负荷预测，实际负荷另取 6.1.A。",
+          "https://transparencyplatform.zendesk.com/hc/en-us/articles/16647979768084-Actual-Total-Load-Day-ahead-Per-Bidding-Zone-6-1-A-6-1-B"
+        ]
+      ],
+      "level": "market",
+      "frequency": "hour"
+    },
+    {
+      "source": "grid-smard",
+      "title": "SMARD 德国电力市场",
+      "aliases": [
+        "SMARD",
+        "SMARD.de",
+        "Bundesnetzagentur SMARD"
+      ],
+      "match": "德国.*电价|德卢|DE[-_]LU|德国.*电力",
+      "join": "市场区 + 交付时段",
+      "note": "德国发电预测与德卢报价区边界应另作核对。区分 MWh 电量和 MW 功率。",
+      "family": "电力",
+      "data": [
+        [
+          "日前电价|负电价|price",
+          "Day-ahead prices",
+          "德国和卢森堡报价区的日前价格。",
+          "https://www.smard.de/page/en/wiki-article/6080/206318/forecast-data"
+        ]
+      ],
+      "level": "market",
+      "frequency": "hour"
+    },
+    {
+      "source": "earth-usgs",
+      "title": "USGS · 全球地震目录",
+      "aliases": [
+        "USGS ComCat",
+        "ANSS Comprehensive Earthquake Catalog",
+        "USGS Earthquake Catalog",
+        "美国地质调查局地震目录",
+        "USGS ANSS Comprehensive Catalog",
+        "ComCat",
+        "USGS ANSS",
+        "USGS地震目录",
+        "ANSS ComCat",
+        "USGS ANSS ComCat"
+      ],
+      "books": [
+        "earth"
+      ],
+      "match": "地震|震源|震中|震级|深源地震|余震|主震|发震|ComCat|seismic|earthquake",
+      "join": "目录 id。跨目录另用发震时刻和震中位置核对",
+      "rules": [
+        [
+          "depth",
+          "震源深度|深源|浅源|中源|深度分|深度类|震深|hypocentral depth",
+          "深度误差|深度不确定"
+        ],
+        [
+          "depthError",
+          "深度误差|深度不确定"
+        ],
+        [
+          "latitude+longitude",
+          "经纬度|空间坐标|震中位置|震中坐标|空间分布|地理分区|空间网格|震中距"
+        ],
+        [
+          "latitude",
+          "纬度|南北分|纬向|纬带|北纬|南纬"
+        ],
+        [
+          "longitude",
+          "经度|东经|西经|经向分"
+        ],
+        [
+          "mag+magType",
+          "震级|震等|强震|按震级|震级阈值|震级组",
+          "震级误差"
+        ],
+        [
+          "magError",
+          "震级误差"
+        ],
+        [
+          "time",
+          "发震时|发生时|日期|年份|月份|季度|昼夜|时段|星期|时间|间隔"
+        ],
+        [
+          "id",
+          "事件标识|地震编号|事件编号|去重|事件ID|地震ID|地震频数|地震次数|地震数|事件数量|频次"
+        ],
+        [
+          "type",
+          "事件类型|事件性质"
+        ],
+        [
+          "net",
+          "台网"
+        ],
+        [
+          "status",
+          "审定状态"
+        ]
+      ],
+      "note": "time 是 UTC，深度按千米。记录震级标度，区分事件与修订。按时间和空间聚集做敏感性分析。",
+      "family": "地震",
+      "proof": "https://earthquake.usgs.gov/data/comcat/data-eventterms.php",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "earth-jma",
+      "title": "日本气象厅 · 震源目录",
+      "aliases": [
+        "日本气象厅震源目录",
+        "日本气象厅地震目录",
+        "JMA Earthquake Catalog",
+        "JMA震源目录"
+      ],
+      "match": "日本|北海道|本州|九州|四国",
+      "join": "本地发震时间 + 位置 + 深度",
+      "note": "下载震源文件后核对 JST、震级标度和完整性。",
+      "family": "地震",
+      "stop": "地震|震源|余震|发震|震级",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "earth-isc",
+      "title": "ISC Bulletin",
+      "aliases": [
+        "国际地震中心 ISC Bulletin",
+        "ISC Bulletin",
+        "International Seismological Centre"
+      ],
+      "match": "震中|震源|地震|余震|震级",
+      "join": "事件 + 解的机构",
+      "note": "核实审定版的末期。",
+      "family": "地震",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "haz-emdat",
+      "title": "EM-DAT · 国际灾害数据库",
+      "aliases": [
+        "EM-DAT",
+        "EMDAT",
+        "CRED EM-DAT",
+        "国际灾害数据库",
+        "EM-DAT International Disaster Database"
+      ],
+      "books": [
+        "emdat"
+      ],
+      "match": "灾害事件|自然灾害|灾情|灾害损失|受灾|受影响人数|灾害死亡|洪灾|洪水灾害|干旱灾害|灾害频次|全球灾害|灾种",
+      "join": "DisNo. + ISO",
+      "rules": [
+        [
+          "DisNo.",
+          "灾害编号|灾害次数|灾害频次|事件数|事件编号"
+        ],
+        [
+          "ISO",
+          "国家|经济体|受灾国"
+        ],
+        [
+          "Disaster Type",
+          "类型|灾种"
+        ],
+        [
+          "Start Year",
+          "年份|年度|发生年"
+        ],
+        [
+          "Total Deaths",
+          "死亡|遇难",
+          "受伤"
+        ],
+        [
+          "Total Affected",
+          "受影响|受灾人数"
+        ],
+        [
+          "Total Damage (‘000 US$)",
+          "损失|损害",
+          "保险|不变价|调整"
+        ],
+        [
+          "Total Damage, Adjusted (‘000 US$)",
+          "损失|损害",
+          "保险",
+          "不变价|调整"
+        ]
+      ],
+      "note": "公开文档可核，下载可能需注册。跨境灾害按国家区分，损失空值不作零。",
+      "family": "灾害",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "haz-storm",
+      "title": "NOAA · Storm Events",
+      "aliases": [
+        "NCEI Storm Events",
+        "Storm Events Database",
+        "NOAA Storm Events Database",
+        "NOAA Storm Events",
+        "Storm Events"
+      ],
+      "books": [
+        "storm"
+      ],
+      "match": "龙卷风|雷暴|冰雹|极端天气事件|风暴事件|山洪|暴风雪|Storm Events",
+      "avoid": "日本|中国|欧洲|全球",
+      "join": "EVENT_ID + EPISODE_ID",
+      "rules": [
+        [
+          "EVENT_ID",
+          "事件数|事件编号|事件次数|事件标识"
+        ],
+        [
+          "EVENT_TYPE",
+          "事件类型|灾害类型|风暴类型"
+        ],
+        [
+          "BEGIN_DATE_TIME",
+          "起始时间|日期|月份|年份|开始时间"
+        ],
+        [
+          "BEGIN_DATE_TIME+END_DATE_TIME",
+          "时长|持续时间"
+        ],
+        [
+          "STATE",
+          "州名|州别|州代码|州际"
+        ],
+        [
+          "DEATHS_DIRECT+DEATHS_INDIRECT",
+          "死亡人数|致死|死亡数"
+        ],
+        [
+          "DAMAGE_PROPERTY",
+          "财产损失"
+        ],
+        [
+          "DAMAGE_CROPS",
+          "农业损失|作物损失"
+        ]
+      ],
+      "note": "美国事件记录。核实年份和灾种覆盖，财产损失先解析 K、M 等单位。",
+      "family": "灾害",
+      "stop": "美国|全美|美国各州|NOAA|NCEI|Storm Events",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "geo-noaaty",
+      "title": "NOAA · IBTrACS",
+      "aliases": [
+        "IBTrACS",
+        "IBTrACS v4",
+        "International Best Track Archive for Climate Stewardship",
+        "NOAA IBTrACS",
+        "全球热带气旋最佳路径"
+      ],
+      "books": [
+        "ibtracs"
+      ],
+      "match": "台风|热带气旋|飓风|热带风暴|IBTrACS|最佳路径",
+      "join": "SID + ISO_TIME",
+      "rules": [
+        [
+          "SID",
+          "风暴数|气旋数|台风数|频数|气旋ID|台风编号|风暴编号|标识"
+        ],
+        [
+          "ISO_TIME",
+          "时间|时刻|持续时长|生命周期|生命期|日期|月份|天数"
+        ],
+        [
+          "SEASON",
+          "年份|季节年|气旋季"
+        ],
+        [
+          "BASIN",
+          "海盆|洋盆"
+        ],
+        [
+          "LAT+LON",
+          "经纬|轨迹|路径|位置|移速|移动速度|坐标"
+        ],
+        [
+          "LAT",
+          "纬度"
+        ],
+        [
+          "LON",
+          "经度"
+        ],
+        [
+          "USA_WIND",
+          "风速|强度",
+          "气压",
+          "美国|USA|一分钟|1分钟"
+        ],
+        [
+          "WMO_WIND",
+          "风速|强度",
+          "气压|美国|USA|一分钟|1分钟"
+        ],
+        [
+          "WMO_PRES",
+          "气压",
+          "USA"
+        ],
+        [
+          "DIST2LAND",
+          "距离陆地|距陆|近岸距离"
+        ],
+        [
+          "LANDFALL",
+          "登陆"
+        ]
+      ],
+      "note": "多机构的平均风时长不同。按机构、单位和时次统一，登陆标记还要核对时段。",
+      "family": "气象",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "geo-ghcn",
+      "title": "NOAA · GHCN-Daily",
+      "aliases": [
+        "GHCN-Daily",
+        "GHCND",
+        "NOAA GHCN-D",
+        "GHCN Daily",
+        "NCEI GHCN Daily",
+        "全球历史气候网日值",
+        "GHCN-D"
+      ],
+      "books": [
+        "noaa"
+      ],
+      "match": "气象站|地面站|天气站|地面气象|站点.*(?:气温|降水|雨量)|日最高气温|日最低气温|气温日较差|逐日降水|日降水|高温日|热浪|霜冻日|极端降[水雨]|极端高温|日平均气温|降雪量|GHCN",
+      "avoid": "地表温度|海表温度|海温|卫星反演|再分析格点|实验室",
+      "join": "ID + YEAR + MONTH + 日序号",
+      "rules": [
+        [
+          "TMAX+TMIN",
+          "温差|日较差|最高.*最低|最低.*最高"
+        ],
+        [
+          "TMAX",
+          "最高气温|日最高|高温日|热浪|酷热"
+        ],
+        [
+          "TMIN",
+          "最低气温|日最低|低温日|霜冻日|热夜"
+        ],
+        [
+          "TAVG",
+          "平均气温|日均温"
+        ],
+        [
+          "PRCP",
+          "降水|雨量|降雨|雨日|湿日|暴雨|干旱日|干日"
+        ],
+        [
+          "SNOW",
+          "降雪"
+        ],
+        [
+          "SNWD",
+          "积雪"
+        ],
+        [
+          "AWND",
+          "日均风速|平均风速"
+        ],
+        [
+          "ID",
+          "台站编号|站点ID|站号|站点标识"
+        ],
+        [
+          "YEAR+MONTH",
+          "年份|月份|季节|时间分组"
+        ]
+      ],
+      "note": "下载前核对站点清单与可用年份。原始日值缺测码与质量标记需分开处理，温度与降水注意缩放。",
+      "family": "气象",
+      "level": "point",
+      "frequency": "day"
+    },
+    {
+      "source": "wx-gsod",
+      "title": "NOAA · 全球地面日汇总 GSOD",
+      "aliases": [
+        "GSOD",
+        "NOAA GSOD",
+        "Global Summary of the Day"
+      ],
+      "books": [
+        "gg"
+      ],
+      "match": "气象站|地面站|天气站|地面气象|站点.*(?:气温|降水|雨量)|日最高气温|日最低气温|气温日较差|逐日降水|日降水|高温日|热浪|霜冻日|极端降[水雨]|极端高温|日平均气温|降雪量|GHCN|能见度|露点|GSOD",
+      "avoid": "海温|卫星反演|实验室",
+      "join": "STATION + DATE",
+      "rules": [
+        [
+          "STATION",
+          "站号|站点编号|站点代码|站点标识"
+        ],
+        [
+          "DATE",
+          "日期|年份|月份|季节|观测日"
+        ],
+        [
+          "TEMP",
+          "日均气温|平均气温"
+        ],
+        [
+          "MAX",
+          "最高气温"
+        ],
+        [
+          "MIN",
+          "最低气温"
+        ],
+        [
+          "PRCP",
+          "降水|降雨"
+        ],
+        [
+          "VISIB",
+          "能见度"
+        ],
+        [
+          "DEWP",
+          "露点"
+        ],
+        [
+          "WDSP",
+          "平均风速"
+        ]
+      ],
+      "note": "检查原始单位、缺测值与测站变动。",
+      "family": "气象",
+      "level": "point",
+      "frequency": "day"
+    },
+    {
+      "source": "wx-open",
+      "title": "Open-Meteo · 历史天气",
+      "aliases": [
+        "Open-Meteo",
+        "Open Meteo Historical Weather API",
+        "Open-Meteo Archive"
+      ],
+      "books": [
+        "openmeteo"
+      ],
+      "match": "天气|城市气温|高温日|网格气温|网格降水|格点天气|再分析气温|日照时长|Open.Meteo",
+      "avoid": "地面实测|站点实测|气象站|地表温度|海温",
+      "join": "经纬度 + 当地日期",
+      "rules": [
+        [
+          "temperature_2m_max",
+          "最高气温|高温日"
+        ],
+        [
+          "temperature_2m_min",
+          "最低气温"
+        ],
+        [
+          "temperature_2m_mean",
+          "日均温|平均气温"
+        ],
+        [
+          "precipitation_sum",
+          "降水量|雨日"
+        ],
+        [
+          "time",
+          "日期|观测日|年份"
+        ],
+        [
+          "sunshine_duration",
+          "日照时长|日照时数"
+        ]
+      ],
+      "note": "再分析格点。固定模型版本和时区。",
+      "family": "气象",
+      "level": "grid",
+      "frequency": "day"
+    },
+    {
+      "source": "water-us",
+      "title": "USGS · 美国水文站日值",
+      "aliases": [
+        "USGS Water Data",
+        "USGS NWIS",
+        "NWIS",
+        "National Water Information System"
+      ],
+      "books": [
+        "usgswater",
+        "usgsgauge"
+      ],
+      "match": "河流流量|水文站|径流|河流流域|河流水位|NWIS|USGS水文",
+      "join": "monitoring_location_id + time + parameter_code + statistic_id",
+      "rules": [
+        [
+          "monitoring_location_id",
+          "站点|站号|水文站"
+        ],
+        [
+          "time",
+          "日期|观测日|年份|月份"
+        ],
+        [
+          "parameter_code+statistic_id+value",
+          "流量|水位|水温|径流"
+        ]
+      ],
+      "note": "先查参数和统计码并核对单位，再选站点和有效日期。",
+      "family": "水文",
+      "stop": "美国|北美|USGS|NWIS|密西西比|科罗拉多",
+      "level": "point",
+      "frequency": "day"
+    },
+    {
+      "source": "air-epa",
+      "title": "美国 EPA · 年度空气质量指数",
+      "aliases": [
+        "EPA AirData",
+        "AQS",
+        "US EPA AirData",
+        "EPA AQS"
+      ],
+      "books": [
+        "epa"
+      ],
+      "match": "空气质量指数|空气质量不良|AQI|空气质量优良",
+      "avoid": "中国|小时数据|监测站逐日",
+      "join": "State + County + Year",
+      "rules": [
+        [
+          "State+County",
+          "地区|县|行政区"
+        ],
+        [
+          "Year",
+          "年份|年度"
+        ],
+        [
+          "Days with AQI",
+          "有效天数|有效日"
+        ],
+        [
+          "Good Days",
+          "优良日|良好日"
+        ],
+        [
+          "Max AQI",
+          "最大|峰值"
+        ],
+        [
+          "Median AQI",
+          "中位"
+        ]
+      ],
+      "note": "按县年度统计，单站小时浓度应另查观测表。",
+      "family": "环境",
+      "stop": "美国|全美|EPA|加州|洛杉矶|纽约",
+      "level": "region",
+      "frequency": "year"
+    },
+    {
+      "source": "ny-tlc",
+      "title": "纽约 TLC · 出租车行程",
+      "aliases": [
+        "TLC Trip Record Data",
+        "NYC TLC",
+        "TLC",
+        "Yellow Taxi Trip Records",
+        "NYC TLC Trip Record Data",
+        "TLC Taxi Zone Lookup Table",
+        "纽约出租车和礼车管理局"
+      ],
+      "books": [
+        "taxi",
+        "zones.csv"
+      ],
+      "match": "黄色出租|纽约.*(?:出租车|计程车|打车)|TLC|曼哈顿.*行程|Yellow Taxi",
+      "join": "上、下车分区分别连接 LocationID",
+      "rules": [
+        [
+          "tpep_pickup_datetime+tpep_dropoff_datetime+trip_distance",
+          "均速|速度|每英里|每公里"
+        ],
+        [
+          "tpep_pickup_datetime+tpep_dropoff_datetime",
+          "行程时长|用时|耗时|持续时间|行驶时间"
+        ],
+        [
+          "tpep_pickup_datetime",
+          "高峰|日期|工作日|时段|星期|上车时间|出发时间|月份|出发时|早晚|周末|上车时"
+        ],
+        [
+          "tpep_dropoff_datetime",
+          "下车时间"
+        ],
+        [
+          "PULocationID+DOLocationID+Borough",
+          "分区对|起讫|行政区|起终点|OD对|OD分区|曼哈顿内"
+        ],
+        [
+          "PULocationID",
+          "上车分区|起点分区"
+        ],
+        [
+          "DOLocationID",
+          "下车分区|终点分区"
+        ],
+        [
+          "trip_distance",
+          "行程距离|英里数|行驶距离|里程|短途"
+        ],
+        [
+          "RatecodeID",
+          "计价方式|计价代码|费率"
+        ],
+        [
+          "fare_amount",
+          "车费|计价器金额|基础运费"
+        ],
+        [
+          "payment_type",
+          "支付方式|支付类型"
+        ],
+        [
+          "tip_amount",
+          "小费金额|小费额"
+        ],
+        [
+          "passenger_count",
+          "乘客数"
+        ]
+      ],
+      "note": "黄色出租车样本。距离为英里，现金小费未完整记录。分区归属须另取 Taxi Zone Lookup。",
+      "family": "交通",
+      "proof": "https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "us-bts",
+      "title": "美国 BTS · 航班准点记录",
+      "aliases": [
+        "BTS",
+        "BTS On-Time Performance",
+        "On-Time Performance",
+        "美国交通统计局",
+        "美国运输统计局",
+        "Bureau of Transportation Statistics",
+        "DOT BTS",
+        "BTS Airline On-Time Performance",
+        "TranStats"
+      ],
+      "books": [
+        "btsdata"
+      ],
+      "match": "航班|航班延误|准点率|取消率|美国.*航空|航空公司|航班取消|起降航班",
+      "avoid": "中国航班|中国民航|欧洲航班",
+      "join": "航班日期 + 承运人 + 航班号 + 始发与目的机场",
+      "rules": [
+        [
+          "ArrDelay",
+          "到达延误|到港延误|抵达延误|到达晚点",
+          "延误率|15分钟|非负"
+        ],
+        [
+          "ArrDel15",
+          "到达延误率|到达准点率|到港准点率|到达延误指示|到港延误率|晚点率|到达延误15"
+        ],
+        [
+          "DepDelay",
+          "起飞延误|出发延误|离港延误",
+          "延误率|15分钟"
+        ],
+        [
+          "DepDel15",
+          "起飞延误率|出发延误率|离港延误率"
+        ],
+        [
+          "Cancelled",
+          "取消"
+        ],
+        [
+          "Diverted",
+          "备降|改降"
+        ],
+        [
+          "FlightDate",
+          "日期|节假日|工作日"
+        ],
+        [
+          "DayOfWeek",
+          "星期|周末"
+        ],
+        [
+          "Month",
+          "月份|季节"
+        ],
+        [
+          "Origin+Dest",
+          "航线|机场对|起讫机场"
+        ],
+        [
+          "Origin",
+          "起飞机场|出发机场|始发机场"
+        ],
+        [
+          "Dest",
+          "到达机场|目的机场"
+        ],
+        [
+          "CRSDepTime",
+          "计划起飞|计划出发|出发时段|计划离港"
+        ],
+        [
+          "CRSArrTime",
+          "计划到达"
+        ],
+        [
+          "Reporting_Airline",
+          "承运|航司|航空公司"
+        ],
+        [
+          "Distance",
+          "距离|里程|航程"
+        ],
+        [
+          "WeatherDelay",
+          "天气延误"
+        ]
+      ],
+      "note": "美国境内报告承运人航班。分开取消、改降与延误，机场时间是本地时刻。",
+      "family": "交通",
+      "stop": "美国|全美|纽约|芝加哥|洛杉矶|亚特兰大|旧金山|BTS|达拉斯|西雅图|波士顿|JFK|ORD|LAX",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "ny-citi",
+      "title": "Citi Bike · 行程历史",
+      "aliases": [
+        "Citi Bike",
+        "Citi Bike System Data",
+        "Citibike",
+        "NYC Citi Bike"
+      ],
+      "books": [
+        "bike24"
+      ],
+      "match": "共享单车|共享自行车|骑行|公共自行车|Citi Bike|Capital Bikeshare",
+      "avoid": "上海|北京|伦敦|中国|芝加哥|巴黎|杭州",
+      "join": "ride_id + 站点 ID",
+      "rules": [
+        [
+          "ride_id",
+          "骑行编号|行程编号|骑行次数|订单量|使用量|出行量|骑行量|次数"
+        ],
+        [
+          "started_at+ended_at",
+          "时长|用时|持续|骑行时间"
+        ],
+        [
+          "started_at",
+          "时段|日期|出发|工作日|月份|周末|星期|早晚|高峰|开始时间|小时"
+        ],
+        [
+          "member_casual",
+          "会员|用户类型|骑行者类型|用户类别|访客"
+        ],
+        [
+          "rideable_type",
+          "车型|车辆类型|电动"
+        ],
+        [
+          "start_station_id+end_station_id",
+          "站点对|起讫|起终点|往返|还车站"
+        ],
+        [
+          "start_station_id",
+          "起点站|借车站|出发站|起始站"
+        ],
+        [
+          "end_station_id",
+          "终点站|到达站"
+        ],
+        [
+          "start_lat+start_lng+end_lat+end_lng",
+          "直线距离|坐标|经纬度"
+        ]
+      ],
+      "note": "新版行程表，历史年份应逐月核对字段变化。没有完整骑行轨迹。",
+      "family": "交通",
+      "stop": "纽约|泽西|Citi ?Bike",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "dc-bike",
+      "title": "Capital Bikeshare · 骑行记录",
+      "aliases": [
+        "Capital Bikeshare",
+        "Capital Bikeshare System Data"
+      ],
+      "books": [
+        "bikeBS"
+      ],
+      "match": "共享单车|共享自行车|骑行|公共自行车|Citi Bike|Capital Bikeshare",
+      "avoid": "上海|北京|伦敦|中国|芝加哥|巴黎|杭州",
+      "join": "ride_id + 站点 ID",
+      "rules": [
+        [
+          "ride_id",
+          "骑行编号|行程编号|骑行次数|订单量|使用量|出行量|骑行量|次数"
+        ],
+        [
+          "started_at+ended_at",
+          "时长|用时|持续|骑行时间"
+        ],
+        [
+          "started_at",
+          "时段|日期|出发|工作日|月份|周末|星期|早晚|高峰|开始时间|小时"
+        ],
+        [
+          "member_casual",
+          "会员|用户类型|骑行者类型|用户类别|访客"
+        ],
+        [
+          "rideable_type",
+          "车型|车辆类型|电动"
+        ],
+        [
+          "start_station_id+end_station_id",
+          "站点对|起讫|起终点|往返|还车站"
+        ],
+        [
+          "start_station_id",
+          "起点站|借车站|出发站|起始站"
+        ],
+        [
+          "end_station_id",
+          "终点站|到达站"
+        ],
+        [
+          "start_lat+start_lng+end_lat+end_lng",
+          "直线距离|坐标|经纬度"
+        ]
+      ],
+      "note": "新版行程表，历史年份应逐月核对字段变化。没有完整骑行轨迹。",
+      "family": "交通",
+      "stop": "华盛顿|Capital Bikeshare",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "crash-ny",
+      "title": "NYC Open Data · 机动车碰撞",
+      "aliases": [
+        "NYPD Motor Vehicle Collisions",
+        "Motor Vehicle Collisions Crashes",
+        "NYC Motor Vehicle Collisions"
+      ],
+      "books": [
+        "ny"
+      ],
+      "match": "交通事故|车祸|交通碰撞|行人伤亡|道路事故|交通伤亡|机动车碰撞",
+      "join": "collision_id",
+      "rules": [
+        [
+          "collision_id",
+          "事故数|事故编号|事故量|事故次数"
+        ],
+        [
+          "crash_date+crash_time",
+          "事故时间|发生时段|日期|年份|月份|小时|时间段"
+        ],
+        [
+          "borough",
+          "行政区|辖区"
+        ],
+        [
+          "number_of_persons_injured+number_of_persons_killed",
+          "伤亡|严重程度"
+        ],
+        [
+          "number_of_persons_killed",
+          "死亡"
+        ],
+        [
+          "number_of_persons_injured",
+          "受伤"
+        ],
+        [
+          "latitude+longitude",
+          "经纬度|坐标"
+        ]
+      ],
+      "note": "按事故去重。伤亡分人群字段与总人数不可重复累加。",
+      "family": "交通",
+      "stop": "纽约|NYC|曼哈顿|布鲁克林",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "crash-chi",
+      "title": "Chicago Data Portal · 交通事故",
+      "aliases": [
+        "Chicago Traffic Crashes",
+        "Traffic Crashes Crashes"
+      ],
+      "books": [
+        "chi"
+      ],
+      "match": "交通事故|事故|交通碰撞|车祸",
+      "join": "crash_record_id",
+      "rules": [
+        [
+          "crash_record_id",
+          "事故数|事故编号|事故次数"
+        ],
+        [
+          "crash_date",
+          "日期|时间|月份|年度"
+        ],
+        [
+          "injuries_total",
+          "受伤人数|伤亡人数"
+        ],
+        [
+          "injuries_fatal",
+          "死亡"
+        ],
+        [
+          "weather_condition",
+          "天气"
+        ],
+        [
+          "lighting_condition",
+          "照明|光照"
+        ]
+      ],
+      "note": "先核对覆盖起始年月，排除重复报案。",
+      "family": "交通",
+      "stop": "芝加哥|Chicago",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "tech-nasa",
+      "title": "NASA · 系外行星档案",
+      "aliases": [
+        "NASA Exoplanet Archive",
+        "NASA系外行星档案",
+        "Planetary Systems Composite Parameters",
+        "pscomppars",
+        "NASA系外行星数据库",
+        "NASA Exoplanet Archive PS"
+      ],
+      "books": [
+        "pscomppars"
+      ],
+      "match": "系外行星|凌星法|行星半径|行星质量|宿主恒星|系外惑星|太阳系外行星|pscomppars|exoplanet",
+      "avoid": "小行星带|陨石坠落",
+      "join": "pl_name，每颗行星一行",
+      "rules": [
+        [
+          "pl_name",
+          "行星编号|行星名称|行星名|行星标识|行星数量|行星数|去重"
+        ],
+        [
+          "hostname",
+          "宿主星名|恒星名称|主星名|恒星编号|宿主星ID|宿主星标识"
+        ],
+        [
+          "sy_pnum",
+          "系统行星数|多行星|单行星"
+        ],
+        [
+          "disc_year",
+          "发现年份|发现年代|发现年|发现时间"
+        ],
+        [
+          "disc_facility",
+          "发现设施|观测设备|发现设备|望远镜"
+        ],
+        [
+          "discoverymethod",
+          "发现方法|探测方法"
+        ],
+        [
+          "pl_orbper",
+          "公转周期|轨道周期"
+        ],
+        [
+          "pl_rade",
+          "行星半径|半径分组|行星大小",
+          "木星"
+        ],
+        [
+          "pl_bmasse",
+          "质量|行星质量",
+          "恒星|宿主|木星|主星|质量下限|真实质量"
+        ],
+        [
+          "pl_orbeccen",
+          "偏心率|离心率"
+        ],
+        [
+          "pl_orbsmax",
+          "半长轴|轨道距离"
+        ],
+        [
+          "pl_dens",
+          "行星密度"
+        ],
+        [
+          "pl_eqt",
+          "平衡温度"
+        ],
+        [
+          "st_teff",
+          "恒星温度|有效温度|主星温度"
+        ],
+        [
+          "st_met",
+          "金属丰度|金属量"
+        ],
+        [
+          "st_mass",
+          "恒星质量|主星质量|宿主星质量"
+        ],
+        [
+          "st_rad",
+          "恒星半径|主星半径"
+        ],
+        [
+          "st_spectype",
+          "光谱型|光谱类型"
+        ],
+        [
+          "sy_dist",
+          "距地|系统距离"
+        ]
+      ],
+      "note": "PSCompPars 为合成参数表，质量可能为下限。PS 多解表另按 default_flag 筛选。",
+      "family": "天文",
+      "level": "object",
+      "frequency": "record"
+    },
+    {
+      "source": "jpl-small",
+      "title": "NASA JPL · 小天体数据库",
+      "aliases": [
+        "NASA JPL SBDB",
+        "SBDB",
+        "JPL Small-Body Database",
+        "JPL小天体数据库",
+        "JPL SBDB",
+        "Small-Body Database Query"
+      ],
+      "books": [
+        "jpl"
+      ],
+      "match": "小行星|近地天体|近地小天体|彗星|小天体|SBDB",
+      "join": "spkid 或 pdes + 轨道版本",
+      "rules": [
+        [
+          "diameter",
+          "直径"
+        ],
+        [
+          "albedo",
+          "反照率"
+        ],
+        [
+          "H",
+          "绝对星等"
+        ],
+        [
+          "a",
+          "半长轴"
+        ],
+        [
+          "e",
+          "偏心率|离心率"
+        ],
+        [
+          "i",
+          "倾角"
+        ],
+        [
+          "rot_per",
+          "自转周期"
+        ],
+        [
+          "per",
+          "公转周期|轨道周期",
+          "年为单位"
+        ],
+        [
+          "class",
+          "轨道类|轨道组|轨道分组"
+        ],
+        [
+          "pha",
+          "潜在威胁|潜在危险"
+        ],
+        [
+          "neo",
+          "近地标记|近地天体标识"
+        ],
+        [
+          "pdes",
+          "天体编号|小行星编号"
+        ]
+      ],
+      "note": "核对轨道历元。物理参数缺失不能解释为零。",
+      "family": "天文",
+      "level": "object",
+      "frequency": "record"
+    },
+    {
+      "source": "jpl-cad",
+      "title": "NASA JPL · 小天体近距离接近",
+      "aliases": [
+        "JPL CAD",
+        "CNEOS Close Approaches",
+        "Close Approach Data",
+        "JPL Close Approach Data"
+      ],
+      "books": [
+        "nasa-ap"
+      ],
+      "match": "近距离掠过|近距离接近|近地接近|接近地球|近地飞掠|飞掠距离|近地小行星接近",
+      "join": "des + jd",
+      "rules": [
+        [
+          "des",
+          "天体编号|小行星编号|天体标识"
+        ],
+        [
+          "dist",
+          "接近距离|飞掠距离|距离"
+        ],
+        [
+          "v_rel",
+          "相对速度"
+        ],
+        [
+          "diameter",
+          "直径"
+        ],
+        [
+          "h",
+          "绝对星等"
+        ],
+        [
+          "cd",
+          "飞掠时间|接近时间|接近日期|年份"
+        ]
+      ],
+      "note": "一次接近一条记录，同一天体可能多次接近。",
+      "family": "天文",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "gaia-dr3",
+      "title": "ESA · Gaia DR3",
+      "aliases": [
+        "Gaia",
+        "Gaia Archive",
+        "Gaia DR3",
+        "ESA Gaia",
+        "ESA Gaia Archive",
+        "盖亚DR3"
+      ],
+      "books": [
+        "gaia"
+      ],
+      "match": "视差|视星等|恒星颜色|恒星自行|赫罗图|Gaia|恒星运动|主序星|星团|颜色星等",
+      "avoid": "系外行星",
+      "join": "source_id + 数据发布版本",
+      "rules": [
+        [
+          "source_id",
+          "恒星标识|天体编号|源编号|恒星ID"
+        ],
+        [
+          "ra+dec",
+          "赤经.*赤纬|位置坐标|天球坐标"
+        ],
+        [
+          "parallax+parallax_error",
+          "相对视差误差|视差信噪比|视差精度"
+        ],
+        [
+          "parallax",
+          "视差|恒星距离",
+          "信噪|误差"
+        ],
+        [
+          "pmra+pmdec",
+          "自行|切向速度"
+        ],
+        [
+          "radial_velocity",
+          "径向速度|视向速度"
+        ],
+        [
+          "phot_g_mean_mag+parallax",
+          "绝对星等"
+        ],
+        [
+          "phot_g_mean_mag",
+          "视星等|G波段星等"
+        ],
+        [
+          "bp_rp",
+          "颜色指数|色指数|颜色"
+        ],
+        [
+          "ruwe",
+          "测量质量|天体测量质量"
+        ]
+      ],
+      "note": "先核对测量质量、消光和视差零点。负视差不能直接取倒数。",
+      "family": "天文",
+      "level": "object",
+      "frequency": "record"
+    },
+    {
+      "source": "tech-oa",
+      "title": "OpenAlex · Works",
+      "aliases": [
+        "OpenAlex",
+        "Open Alex",
+        "OpenAlex Works",
+        "OpenAlex API",
+        "OpenAlex数据库"
+      ],
+      "books": [
+        "oga"
+      ],
+      "match": "科学论文|论文发表|论文数|学术论|发表.*论文|发文|作者团队|合著|合作网络|期刊|被引|引用数|引用量|参考文献|DOI\\b|学科交叉|开放获取|知识传播|作者机构|作者地址|出版商|引文|科研产出|科研合作|国际合作率|论文的|论文中|论文.*数量|论文.*标题|论文.*作者|学术出版|OpenAlex|Crossref",
+      "avoid": "中小学作文|报纸广告",
+      "join": "Work ID 或规范化 DOI",
+      "rules": [
+        [
+          "doi",
+          "DOI"
+        ],
+        [
+          "id",
+          "论文编号|论文标识|作品标识|唯一标识|论文ID|发文量|论文数量|论文数|去重"
+        ],
+        [
+          "publication_year",
+          "年份|出版年|发文年|发表年|发表时间|发表时期|发表时段"
+        ],
+        [
+          "publication_date",
+          "日期|月份|发表日期"
+        ],
+        [
+          "title",
+          "标题|题名"
+        ],
+        [
+          "authorships",
+          "团队规模|作者数|作者人数|合著|作者规模|作者列表|合作者|作者总数"
+        ],
+        [
+          "authorships.institutions.id",
+          "机构数|机构合作|作者机构|所属机构|机构标识"
+        ],
+        [
+          "authorships.countries",
+          "国际合作|合作国|机构所在国|国别|国家数|跨国合著|国际合著|作者国|国家地区"
+        ],
+        [
+          "primary_location.source.id",
+          "期刊|刊物|发表载体"
+        ],
+        [
+          "primary_topic.id",
+          "学科|主题分类|领域"
+        ],
+        [
+          "cited_by_count",
+          "被引|引用次数",
+          "固定窗口|几年内|年内|发表后|[一二三四五六七八九十0-9]年(?:累计|总)?被引|[0-9]年期|年均|citation window"
+        ],
+        [
+          "counts_by_year",
+          "引文窗口|年度被引|年内被引|发表后"
+        ],
+        [
+          "referenced_works_count",
+          "参考文献数|参考文献量"
+        ],
+        [
+          "type",
+          "文献类型|出版物类型"
+        ],
+        [
+          "open_access.is_oa",
+          "开放获取|开放状态|OA状态"
+        ],
+        [
+          "is_retracted",
+          "撤稿"
+        ],
+        [
+          "language",
+          "语种|语言"
+        ]
+      ],
+      "note": "地址国家不等于作者国籍。固定引文窗口时按年度核对收录范围和截断。",
+      "family": "学术出版",
+      "level": "work",
+      "frequency": "record"
+    },
+    {
+      "source": "tech-cr",
+      "title": "Crossref · Works",
+      "aliases": [
+        "Crossref",
+        "Crossref REST API",
+        "Crossref Metadata",
+        "Crossref Works"
+      ],
+      "books": [
+        "cr"
+      ],
+      "match": "科学论文|论文发表|论文数|学术论|发表.*论文|发文|作者团队|合著|合作网络|期刊|被引|引用数|引用量|参考文献|DOI\\b|学科交叉|开放获取|知识传播|作者机构|作者地址|出版商|引文|科研产出|科研合作|国际合作率|论文的|论文中|论文.*数量|论文.*标题|论文.*作者|学术出版|OpenAlex|Crossref",
+      "join": "规范化 DOI",
+      "rules": [
+        [
+          "DOI",
+          "DOI|唯一标识|去重"
+        ],
+        [
+          "issued",
+          "出版年|发表年|年份|发表时间"
+        ],
+        [
+          "title",
+          "题名|标题"
+        ],
+        [
+          "author",
+          "作者数量|作者人数|作者数|合著|团队规模"
+        ],
+        [
+          "container-title",
+          "期刊名|出版物名称"
+        ],
+        [
+          "publisher",
+          "出版商"
+        ],
+        [
+          "is-referenced-by-count",
+          "被引数|被引次数",
+          "窗口|年内|发表后|[一二三四五六七八九十0-9]年(?:累计|总)?被引|[0-9]年期|年均|citation window"
+        ],
+        [
+          "reference-count",
+          "参考文献数|参考文献量"
+        ],
+        [
+          "type",
+          "文献类型|出版物类型"
+        ],
+        [
+          "language",
+          "语种|语言"
+        ]
+      ],
+      "note": "仅限注册机构提交的元数据。区分在线发表、印刷日期和注册日期。",
+      "family": "学术出版",
+      "level": "work",
+      "frequency": "record"
+    },
+    {
+      "source": "unesco-whc",
+      "title": "UNESCO · 世界遗产名录",
+      "aliases": [
+        "UNESCO WHC",
+        "World Heritage List",
+        "UNESCO World Heritage List",
+        "联合国教科文组织世界遗产名录",
+        "世界遗产中心",
+        "WHC"
+      ],
+      "books": [
+        "unesco"
+      ],
+      "match": "世界遗产|文化遗产名录|自然遗产|濒危遗产|遗产地|世界文化遗产|遗产数量|遗产项目",
+      "avoid": "非物质文化遗产|非遗项目",
+      "join": "id_no + 国家代码，跨国遗产按指定方式赋权",
+      "rules": [
+        [
+          "id_no",
+          "编号|ID|数量|计数|遗产数|标识|项目数"
+        ],
+        [
+          "name_en",
+          "名称|遗产名"
+        ],
+        [
+          "date_inscribed",
+          "列入|年份|入选|入遗|获批|收录|新增|年代"
+        ],
+        [
+          "iso_codes",
+          "国别|国家|缔约国|所在国"
+        ],
+        [
+          "category",
+          "类型|自然遗产|文化遗产|类别|分类"
+        ],
+        [
+          "region",
+          "区域|地区|大洲"
+        ],
+        [
+          "area_hectares",
+          "面积|规模"
+        ],
+        [
+          "transboundary",
+          "跨国|跨境"
+        ],
+        [
+          "danger",
+          "濒危"
+        ],
+        [
+          "criteria_txt",
+          "标准|入选依据"
+        ],
+        [
+          "coordinates",
+          "位置|经纬度|坐标"
+        ]
+      ],
+      "note": "当前名录不能还原所有历史撤销项目。区分首次列入、扩展和濒危状态。",
+      "family": "文化",
+      "level": "object",
+      "frequency": "record"
+    },
+    {
+      "source": "hum-met",
+      "title": "The Met · 藏品",
+      "aliases": [
+        "The Met",
+        "The Metropolitan Museum of Art",
+        "大都会艺术博物馆",
+        "Met Open Access",
+        "Met Museum"
+      ],
+      "books": [
+        "met"
+      ],
+      "match": "大都会艺术博物馆|大都会博物馆|纽约大都会|The Met\\b|Met Museum",
+      "join": "objectID + 创作者标识",
+      "rules": [
+        [
+          "objectID",
+          "编号|数量|标识|藏品数"
+        ],
+        [
+          "artistDisplayName",
+          "作者名|艺术家姓名"
+        ],
+        [
+          "artistNationality",
+          "作者国籍|艺术家国籍"
+        ],
+        [
+          "artistGender",
+          "性别"
+        ],
+        [
+          "medium",
+          "材料|材质|媒材|媒介"
+        ],
+        [
+          "classification",
+          "分类|类别|类目"
+        ],
+        [
+          "department",
+          "部门|馆部"
+        ],
+        [
+          "accessionYear",
+          "入藏年|入藏时间|入藏日期"
+        ],
+        [
+          "objectBeginDate+objectEndDate",
+          "创作|制作年|作品年代"
+        ],
+        [
+          "isPublicDomain",
+          "公有领域|公版"
+        ],
+        [
+          "primaryImage",
+          "图像|数字图片"
+        ]
+      ],
+      "note": "作者国籍与作品来源地不同。创作年区间和无署名作品须单独处理。",
+      "family": "文化",
+      "level": "work",
+      "frequency": "record"
+    },
+    {
+      "source": "archive-art",
+      "title": "MoMA · 馆藏开放数据",
+      "aliases": [
+        "MoMA",
+        "Museum of Modern Art",
+        "MoMA Collection",
+        "纽约现代艺术博物馆",
+        "MoMA Open Data"
+      ],
+      "books": [
+        "moma1",
+        "moma2"
+      ],
+      "match": "MoMA|现代艺术博物馆|现代艺术馆",
+      "join": "ObjectID + ConstituentID",
+      "rules": [
+        [
+          "ObjectID",
+          "馆藏数|数量|作品ID|作品编号|藏品编号"
+        ],
+        [
+          "ConstituentID",
+          "合作|艺术家数|作者数|作者编号|创作者ID"
+        ],
+        [
+          "DateAcquired",
+          "入藏|收藏年|收购年"
+        ],
+        [
+          "Date",
+          "创作时间|创作年|作品年代"
+        ],
+        [
+          "Nationality",
+          "国籍"
+        ],
+        [
+          "Gender",
+          "性别"
+        ],
+        [
+          "Classification",
+          "类别|分类"
+        ],
+        [
+          "Medium",
+          "材料|媒材|媒介"
+        ],
+        [
+          "Department",
+          "部门"
+        ],
+        [
+          "CreditLine",
+          "获取方式|捐赠|入藏方式"
+        ]
+      ],
+      "note": "核对入藏日期与制作年份，作者标识可能有多个。",
+      "family": "文化",
+      "level": "work",
+      "frequency": "record"
+    },
+    {
+      "source": "art-nga",
+      "title": "美国国家美术馆 · 藏品",
+      "aliases": [
+        "NGA",
+        "National Gallery of Art",
+        "美国国家美术馆"
+      ],
+      "books": [
+        "nga"
+      ],
+      "match": "美国国家美术馆|华盛顿国家美术馆|National Gallery of Art",
+      "join": "objectid",
+      "rules": [
+        [
+          "objectid",
+          "作品数|编号|ID"
+        ],
+        [
+          "beginyear+endyear",
+          "创作时间|创作年代|创作年"
+        ],
+        [
+          "medium",
+          "材料|媒材|媒介"
+        ],
+        [
+          "classification",
+          "类型|分类"
+        ],
+        [
+          "title",
+          "作品名|标题"
+        ]
+      ],
+      "note": "核对艺术家关联表。",
+      "family": "文化",
+      "level": "work",
+      "frequency": "record"
+    },
+    {
+      "source": "geo-gbif",
+      "title": "GBIF · 物种出现记录",
+      "aliases": [
+        "GBIF",
+        "Global Biodiversity Information Facility",
+        "GBIF Occurrence",
+        "GBIF Occurrence Download",
+        "全球生物多样性信息网络",
+        "GBIF Occurrence API"
+      ],
+      "books": [
+        "gbif"
+      ],
+      "match": "物种|多样性|观测记录|生物分布|出现记录|鸟类|鱼类|哺乳动物|蝶类|昆虫|植物分布|标本|迁徙|候鸟|观鸟|丰富度|观测次数|分布区|GBIF|OBIS",
+      "join": "key + datasetKey，按物种概念与采样事件去重",
+      "rules": [
+        [
+          "decimalLatitude+decimalLongitude",
+          "坐标|经纬度|地理网格|分布区|地理位置|网格编号|空间位置"
+        ],
+        [
+          "decimalLatitude",
+          "纬度"
+        ],
+        [
+          "decimalLongitude",
+          "经度"
+        ],
+        [
+          "year",
+          "年份|年度|年际"
+        ],
+        [
+          "month",
+          "月份|季节"
+        ],
+        [
+          "eventDate",
+          "观测日|采集日|观测时间|采样时间|出现日期"
+        ],
+        [
+          "countryCode",
+          "国别|国家|国家代码"
+        ],
+        [
+          "datasetKey",
+          "数据集编号|数据集来源"
+        ],
+        [
+          "basisOfRecord",
+          "记录类型|证据类型|观测方式"
+        ],
+        [
+          "coordinateUncertaintyInMeters",
+          "坐标精度|定位误差|不确定度"
+        ],
+        [
+          "individualCount",
+          "个体数"
+        ],
+        [
+          "speciesKey",
+          "物种丰富度|物种数|物种标识|物种编号|不同物种|物种ID"
+        ],
+        [
+          "scientificName",
+          "学名|物种名称"
+        ],
+        [
+          "key",
+          "记录量|记录条数|记录数|记录标识|观测次数|记录ID"
+        ]
+      ],
+      "note": "批量下载需要注册。出现记录受采样努力影响。记录数不能当作种群数量，空网格不能判定为物种缺失。",
+      "family": "生态",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "geo-obis",
+      "title": "OBIS · 海洋生物出现记录",
+      "aliases": [
+        "OBIS",
+        "Ocean Biodiversity Information System",
+        "海洋生物地理信息系统"
+      ],
+      "books": [
+        "obis"
+      ],
+      "match": "物种|多样性|观测记录|生物分布|出现记录|鸟类|鱼类|哺乳动物|蝶类|昆虫|植物分布|标本|迁徙|候鸟|观鸟|丰富度|观测次数|分布区|GBIF|OBIS",
+      "join": "id + dataset_id",
+      "rules": [
+        [
+          "decimalLatitude+decimalLongitude",
+          "坐标|经纬度|地理网格|分布区|地理位置|网格编号|空间位置"
+        ],
+        [
+          "decimalLatitude",
+          "纬度"
+        ],
+        [
+          "decimalLongitude",
+          "经度"
+        ],
+        [
+          "year",
+          "年份|年度|年际"
+        ],
+        [
+          "month",
+          "月份|季节"
+        ],
+        [
+          "eventDate",
+          "观测日|采集日|观测时间|采样时间|出现日期"
+        ],
+        [
+          "countryCode",
+          "国别|国家|国家代码"
+        ],
+        [
+          "dataset_id",
+          "数据集编号|数据集来源"
+        ],
+        [
+          "basisOfRecord",
+          "记录类型|证据类型|观测方式"
+        ],
+        [
+          "coordinateUncertaintyInMeters",
+          "坐标精度|定位误差|不确定度"
+        ],
+        [
+          "individualCount",
+          "个体数"
+        ],
+        [
+          "aphiaID",
+          "物种编号|物种标识|物种数|丰富度"
+        ],
+        [
+          "scientificName",
+          "学名|物种名称"
+        ],
+        [
+          "depth",
+          "水深|观测深度"
+        ],
+        [
+          "id",
+          "记录量|记录数|记录标识|出现次数"
+        ]
+      ],
+      "note": "同一调查的不同观测不能自动视为独立样本。",
+      "family": "生态",
+      "stop": "海洋|海域|海水|大西洋|太平洋|印度洋|海岸|沿海|珊瑚|鱼类|海岛|近海|OBIS",
+      "level": "event",
+      "frequency": "record"
+    },
+    {
+      "source": "edu-pisa18",
+      "title": "OECD · PISA 2018 学生问卷",
+      "aliases": [
+        "PISA 2018",
+        "PISA2018",
+        "OECD PISA 2018",
+        "PISA 2018 Database"
+      ],
+      "books": [
+        "pisa18"
+      ],
+      "match": "PISA|国际学生评估|国际学生测评|国际学生评价",
+      "avoid": "大学生|本科生|研究生|幼儿园|小学生",
+      "join": "CNT + CNTSTUID",
+      "note": "限 2018 轮在校生。使用整套合理值和重复权重估计不确定性，另查各经济体参与情况。",
+      "family": "教育",
+      "start": 2018,
+      "end": 2018,
+      "level": "person",
+      "frequency": "wave",
+      "rules": [
+        [
+          "CNT",
+          "国家|经济体|地区代码"
+        ],
+        [
+          "CNTSTUID",
+          "学生编号|学生标识|学生ID"
+        ],
+        [
+          "CNTSCHID",
+          "学校编号|学校标识|学校ID"
+        ],
+        [
+          "ESCS",
+          "家庭社会经济|经济社会文化|社会经济地位"
+        ],
+        [
+          "W_FSTUWT",
+          "最终权重|学生权重"
+        ]
+      ],
+      "wave": true,
+      "ranges": {
+        "PV1MATH": "PV10MATH",
+        "PV1READ": "PV10READ",
+        "PV1SCIE": "PV10SCIE",
+        "W_FSTURWT1": "W_FSTURWT80"
+      }
+    },
+    {
+      "source": "rd-uis",
+      "title": "UNESCO UIS · 教育与科技统计",
+      "aliases": [
+        "UIS",
+        "UNESCO UIS",
+        "UIS Data Browser",
+        "联合国教科文组织统计研究所",
+        "UNESCO Institute for Statistics"
+      ],
+      "books": [
+        "uis"
+      ],
+      "match": "入学|教育年限|学龄|识字|失学|辍学|学段|完成率|教师|师生比|生师比|教育经费|科研人员|研发人员|教育支出|教科文|UNESCO UIS",
+      "avoid": "街道|县级|区县|省级|地级市|省际|各省|各县|分省|逐月|月度|逐日|按月|每小时|逐小时|个股|上市公司|受访者|单个学生|个体层面",
+      "join": "经济体代码 + 年份 + 学段 + 性别",
+      "note": "分清毛率和净率，按入学年龄与国际教育分类核对各国学制。",
+      "family": "教育统计",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "eu-stat",
+      "title": "Eurostat · 欧盟统计表",
+      "aliases": [
+        "Eurostat",
+        "EUROSTAT Data Browser",
+        "欧盟统计局",
+        "Eurostat Database",
+        "Eurostat API"
+      ],
+      "books": [
+        "eurostat"
+      ],
+      "match": "欧盟|欧洲|欧元区|申根|欧陆|北欧|欧共体|EU27|Eurostat|NUTS",
+      "join": "数据集编号 + 地区 + 时期 + 维度代码",
+      "note": "代码对应整张表。须再查地区层级、单位、分类版本和保密标记。",
+      "family": "区域统计",
+      "level": "region",
+      "frequency": "record"
+    },
+    {
+      "source": "us-acs",
+      "title": "美国人口普查局 · ACS 五年期概况表",
+      "aliases": [
+        "ACS",
+        "American Community Survey",
+        "ACS 5-year",
+        "美国社区调查",
+        "Census ACS",
+        "U.S. Census Bureau ACS"
+      ],
+      "books": [
+        "censusprofile"
+      ],
+      "match": "美国社区调查|美国.*(?:城市|各州|县|人口|住房|收入|家庭|普查)|ACS\\b|census tract",
+      "join": "GEO_ID + 发布期",
+      "note": "2018–2022 五年期估计，区分计数、比例和误差限，勿当作单年值。",
+      "family": "人口统计",
+      "start": 2018,
+      "end": 2022,
+      "level": "region",
+      "frequency": "year"
+    },
+    {
+      "source": "water-grdc",
+      "title": "GRDC · 全球河流流量数据中心",
+      "aliases": [
+        "Global Runoff Data Centre",
+        "Global Runoff Data Center",
+        "GRDC",
+        "GRDC Data Portal",
+        "全球径流数据中心",
+        "全球河流流量数据中心",
+        "GRDC 站点目录"
+      ],
+      "match": "河流|流域|水文站|流量站|径流|河川|水文观测|测站|流量序列|径流量|洪峰|discharge|GRDC",
+      "join": "GRDC 站号 + 观测日期",
+      "note": "按站筛选实测流量、时间尺度和覆盖期。限非商业用途，选站后需提交申请，下载链接经邮箱发送。",
+      "family": "水文",
+      "proof": "https://grdc.bafg.de/data/data_portal_guide/",
+      "data": [
+        [
+          "站|河|流量|径流|hydro|discharge|日期|时间",
+          "站点与流量序列",
+          "按河流、站点、时段和日/月频率筛选。",
+          "https://grdc.bafg.de/data/data_portal_guide/"
+        ]
+      ],
+      "level": "point",
+      "frequency": "day"
+    },
+    {
+      "source": "sea-psmsl",
+      "title": "PSMSL · 全球验潮站",
+      "aliases": [
+        "PSMSL",
+        "Permanent Service for Mean Sea Level",
+        "PSMSL RLR",
+        "PSMSL 年均海平面"
+      ],
+      "books": [
+        "psmsldef"
+      ],
+      "match": "海平面|验潮站|潮位站|潮汐站|潮位序列|海平高度|PSMSL|sea level",
+      "join": "站点编号 + 年或月",
+      "note": "RLR 高度单位为毫米。先处理缺测标记，跨站不直接比较各站相对基准高度。",
+      "family": "海洋",
+      "level": "point",
+      "frequency": "month"
+    },
+    {
+      "source": "wx-eobs",
+      "title": "E-OBS · 欧洲格点气象",
+      "aliases": [
+        "E-OBS",
+        "ECA&D E-OBS",
+        "EOBS",
+        "E-OBS daily gridded data",
+        "European Climate Assessment & Dataset"
+      ],
+      "books": [
+        "eobs"
+      ],
+      "match": "E-OBS|ECA&D|EOBS|欧洲.*(?:气温|降水|日照|天气|气象|降雨)",
+      "join": "经纬网格 + 日期",
+      "note": "日值为格点估计。按网格和版本提取，勿当作实测站值。",
+      "family": "气象",
+      "level": "grid",
+      "frequency": "day"
+    },
+    {
+      "source": "geo-era",
+      "title": "Copernicus · ERA5 单层再分析",
+      "aliases": [
+        "ERA5",
+        "ERA5 single levels",
+        "Copernicus ERA5",
+        "ECMWF ERA5",
+        "ERA5逐小时再分析"
+      ],
+      "books": [
+        "era5"
+      ],
+      "match": "ERA5|气象再分析|格点气温|再分析数据|风速|降水量|气温|气压|短波辐射|太阳辐射|海浪",
+      "join": "经纬度 + UTC 有效时间",
+      "note": "按变量核对单位、累计时段和时区。再分析格点数据需注册并接受许可。",
+      "family": "气象",
+      "level": "grid",
+      "frequency": "hour"
+    },
+    {
+      "source": "geo-land",
+      "title": "Copernicus · ERA5-Land",
+      "aliases": [
+        "ERA5-Land",
+        "ERA5Land",
+        "ERA5 Land",
+        "ECMWF ERA5-Land"
+      ],
+      "books": [
+        "era5land"
+      ],
+      "match": "ERA5.Land|土壤温度|土壤湿度|蒸散|地表径流|积雪|陆面再分析",
+      "join": "经纬网格 + UTC 有效时间",
+      "note": "陆面再分析。仅覆盖陆地网格，核对深度层、累计时段和单位，下载需注册。",
+      "family": "气象",
+      "level": "grid",
+      "frequency": "hour"
+    },
+    {
+      "source": "wx-power",
+      "title": "NASA POWER · 日尺度气象",
+      "aliases": [
+        "NASA POWER",
+        "NASA POWER API",
+        "POWER Data Access Viewer",
+        "NASA POWER Daily"
+      ],
+      "books": [
+        "powernames"
+      ],
+      "match": "太阳辐射|短波辐射|气象再分析|光伏资源|太阳能资源|农业气象|NASA POWER",
+      "join": "经纬网格 + 日期",
+      "note": "日尺度接口参数。按要素检查空间分辨率、时区、缺测码和单位。",
+      "family": "气象",
+      "level": "grid",
+      "frequency": "day"
+    },
+    {
+      "source": "ext-imf-weo",
+      "title": "IMF · World Economic Outlook",
+      "aliases": [
+        "WEO",
+        "IMF WEO",
+        "World Economic Outlook",
+        "IMF World Economic Outlook Database",
+        "世界经济展望",
+        "国际货币基金组织世界经济展望"
+      ],
+      "books": [
+        "weo"
+      ],
+      "match": "IMF\\ WEO|World\\ Economic\\ Outlook|IMF\\ World\\ Economic\\ Outlook\\ Database|世界经济展望|国际货币基金组织世界经济展望",
+      "join": "经济体 + 指标 + 版本 + 年度",
+      "note": "先选发布版本，再核对历史值与预测值的分界线。",
+      "family": "经济统计",
+      "level": "country",
+      "frequency": "year"
+    },
+    {
+      "source": "imf-stat",
+      "title": "IMF · 数据目录",
+      "aliases": [
+        "IMF Data",
+        "IMF DataMapper",
+        "IMF SDMX",
+        "International Monetary Fund",
+        "国际货币基金组织统计数据库",
+        "IMF统计数据库"
+      ],
+      "books": [
+        "imfref",
+        "imfsdmx"
+      ],
+      "match": "IMF\\ Data|IMF\\ DataMapper|IMF\\ SDMX|International\\ Monetary\\ Fund|国际货币基金组织统计数据库|IMF统计数据库",
+      "join": "数据集 + 经济体 + 指标 + 频率 + 时期",
+      "note": "跨表比较前须检查数据集的维度和单位。",
+      "family": "经济统计",
+      "level": "country",
+      "frequency": "record"
+    },
+    {
+      "source": "bis-stat",
+      "title": "BIS · 国际清算银行统计",
+      "aliases": [
+        "BIS",
+        "BIS Data Portal",
+        "BIS Statistics",
+        "Bank for International Settlements",
+        "国际清算银行"
+      ],
+      "books": [
+        "bisfiles"
+      ],
+      "match": "BIS\\ Data\\ Portal|BIS\\ Statistics|Bank\\ for\\ International\\ Settlements|国际清算银行",
+      "join": "数据集 + 序列维度 + 参考地区 + 时期",
+      "note": "主题文件内需另选指标、频率、篮子或交易对手等维度。",
+      "family": "经济统计",
+      "level": "country",
+      "frequency": "record"
+    },
+    {
+      "source": "oecd-stat",
+      "title": "OECD Data Explorer",
+      "aliases": [
+        "OECD",
+        "OECD Data",
+        "OECD Data Explorer",
+        "OECD.Stat",
+        "OECD Statistics",
+        "经济合作与发展组织统计数据库",
+        "经合组织统计数据库"
+      ],
+      "books": [
+        "oecdref"
+      ],
+      "match": "OECD|OECD\\ Data|OECD\\ Data\\ Explorer|OECD\\.Stat|OECD\\ Statistics|经济合作与发展组织统计数据库|经合组织统计数据库",
+      "join": "发布机构 + 数据流 + 版本 + 地区 + 时期",
+      "note": "数据流标识定位到表。下载前核对所有维度和数据标志。",
+      "family": "跨学科",
+      "level": "country",
+      "frequency": "record"
+    },
+    {
+      "source": "wb-groups",
+      "title": "World Bank · 历史收入分类",
+      "aliases": [
+        "Country Analytical History",
+        "World Bank Historical Classification",
+        "World Bank Country and Lending Groups",
+        "World Bank Income Groups",
+        "世界银行国家和贷款类别",
+        "世界银行收入分类",
+        "世界银行收入分组",
+        "世界银行国家分类"
+      ],
+      "books": [
+        "wbclasses"
+      ],
+      "match": "Country\\ Analytical\\ History|World\\ Bank\\ Historical\\ Classification|World\\ Bank\\ Country\\ and\\ Lending\\ Groups|World\\ Bank\\ Income\\ Groups|世界银行国家和贷款类别|世界银行收入分类|世界银行收入分组|世界银行国家分类",
+      "join": "Country Analytical History 表 A 列经济体代码 + 第 5 行财政年度",
+      "note": "第 5 行为适用财政年度，第 6 行为划分依据的收入年份。快照止于 FY23，不可用现行分组替代历年分类。",
+      "family": "经济统计",
+      "level": "country",
+      "frequency": "year",
+      "end": 2023
+    }
+  ],
+  "sources": [
+    {
+      "id": "un-sdg",
+      "name": "联合国 SDG 全球指标",
+      "url": "https://unstats.un.org/sdgs/dataportal/database",
+      "kind": "公开",
+      "tags": [
+        "SDG",
+        "UN SDG",
+        "UNSD SDG",
+        "联合国可持续发展目标数据库",
+        "SDG Global Database"
+      ],
+      "scope": "核对指标的细分维度、来源机构和估算口径。",
+      "subject": "社会发展"
+    },
+    {
+      "id": "who-gho",
+      "name": "WHO · 全球卫生观察站",
+      "url": "https://www.who.int/data/gho",
+      "kind": "公开",
+      "tags": [
+        "GHO",
+        "WHO GHO",
+        "WHO",
+        "世界卫生组织",
+        "Global Health Observatory"
+      ],
+      "scope": "按 IndicatorCode 核对指标定义、年龄标准化及分层，使用 NumericValue 而非格式化文本。",
+      "subject": "公共卫生"
+    },
+    {
+      "id": "un-hdr",
+      "name": "联合国开发计划署 · 人类发展报告",
+      "url": "https://hdr.undp.org/data-center/documentation-and-downloads",
+      "kind": "公开",
+      "tags": [
+        "UNDP",
+        "HDR",
+        "Human Development Report",
+        "UNDP HDR",
+        "人类发展指数"
+      ],
+      "scope": "同一发布版本内逐年取列，年度在列名末尾。",
+      "subject": "社会发展"
+    },
+    {
+      "id": "fao-qcl",
+      "name": "FAOSTAT · 作物与畜产品",
+      "url": "https://www.fao.org/faostat/en/#data/QCL",
+      "kind": "公开",
+      "tags": [
+        "FAOSTAT",
+        "FAOSTAT QCL",
+        "FAO QCL",
+        "Crops and livestock products",
+        "粮农组织"
+      ],
+      "scope": "核对具体作物，不把收获面积当作播种面积。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "subject": "农业"
+    },
+    {
+      "id": "fao-fbs",
+      "name": "FAOSTAT · 食物平衡表",
+      "url": "https://www.fao.org/faostat/en/#data/FBS",
+      "kind": "公开",
+      "tags": [
+        "FAOSTAT FBS",
+        "FAO Food Balances",
+        "Food Balance Sheets",
+        "FAOSTAT Food Balances",
+        "食物平衡表"
+      ],
+      "scope": "2010 年起的平衡表。可供量不等于个人摄入量。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "subject": "农业"
+    },
+    {
+      "id": "fao-rl",
+      "name": "FAOSTAT · 土地利用",
+      "url": "https://www.fao.org/faostat/en/#data/RL",
+      "kind": "公开",
+      "tags": [
+        "FAOSTAT RL",
+        "FAOSTAT Land Use",
+        "FAO Land Use"
+      ],
+      "scope": "面积与面积占比应分列。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "subject": "农业"
+    },
+    {
+      "id": "fao-rfn",
+      "name": "FAOSTAT · 化肥养分",
+      "url": "https://www.fao.org/faostat/en/#data/RFN",
+      "kind": "公开",
+      "tags": [
+        "FAOSTAT RFN",
+        "FAO Fertilizers by Nutrient",
+        "Fertilizers by Nutrient"
+      ],
+      "scope": "按养分核对，注意农业用途和单位耕地的区别。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "subject": "农业"
+    },
+    {
+      "id": "fao-fs",
+      "name": "FAOSTAT · 粮食安全与营养",
+      "url": "https://www.fao.org/faostat/en/#data/FS",
+      "kind": "公开",
+      "tags": [
+        "FAOSTAT FS",
+        "FAO Food Security",
+        "Suite of Food Security Indicators"
+      ],
+      "scope": "部分指标是三年移动平均值。同名元素随分类变化，应核对代码、单位与 Flag。",
+      "subject": "农业"
+    },
+    {
+      "id": "owid-energy",
+      "name": "Our World in Data · 能源",
+      "url": "https://github.com/owid/energy-data",
+      "kind": "公开",
+      "tags": [
+        "OWID Energy",
+        "OWID Energy Data",
+        "Our World in Data Energy",
+        "OWID Energy Dataset",
+        "OWID能源数据库"
+      ],
+      "scope": "按代码本确认发电、消费和一次能源的不同分母，核对单位与地区范围。",
+      "subject": "能源"
+    },
+    {
+      "id": "owid-carbon",
+      "name": "Our World in Data · CO₂ 和温室气体",
+      "url": "https://github.com/owid/co2-data",
+      "kind": "公开",
+      "tags": [
+        "OWID CO2",
+        "OWID CO2 Data",
+        "Our World in Data CO2",
+        "OWID CO₂",
+        "OWID CO₂ and Greenhouse Gas Emissions"
+      ],
+      "scope": "区分生产侧、消费侧和土地利用变化，二氧化碳与温室气体当量不可混用。",
+      "subject": "能源"
+    },
+    {
+      "id": "grid-entsoe",
+      "name": "ENTSO-E Transparency Platform",
+      "url": "https://transparency.entsoe.eu/",
+      "kind": "公开",
+      "tags": [
+        "ENTSO-E",
+        "ENTSOE",
+        "ENTSO E Transparency Platform",
+        "欧洲电力透明平台"
+      ],
+      "scope": "核实报价区与发布时点。日前预测的最后更新可能晚于竞价，不能据此声称事前可预测。",
+      "subject": "电力"
+    },
+    {
+      "id": "grid-smard",
+      "name": "SMARD 德国电力市场",
+      "url": "https://www.smard.de/en/downloadcenter/download-market-data/",
+      "kind": "公开",
+      "tags": [
+        "SMARD",
+        "SMARD.de",
+        "Bundesnetzagentur SMARD"
+      ],
+      "scope": "德国发电预测与德卢报价区边界应另作核对。区分 MWh 电量和 MW 功率。",
+      "subject": "电力"
+    },
+    {
+      "id": "earth-usgs",
+      "name": "USGS · 全球地震目录",
+      "url": "https://earthquake.usgs.gov/earthquakes/search/",
+      "kind": "公开",
+      "tags": [
+        "USGS ComCat",
+        "ANSS Comprehensive Earthquake Catalog",
+        "USGS Earthquake Catalog",
+        "美国地质调查局地震目录",
+        "USGS ANSS Comprehensive Catalog"
+      ],
+      "scope": "time 是 UTC，深度按千米。记录震级标度，区分事件与修订。按时间和空间聚集做敏感性分析。",
+      "subject": "地震"
+    },
+    {
+      "id": "earth-jma",
+      "name": "日本气象厅 · 震源目录",
+      "url": "https://www.data.jma.go.jp/eqev/data/bulletin/hypo.html",
+      "kind": "公开",
+      "tags": [
+        "日本气象厅震源目录",
+        "日本气象厅地震目录",
+        "JMA Earthquake Catalog",
+        "JMA震源目录"
+      ],
+      "scope": "下载震源文件后核对 JST、震级标度和完整性。",
+      "subject": "地震"
+    },
+    {
+      "id": "earth-isc",
+      "name": "ISC Bulletin",
+      "url": "https://www.isc.ac.uk/iscbulletin/search/catalogue/",
+      "kind": "公开",
+      "tags": [
+        "国际地震中心 ISC Bulletin",
+        "ISC Bulletin",
+        "International Seismological Centre"
+      ],
+      "scope": "核实审定版的末期。",
+      "subject": "地震"
+    },
+    {
+      "id": "haz-emdat",
+      "name": "EM-DAT · 国际灾害数据库",
+      "url": "https://public.emdat.be/",
+      "kind": "公开",
+      "tags": [
+        "EM-DAT",
+        "EMDAT",
+        "CRED EM-DAT",
+        "国际灾害数据库",
+        "EM-DAT International Disaster Database"
+      ],
+      "scope": "公开文档可核，下载可能需注册。跨境灾害按国家区分，损失空值不作零。",
+      "subject": "灾害"
+    },
+    {
+      "id": "haz-storm",
+      "name": "NOAA · Storm Events",
+      "url": "https://www.ncei.noaa.gov/stormevents/",
+      "kind": "公开",
+      "tags": [
+        "NCEI Storm Events",
+        "Storm Events Database",
+        "NOAA Storm Events Database",
+        "NOAA Storm Events",
+        "Storm Events"
+      ],
+      "scope": "美国事件记录。核实年份和灾种覆盖，财产损失先解析 K、M 等单位。",
+      "subject": "灾害"
+    },
+    {
+      "id": "wx-gsod",
+      "name": "NOAA · 全球地面日汇总 GSOD",
+      "url": "https://www.ncei.noaa.gov/data/global-summary-of-the-day/access/",
+      "kind": "公开",
+      "tags": [
+        "GSOD",
+        "NOAA GSOD",
+        "Global Summary of the Day"
+      ],
+      "scope": "检查原始单位、缺测值与测站变动。",
+      "subject": "气象"
+    },
+    {
+      "id": "wx-open",
+      "name": "Open-Meteo · 历史天气",
+      "url": "https://open-meteo.com/en/docs/historical-weather-api",
+      "kind": "公开",
+      "tags": [
+        "Open-Meteo",
+        "Open Meteo Historical Weather API",
+        "Open-Meteo Archive"
+      ],
+      "scope": "再分析格点。固定模型版本和时区。",
+      "subject": "气象"
+    },
+    {
+      "id": "water-us",
+      "name": "USGS · 美国水文站日值",
+      "url": "https://waterdata.usgs.gov/",
+      "kind": "公开",
+      "tags": [
+        "USGS Water Data",
+        "USGS NWIS",
+        "NWIS",
+        "National Water Information System"
+      ],
+      "scope": "先查参数和统计码并核对单位，再选站点和有效日期。",
+      "subject": "水文"
+    },
+    {
+      "id": "air-epa",
+      "name": "美国 EPA · 年度空气质量指数",
+      "url": "https://aqs.epa.gov/aqsweb/airdata/download_files.html",
+      "kind": "公开",
+      "tags": [
+        "EPA AirData",
+        "AQS",
+        "US EPA AirData",
+        "EPA AQS"
+      ],
+      "scope": "按县年度统计，单站小时浓度应另查观测表。",
+      "subject": "环境"
+    },
+    {
+      "id": "ny-tlc",
+      "name": "纽约 TLC · 出租车行程",
+      "url": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+      "kind": "公开",
+      "tags": [
+        "TLC Trip Record Data",
+        "NYC TLC",
+        "TLC",
+        "Yellow Taxi Trip Records",
+        "NYC TLC Trip Record Data"
+      ],
+      "scope": "黄色出租车样本。距离为英里，现金小费未完整记录。分区归属须另取 Taxi Zone Lookup。",
+      "subject": "交通"
+    },
+    {
+      "id": "us-bts",
+      "name": "美国 BTS · 航班准点记录",
+      "url": "https://www.transtats.bts.gov/Fields.asp?gnoyr_VQ=FGJ",
+      "kind": "公开",
+      "tags": [
+        "BTS",
+        "BTS On-Time Performance",
+        "On-Time Performance",
+        "美国交通统计局",
+        "美国运输统计局"
+      ],
+      "scope": "美国境内报告承运人航班。分开取消、改降与延误，机场时间是本地时刻。",
+      "subject": "交通"
+    },
+    {
+      "id": "ny-citi",
+      "name": "Citi Bike · 行程历史",
+      "url": "https://citibikenyc.com/system-data",
+      "kind": "公开",
+      "tags": [
+        "Citi Bike",
+        "Citi Bike System Data",
+        "Citibike",
+        "NYC Citi Bike"
+      ],
+      "scope": "新版行程表，历史年份应逐月核对字段变化。没有完整骑行轨迹。",
+      "subject": "交通"
+    },
+    {
+      "id": "dc-bike",
+      "name": "Capital Bikeshare · 骑行记录",
+      "url": "https://capitalbikeshare.com/system-data",
+      "kind": "公开",
+      "tags": [
+        "Capital Bikeshare",
+        "Capital Bikeshare System Data"
+      ],
+      "scope": "新版行程表，历史年份应逐月核对字段变化。没有完整骑行轨迹。",
+      "subject": "交通"
+    },
+    {
+      "id": "crash-ny",
+      "name": "NYC Open Data · 机动车碰撞",
+      "url": "https://data.cityofnewyork.us/d/h9gi-nx95",
+      "kind": "公开",
+      "tags": [
+        "NYPD Motor Vehicle Collisions",
+        "Motor Vehicle Collisions Crashes",
+        "NYC Motor Vehicle Collisions"
+      ],
+      "scope": "按事故去重。伤亡分人群字段与总人数不可重复累加。",
+      "subject": "交通"
+    },
+    {
+      "id": "crash-chi",
+      "name": "Chicago Data Portal · 交通事故",
+      "url": "https://data.cityofchicago.org/d/85ca-t3if",
+      "kind": "公开",
+      "tags": [
+        "Chicago Traffic Crashes",
+        "Traffic Crashes Crashes"
+      ],
+      "scope": "先核对覆盖起始年月，排除重复报案。",
+      "subject": "交通"
+    },
+    {
+      "id": "jpl-small",
+      "name": "NASA JPL · 小天体数据库",
+      "url": "https://ssd.jpl.nasa.gov/tools/sbdb_query.html",
+      "kind": "公开",
+      "tags": [
+        "NASA JPL SBDB",
+        "SBDB",
+        "JPL Small-Body Database",
+        "JPL小天体数据库",
+        "JPL SBDB"
+      ],
+      "scope": "核对轨道历元。物理参数缺失不能解释为零。",
+      "subject": "天文"
+    },
+    {
+      "id": "jpl-cad",
+      "name": "NASA JPL · 小天体近距离接近",
+      "url": "https://cneos.jpl.nasa.gov/ca/",
+      "kind": "公开",
+      "tags": [
+        "JPL CAD",
+        "CNEOS Close Approaches",
+        "Close Approach Data",
+        "JPL Close Approach Data"
+      ],
+      "scope": "一次接近一条记录，同一天体可能多次接近。",
+      "subject": "天文"
+    },
+    {
+      "id": "gaia-dr3",
+      "name": "ESA · Gaia DR3",
+      "url": "https://gea.esac.esa.int/archive/",
+      "kind": "公开",
+      "tags": [
+        "Gaia",
+        "Gaia Archive",
+        "Gaia DR3",
+        "ESA Gaia",
+        "ESA Gaia Archive"
+      ],
+      "scope": "先核对测量质量、消光和视差零点。负视差不能直接取倒数。",
+      "subject": "天文"
+    },
+    {
+      "id": "unesco-whc",
+      "name": "UNESCO · 世界遗产名录",
+      "url": "https://whc.unesco.org/en/list/",
+      "kind": "公开",
+      "tags": [
+        "UNESCO WHC",
+        "World Heritage List",
+        "UNESCO World Heritage List",
+        "联合国教科文组织世界遗产名录",
+        "世界遗产中心"
+      ],
+      "scope": "当前名录不能还原所有历史撤销项目。区分首次列入、扩展和濒危状态。",
+      "subject": "文化"
+    },
+    {
+      "id": "art-nga",
+      "name": "美国国家美术馆 · 藏品",
+      "url": "https://github.com/NationalGalleryOfArt/opendata",
+      "kind": "公开",
+      "tags": [
+        "NGA",
+        "National Gallery of Art",
+        "美国国家美术馆"
+      ],
+      "scope": "核对艺术家关联表。",
+      "subject": "文化"
+    },
+    {
+      "id": "edu-pisa18",
+      "name": "OECD · PISA 2018 学生问卷",
+      "url": "https://www.oecd.org/en/data/datasets/pisa-2018-database.html",
+      "kind": "公开",
+      "tags": [
+        "PISA 2018",
+        "PISA2018",
+        "OECD PISA 2018",
+        "PISA 2018 Database"
+      ],
+      "scope": "限 2018 轮在校生。使用整套合理值和重复权重估计不确定性，另查各经济体参与情况。",
+      "subject": "教育"
+    },
+    {
+      "id": "eu-stat",
+      "name": "Eurostat · 欧盟统计表",
+      "url": "https://ec.europa.eu/eurostat/databrowser/",
+      "kind": "公开",
+      "tags": [
+        "Eurostat",
+        "EUROSTAT Data Browser",
+        "欧盟统计局",
+        "Eurostat Database",
+        "Eurostat API"
+      ],
+      "scope": "代码对应整张表。须再查地区层级、单位、分类版本和保密标记。",
+      "subject": "区域统计"
+    },
+    {
+      "id": "us-acs",
+      "name": "美国人口普查局 · ACS 五年期概况表",
+      "url": "https://api.census.gov/data/2022/acs/acs5/profile.html",
+      "kind": "公开",
+      "tags": [
+        "ACS",
+        "American Community Survey",
+        "ACS 5-year",
+        "美国社区调查",
+        "Census ACS"
+      ],
+      "scope": "2018–2022 五年期估计，区分计数、比例和误差限，勿当作单年值。",
+      "subject": "人口统计"
+    },
+    {
+      "id": "water-grdc",
+      "name": "GRDC · 全球河流流量数据中心",
+      "url": "https://grdc.bafg.de/data/data_portal/",
+      "kind": "公开",
+      "tags": [
+        "Global Runoff Data Centre",
+        "Global Runoff Data Center",
+        "GRDC",
+        "GRDC Data Portal",
+        "全球径流数据中心"
+      ],
+      "scope": "按站筛选实测流量、时间尺度和覆盖期。限非商业用途，选站后需提交申请，下载链接经邮箱发送。",
+      "subject": "水文"
+    },
+    {
+      "id": "sea-psmsl",
+      "name": "PSMSL · 全球验潮站",
+      "url": "https://psmsl.org/data/obtaining/",
+      "kind": "公开",
+      "tags": [
+        "PSMSL",
+        "Permanent Service for Mean Sea Level",
+        "PSMSL RLR",
+        "PSMSL 年均海平面"
+      ],
+      "scope": "RLR 高度单位为毫米。先处理缺测标记，跨站不直接比较各站相对基准高度。",
+      "subject": "海洋"
+    },
+    {
+      "id": "wx-eobs",
+      "name": "E-OBS · 欧洲格点气象",
+      "url": "https://www.ecad.eu/download/ensembles/download.php",
+      "kind": "公开",
+      "tags": [
+        "E-OBS",
+        "ECA&D E-OBS",
+        "EOBS",
+        "E-OBS daily gridded data",
+        "European Climate Assessment & Dataset"
+      ],
+      "scope": "日值为格点估计。按网格和版本提取，勿当作实测站值。",
+      "subject": "气象"
+    },
+    {
+      "id": "geo-land",
+      "name": "Copernicus · ERA5-Land",
+      "url": "https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land",
+      "kind": "需注册",
+      "tags": [
+        "ERA5-Land",
+        "ERA5Land",
+        "ERA5 Land",
+        "ECMWF ERA5-Land"
+      ],
+      "scope": "陆面再分析。仅覆盖陆地网格，核对深度层、累计时段和单位，下载需注册。",
+      "subject": "气象"
+    },
+    {
+      "id": "wx-power",
+      "name": "NASA POWER · 日尺度气象",
+      "url": "https://power.larc.nasa.gov/",
+      "kind": "公开",
+      "tags": [
+        "NASA POWER",
+        "NASA POWER API",
+        "POWER Data Access Viewer",
+        "NASA POWER Daily"
+      ],
+      "scope": "日尺度接口参数。按要素检查空间分辨率、时区、缺测码和单位。",
+      "subject": "气象"
+    },
+    {
+      "id": "imf-stat",
+      "name": "IMF · 数据目录",
+      "url": "https://data.imf.org/",
+      "kind": "公开",
+      "tags": [
+        "IMF Data",
+        "IMF DataMapper",
+        "IMF SDMX",
+        "International Monetary Fund",
+        "国际货币基金组织统计数据库",
+        "IMF统计数据库"
+      ],
+      "scope": "跨表比较前须检查数据集的维度和单位。",
+      "subject": "经济统计"
+    },
+    {
+      "id": "bis-stat",
+      "name": "BIS · 国际清算银行统计",
+      "url": "https://data.bis.org/bulkdownload",
+      "kind": "公开",
+      "tags": [
+        "BIS",
+        "BIS Data Portal",
+        "BIS Statistics",
+        "Bank for International Settlements",
+        "国际清算银行"
+      ],
+      "scope": "主题文件内需另选指标、频率、篮子或交易对手等维度。",
+      "subject": "经济统计"
+    },
+    {
+      "id": "oecd-stat",
+      "name": "OECD Data Explorer",
+      "url": "https://data-explorer.oecd.org/",
+      "kind": "公开",
+      "tags": [
+        "OECD",
+        "OECD Data",
+        "OECD Data Explorer",
+        "OECD.Stat",
+        "OECD Statistics",
+        "经济合作与发展组织统计数据库",
+        "经合组织统计数据库"
+      ],
+      "scope": "数据流标识定位到表。下载前核对所有维度和数据标志。",
+      "subject": "跨学科"
+    },
+    {
+      "id": "wb-groups",
+      "name": "World Bank · 历史收入分类",
+      "url": "https://databankfiles.worldbank.org/public/ddpext_download/site-content/OGHIST.xlsx",
+      "kind": "公开",
+      "tags": [
+        "Country Analytical History",
+        "World Bank Historical Classification",
+        "World Bank Country and Lending Groups",
+        "World Bank Income Groups",
+        "世界银行国家和贷款类别",
+        "世界银行收入分类",
+        "世界银行收入分组",
+        "世界银行国家分类"
+      ],
+      "scope": "第 5 行为适用财政年度，第 6 行为划分依据的收入年份。快照止于 FY23，不可用现行分组替代历年分类。",
+      "subject": "经济统计"
+    }
+  ],
+  "policy": {
+    "levels": [
+      "country",
+      "region",
+      "person",
+      "point",
+      "grid",
+      "event",
+      "work",
+      "object",
+      "market"
+    ],
+    "frequencies": [
+      "hour",
+      "day",
+      "month",
+      "year",
+      "wave",
+      "record"
+    ],
+    "weights": {
+      "source": 40,
+      "field": 62,
+      "otherField": 5,
+      "namedLabel": 42,
+      "name": 35,
+      "context": 15,
+      "dictionary": 28,
+      "level": 8,
+      "frequency": 4,
+      "cohort": 12,
+      "input": 9,
+      "legacy": 38,
+      "incomplete": -9
+    },
+    "kinds": {
+      "nbs": "index",
+      "eurostat": "index",
+      "wb": "indicator",
+      "un": "indicator",
+      "who": "indicator",
+      "iloheaders": "indicator",
+      "uis": "indicator",
+      "qcl-elem": "element",
+      "rl-elem": "element",
+      "fs-elem": "element",
+      "rfn-elem": "element",
+      "fbs-elem": "element",
+      "powernames": "parameter",
+      "era5": "parameter",
+      "era5land": "parameter",
+      "psmsldef": "parameter",
+      "eobs": "parameter",
+      "qcl-items": "item",
+      "fbs-items": "item",
+      "rl-items": "item",
+      "rfn-items": "item",
+      "fs-items": "item",
+      "weo": "indicator",
+      "imfref": "indicator",
+      "imfsdmx": "index",
+      "oecdref": "index",
+      "bisfiles": "index",
+      "wbclasses": "columns"
+    },
+    "links": {
+      "wb": "https://data.worldbank.org/indicator/",
+      "nbs": "https://www.stats.gov.cn/sj/ndsj/",
+      "eurostat": "https://ec.europa.eu/eurostat/databrowser/view/"
+    },
+    "ignored": [
+      "of",
+      "on",
+      "for",
+      "note",
+      "notes",
+      "metadata",
+      "at",
+      "by",
+      "a",
+      "an",
+      "as",
+      "to",
+      "the",
+      "from",
+      "in",
+      "with",
+      "or",
+      "and",
+      "all",
+      "no",
+      "yes",
+      "is",
+      "this",
+      "per",
+      "these",
+      "their",
+      "its",
+      "it",
+      "between",
+      "among",
+      "were",
+      "share",
+      "value",
+      "statistics",
+      "number",
+      "data",
+      "database",
+      "information",
+      "source",
+      "sum",
+      "total",
+      "mean",
+      "annual",
+      "daily",
+      "hourly",
+      "regional",
+      "countries",
+      "years",
+      "by",
+      "year",
+      "period",
+      "estimates",
+      "estimate",
+      "percent",
+      "unit",
+      "indicators",
+      "indicator",
+      "reported",
+      "rate",
+      "group",
+      "people",
+      "population",
+      "based",
+      "time",
+      "united",
+      "code",
+      "codes",
+      "national",
+      "international",
+      "variable",
+      "sample",
+      "raw",
+      "record",
+      "study",
+      "data",
+      "table",
+      "name",
+      "id",
+      "dtype"
+    ],
+    "generic": [
+      "id",
+      "no",
+      "note",
+      "notes",
+      "type",
+      "class",
+      "name",
+      "time",
+      "year",
+      "years",
+      "month",
+      "day",
+      "date",
+      "value",
+      "number",
+      "age",
+      "gender",
+      "sex",
+      "unit",
+      "country",
+      "countries",
+      "region",
+      "location",
+      "source",
+      "period",
+      "code",
+      "group",
+      "area",
+      "data",
+      "index",
+      "rate",
+      "count",
+      "level",
+      "category",
+      "state",
+      "city",
+      "sample",
+      "value",
+      "status",
+      "text",
+      "month",
+      "quarter",
+      "station",
+      "region",
+      "school",
+      "weight",
+      "组别",
+      "分组",
+      "年份",
+      "年度",
+      "时间",
+      "日期",
+      "国家",
+      "地区",
+      "经度",
+      "纬度",
+      "性别",
+      "年龄",
+      "数量",
+      "名称",
+      "代码",
+      "编号",
+      "城市",
+      "金额",
+      "单位",
+      "类别",
+      "指标",
+      "总数",
+      "时段",
+      "月份",
+      "省份",
+      "学校",
+      "地区代码",
+      "站点",
+      "分类",
+      "地点",
+      "归属地",
+      "国家代码",
+      "序号"
+    ],
+    "aliases": {
+      "country": [
+        "国家",
+        "经济体",
+        "国别",
+        "nation"
+      ],
+      "year": [
+        "年份",
+        "年度"
+      ],
+      "month": [
+        "月份"
+      ],
+      "date": [
+        "日期"
+      ],
+      "sex": [
+        "gender",
+        "性别"
+      ],
+      "age": [
+        "年龄"
+      ],
+      "iso3": [
+        "iso_code",
+        "iso3code",
+        "countryiso3code",
+        "iso3_code",
+        "iso3_code",
+        "ISO 3",
+        "ISO-3"
+      ],
+      "latitude": [
+        "纬度"
+      ],
+      "longitude": [
+        "经度"
+      ],
+      "id": [
+        "标识符"
+      ]
+    },
+    "primary": "观测|原始|研究|变量|指标|统计|公开|取数|数据|比较|关系|来源|计算|平均值|数据库|估计|获得|样本|控制|分析|选取|提取|年度|各年度|年份|年末|每年|每月|按年|各年|个体|分地区|各地区|省级|各省|全国|研究|地区|情况|分组|分省|含量|总量|数量|总数|单位|实际|记录|国家|日值|季度|日度|人均|比率|比例|总额|合计|累计|年度|数值|范围|不同|水平|如何|影响|是否|取值|情况|小时|月度|来源|直接|口径",
+    "binding": "年份|年度|日期|日历|周末|工作日|季节|月份|时段|标识|编号|代码|固定效应|分组|地点|经度|纬度|样本|国家|城市|地区|匹配|索引|观测时间|权重|分类|年效应|时间|位置|坐标|省份|省区|季度|分区|ID|year|month|date|country|location|time|identifier|group|code|period",
+    "unitWords": {
+      "country": "国家层面|国别年度|国家年度|经济体年|跨国面板|国家[-—×－]年|国家为单位|国家面板",
+      "person": "个体层面|个人层面|学生个体|受访者个体|调查个体|个人问卷|个体微观|每位受访者",
+      "region": "省级|分省|省际|各省|地级市|区县|县级|省份[-—×－]年|省市面板|市级|县域",
+      "point": "逐站|测站实测|站点实测|按站点|站点日|逐站点|水文站|验潮站|气象站",
+      "grid": "格点|网格单元|栅格像元|逐像元|再分析格网|网格气象"
+    },
+    "frequencyWords": {
+      "hour": "半小时|每小时|小时级|逐小时|按小时|小时数据|小时频率|分钟级|每个小时|hourly",
+      "day": "日度|逐日|按天|按日|日值|每天|日频|每个交易日|daily",
+      "month": "月度|按月|逐月|每月|月频|monthly",
+      "year": "逐年|年度|每年|年频|按年|annual"
+    },
+    "exclusions": {
+      "country": [
+        "region",
+        "person",
+        "point",
+        "grid"
+      ],
+      "person": [
+        "point",
+        "grid"
+      ],
+      "grid": [
+        "point"
+      ],
+      "point": [
+        "grid"
+      ]
+    },
+    "bindingLevels": [
+      "region",
+      "country",
+      "person",
+      "market",
+      "point",
+      "grid",
+      "object",
+      "event",
+      "work"
+    ],
+    "dataLinks": {
+      "wb": [
+        "https://api.worldbank.org/v2/country/all/indicator/",
+        "?format=json&per_page=50"
+      ],
+      "iloheaders": [
+        "https://rplumber.ilo.org/data/indicator/?id=",
+        "&type=code&format=.csv"
+      ],
+      "who": [
+        "https://ghoapi.azureedge.net/api/",
+        "?$top=10"
+      ],
+      "weo": [
+        "https://www.imf.org/external/datamapper/api/v1/",
+        ""
+      ],
+      "imfref": [
+        "https://www.imf.org/external/datamapper/api/v1/",
+        ""
+      ]
+    }
+  }
+}
