@@ -18,6 +18,7 @@ const proofView=(()=>{
   }
   function evidenceLines(r){
     const values=[];
+    if(r.sheetOptions?.length)values.push('可见工作表　'+r.sheetOptions.join('、'));
     for(const x of arr(r.lineHits))values.push('“'+x.term+'” 出现在文本第 '+x.lines.join('、')+' 行，最多列前 4 处。');
     const count=n=>n==null?'未核定':nr(n)+' 行';
     const g=r.requiredGaps;
@@ -188,7 +189,7 @@ const proofView=(()=>{
     if(!content)return '';
     return `<div class="pv-local"><p>${esc(content)}</p><label><input type="checkbox" id="pv-share-counts"> 整理方案时把以上计数发给模型</label></div>`;
   }
-  function recovery(c,records){
+  function recovery(c,records,shortcut=false){
     if(records.some(r=>r.role==='local'||r.role==='source'&&r.kind==='rows'))return '';
     const failed=records.find(r=>r.role==='source'&&['unread','failed'].includes(r.kind));
     if(!failed)return '';
@@ -196,7 +197,7 @@ const proofView=(()=>{
     const url=addr.url||addr.manual;
     if(!url||url!==failed.url)return '';
     return `<div class="c-bar pv-recover"><a class="pv-url" href="${esc(url)}" target="_blank" rel="noreferrer noopener" referrerpolicy="no-referrer">打开原始资料 ↗</a>
-       ${button('local','导入文件核对',c.id,'secondary')}</div>`;
+       ${button(shortcut?'fixlocal':'local','导入文件核对',c.id,'secondary')}</div>`;
   }
   function cards(t,work,completed){
     const p=work.plan;
@@ -219,7 +220,7 @@ const proofView=(()=>{
           ${info?`<span class="pv-facts">${info}</span>`:''}<span class="pv-caret" aria-hidden="true"></span></summary>
         <div class="pv-more">
           ${fallback}${records.map(detail).join('')}
-          ${item(c.asOf,'拟用资料截至')}
+          ${item(c.sheet,'指定工作表')}${item(c.asOf,'拟用资料截至')}
           ${c.binding==='indexed'?item(c.for.map(n=>p.needs[n-1]).filter(Boolean).join('、'),'按旧编号关联，待核实'):''}
           ${item(c.find,'查找方法与待核事项')}${item(c.values.join('、'),'拟用列')}${item(c.keys.join(' × '),'拟用键')}
           ${item(arr(c.anchors).join('、'),'待查原文')}
@@ -293,25 +294,73 @@ const proofView=(()=>{
     const important=first?(name&&name.length<=38?name:first.id)+' · '+first.why:'';
     return `<details class="pv-ledger"><summary>${esc(important||header)}</summary>${local?small(local):''}${first?small(header):''}${blocking.slice(1).map(q=>small(q.id+'　'+q.why)).join('')}${entries.map(x=>button('goto',`<span>${esc(x.id)}　${esc(x.name)}</span><b>${esc(x.text)}</b>`,x.id,'pv-ledger-item')).join('')}</details>`;
   }
+  function reviewButton(t){
+    if(!t.checkInput||t.busy||t.tab!=='answer')return '';
+    const z=t.corrections;
+    if(z){
+      const count=z.changes.length,left=z.ignored?'另有 '+z.ignored+' 处无法安全定位，保留原文。':'';
+      if(!count)return `<p id="pv-checked" class="c-footnote" role="status">${esc(left||'本次复查没有修改方案。')}</p>`;
+      return `<details id="pv-checked" class="pv-changes"><summary>${t.usingChecked?'已修订':'未采用'} ${count} 处 · 查看对照</summary>
+        ${z.changes.map(x=>`<div><p>${esc(x.why)}</p><del>${esc(x.from)}</del><ins>${esc(x.to)}</ins></div>`).join('')}
+        ${small(left)}${referenceList(t,'check')}${button('restore',t.usingChecked?'撤销本轮修订':'重新采用修订','','secondary')}</details>`;
+    }
+    return `<details class="pv-quality"><summary>复查方案</summary>
+      <p>将作业要求、方案和公开核对记录再发给所选模型一次，检查数据、计算和交付要求。修改可撤销。</p>
+      ${t.web&&modelSession.supportsCourseSearch()?'将允许 DeepSeek 联网核对公开资料。':''}
+      <div class="c-between"><div data-model-slot>${modelSession.badge()}</div>${button('check','开始复查','','primary')}</div>
+    </details>`;
+  }
   function narrative(t){
     const msg=courseView.prose(t.answer).replace(/\[S([1-8])\]/g,(s,n)=>t.current.plan.checks[n-1]?button('goto',s,'S'+n,'pv-cite'):s);
-    return `<div class="pv-extras"><select id="pv-sections" aria-label="跳到方案章节" hidden><option value="">跳到章节</option></select></div>${compactLedger(t)}<article class="r-prose" id="pv-answer">${msg}</article>${referenceList(t)}`;
+    return `<div class="pv-extras"><select id="pv-sections" aria-label="跳到方案章节" hidden><option value="">跳到章节</option></select>${reviewButton(t)}</div>${compactLedger(t)}<article class="r-prose" id="pv-answer">${msg}</article>${referenceList(t)}`;
+  }
+  function nextStep(t,w){
+    const receipts=arr(t.result?.receipts).filter(r=>r.role!=='local');
+    const diagnostics=arr(t.result?.conflicts).filter(x=>x.level!=='note');
+    const rows=receipts.filter(r=>r.role==='source'&&r.kind==='rows');
+    const ready=rows.filter(r=>!r.partial&&!r.aggregated&&!r.summaryRows&&!r.late&&r.complete>0&&
+      r.complete===r.scoped&&!rowIssue(r)&&arr(r.fields).some(f=>f.required&&f.actual));
+    const needs=w.plan.needs.some((v,i)=>v&&!w.plan.checks.some(c=>c.for.includes(i+1)));
+    const pass=ready.length>0&&w.plan.checks.every(c=>ready.some(r=>r.id===c.id))&&!diagnostics.length&&!needs&&
+      arr(t.result?.joins).every(j=>!j.partial&&!j.reason&&j.uniqueIntersection>0);
+    const noRows=!rows.length,local=arr(t.parts).map(v=>v.receipt).filter(r=>r.role==='local'&&r.kind==='rows');
+    const retry=w.plan.checks.find(c=>!local.some(r=>r.id===c.id)&&
+      !rows.some(r=>r.id===c.id)&&receipts.some(r=>r.id===c.id&&r.role==='source'&&['failed','unread'].includes(r.kind)));
+    const open=retry?recovery(retry,receipts.filter(r=>r.id===retry.id),true):'';
+    let head='';
+    if(pass){
+      head=ready.length===1?'已读 '+nr(ready[0].rows)+' 行，筛选后 '+nr(ready[0].complete)+' 行必填齐全、标识唯一。':
+        nr(ready.length)+' 张表的入选记录均通过必填与查重。';
+    }else if(diagnostics.length){
+      const d=diagnostics[0];head=[d.id,d.why].filter(Boolean).join(' · ');
+    }else if(noRows){
+      const page=receipts.some(r=>['page','dictionary','index','object'].includes(r.kind));
+      head=local.length?'本机文件已另核，公开入口没有读到数据行。':page?'找到了资料线索，尚未核实原始数据行。':
+        receipts.length?'这次没有读到原表。':'未读取公开数据，先核对取得方式。';
+    }else{
+      head='读到 '+nr(rows.length)+' 张表，'+(ready.length?'其中 '+nr(ready.length)+' 张的入选记录通过必填与查重。':'仍需确认字段、范围或重复记录。');
+    }
+    const missing=needs||diagnostics.length>0||!pass&&(!!retry||noRows||ready.length<rows.length);
+    const showSource=open&&retry?`<div class="pv-action-source">${esc(retry.id+' · '+retry.source)}</div>${open}`:'';
+    return {message:`<div class="pv-action-summary"><p>${esc(head)}</p>${showSource}</div>`,
+      recommendReview:!pass&&t.round<2,pending:missing,hasFileRoute:!!open};
   }
   function panel(s){
     const t=s.trace,w=active(t),complete=!!t.result&&!t.pending,answer=!!t.answer;
     const heading=s.sourcesOnly?(complete?'公开资料与出处':'查找公开资料'):answer?'研究方案':t.pending&&t.result?'核对修订后的来源':complete?'数据核验结果':'核对数据来源';
     const tab=answer?`<div class="r-tabs">${[['answer','方案'],['sources','数据与字段'],['draft','初稿']].map(([k,label])=>`<button type="button" data-course="rv-p-tab" data-value="${k}" aria-pressed="${t.tab===k}">${label}</button>`).join('')}</div>`:'';
+    const next=complete&&!answer&&!t.busy?nextStep(t,w):null;
     const run=t.busy?`<div class="pv-work c-between"><div role="status" id="pv-progress">${esc(t.busy)}</div>${button('stop','停止')}</div>`:
       t.pending?`<div class="pv-work pv-confirm">
         ${t.web&&modelSession.supportsCourseSearch()&&w.requests.some(x=>proofRun.pageEligible(x.url))?`<div class="pv-opt" data-course-lookup><label><input type="checkbox" id="pv-reader"> 网页打不开时请 DeepSeek 代读</label>${small('仅发送勾选的公开页面网址，按次另计费。代读只能核对文字。')}</div>`:''}
         <div class="c-bar">${w.requests.length?button('read',t.result?'核对新来源':'核对数据','','primary'):''}
         ${button('skip',w.requests.length?'暂不访问':'查看资料清单','',w.requests.length?'secondary':'primary')}${t.result?button('discard','保留上次结果'):''}</div>
         ${w.requests.length?small('只访问勾选的公开网址，不向这些网站发送作业、密钥或登录信息。'):''}</div>`:
-      complete&&!answer?`<div class="pv-work">${s.sourcesOnly?'':localOption(t)}
+      complete&&!answer?`<div class="pv-work">${next.message}${s.sourcesOnly?'':localOption(t)}
        <div class="c-between pv-next"><div data-model-slot>${modelSession.badge()}</div><div class="c-bar">
-       ${t.round<2?button('repair','复查来源和字段','','primary'):''}
-       ${s.sourcesOnly?button('save','下载资料和出处','',t.round>=2?'primary':'secondary'):button('final','整理研究方案','',t.round>=2?'primary':'secondary')}</div></div>
-       <div class="c-between pv-send">${small(s.sourcesOnly?'复查会把查询和公开核对记录发给模型。':'每项各调用一次模型，使用题面、初稿和公开核对记录。')}${button('export','下载核对记录')}</div></div>`:
+       ${t.round<2?button('repair','复查来源和字段','',next.recommendReview?'primary':'secondary'):''}
+       ${s.sourcesOnly?button('save','下载资料和出处','',next.recommendReview?'secondary':'primary'):button('final',next.pending?'整理方案并标出待核项':'整理研究方案','',next.recommendReview||next.pending&&next.hasFileRoute?'secondary':'primary')}</div></div>
+       <div class="c-between pv-send">${small(s.sourcesOnly?'复查会把查询和公开核对记录发给模型。':'复查或整理各用一次模型。'+(t.web&&modelSession.supportsCourseSearch()?'已允许联网，附本机计数时不联网。':''))}${button('export','下载核对记录')}</div></div>`:
       answer?`<div class="c-bar pv-actions">${t.tab==='sources'?button('export','下载核对记录','','secondary'):t.tab==='answer'?button('copy','复制方案')+button('save',icon('download',15)+'下载方案','','secondary'):''}</div>`:
       `<div class="c-bar">${button('retry','重新查找','','primary')}${s.sourcesOnly?'':button('close','返回原方案')}</div>`;
 
@@ -323,7 +372,7 @@ const proofView=(()=>{
         ${complete&&!answer?run:''}${cards(t,w,complete)}
         ${t.pending&&!t.busy?addresses(w):''}${!complete?run:''}`:!w?run:''}
       ${s.sourcesOnly?referenceList(t,t.round>1?'repair':'plan'):!answer?`<details class="pv-history"><summary>原方案</summary><article class="r-prose">${courseView.prose(s.draft)}</article>${referenceList(t,'first')}</details>`:''}
-      ${t.previous?`<details class="pv-history"><summary>上一次核验</summary>${t.previous.receipts.map(r=>`<div>${esc([r.id,kinds[r.role],status(r)].filter(Boolean).join(' · '))}${r.url?'　'+official(r.url):''}</div>`).join('')}</details>`:''}`;
+      ${t.previous?`<details class="pv-history"><summary>上一次核验</summary>${t.previous.receipts.filter(r=>r.role!=='local').map(r=>`<div>${esc([r.id,kinds[r.role],status(r)].filter(Boolean).join(' · '))}${r.url?'　'+official(r.url):''}${r.names?.length?small((r.section?r.section+' · ':'')+'当时读到的列　'+r.names.slice(0,16).join('、')):''}</div>`).join('')}</details>`:''}`;
   }
   function download(t){
     const p=t.result.plan;
@@ -333,6 +382,7 @@ const proofView=(()=>{
       lines.push('','['+c.id+'] '+c.source,groupTitle(c,p),c.find?'待核说法　'+c.find:'');
       if(c.binding==='indexed')lines.push('按旧编号关联，待核实　'+c.for.map(n=>p.needs[n-1]).filter(Boolean).join('、'));
       if(c.values.length)lines.push('拟用原字段　'+c.values.join('、'));
+      if(c.sheet)lines.push('指定工作表　'+c.sheet);
       if(c.asOf)lines.push('拟用资料截至　'+c.asOf);
       if(c.keys.length)lines.push('拟用键　'+c.keys.join(' × '));
       if(c.optional?.length)lines.push('可选列　'+c.optional.join('、'));
@@ -357,6 +407,7 @@ const proofView=(()=>{
     for(const risk of arr(t.result.conflicts))lines.push(risk.id+'　'+risk.why);
     for(const j of t.result.joins)lines.push('S'+j.a+' × S'+j.b+'　'+joinText(j));
     const stages={first:'原方案',plan:'查找来源',repair:'校正来源',final:'修订方案'};
+    if(t.corrections&&t.usingChecked&&t.corrections.changes?.length)stages.check='复查方案';
     for(const [stage,title]of Object.entries(stages)){
       const refs=arr(t.refs?.[stage]?.refs).flatMap(x=>{
         const url=publicURL(x.url,DB.proofSpec).safe;

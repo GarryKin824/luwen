@@ -17,7 +17,7 @@ const course=(()=>{
  const no=()=>({brief:'',note:'',keypoints:'',title:'',draft:null,screen:'',session:null,tab:'ai',mode:'data',values:{members:'',minutes:'',days:'',minimum:0},hint:intake.analyze(''),table:null,table2:null,tableReport:null,method:null,checks:[],review:{},editJobs:{},requirements:[],modelInfo:null,notes:'',material:'unknown',modelResult:null,aiMode:'',plan:null,job:null,revision:0,prefs:false});
  let D=no(),fileSeq=0,previousWork=null;
  function stop(){
-   D.job?.abort();D.job=null;fileSeq++;
+   localFile=null;D.job?.abort();D.job=null;fileSeq++;
    if(D.session?.trace)D.session.trace.busy='';
    for(const x of D.session?.proofs||[])if(x.job){x.job.abort();x.busy=false;x.job=null}
    if(D.session?.phase==='finding'){D.session.verifying=false;D.session.phase=D.session.plan?'ready':D.session.feedback?'reviewed':'draft'}
@@ -73,20 +73,21 @@ const course=(()=>{
       <label class="c-switch"><input type="checkbox" id="c-nospeak" ${D.values.minutes===0?'checked':''}>无需汇报</label>
     </div>`;
    const heading=`<label class="c-title-field">${own?'题目或任务':'补充想法'}<textarea rows="2" id="c-title" placeholder="${own?'写下小组要完成的任务':'已有的想法、指定材料或数据范围（选填）'}">${esc(D.title)}</textarea></label>`;
-   setPage('course',`<div class="cw c-entry" data-mode="${D.tab}">
+   setPage('course',`<div class="cw c-entry" ${window.self!==window.top?'data-embedded':''} data-mode="${D.tab}">
      <div id="c-first">
        ${D.tab==='ai'?'':choose('tab',icon('back',16)+' 返回制定方案','ai','c-muted c-return')}
        <div class="c-heading"><h1>${title}</h1><span id="c-reset"></span></div>
        <section class="c-brief" ${own?'hidden':''}>
          <textarea id="c-brief" aria-label="作业要求或项目任务书" maxlength="30000" placeholder="${placeholder}">${esc(D.brief)}</textarea>
          <div class="c-toolbar">
-           <div class="c-bar">${choose('file',icon('attach',17)+' 导入文件','','c-link')}<input id="c-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>
+           <div class="c-bar">${choose('file',icon('attach',17)+' 导入题目或表格','','c-link')}<input id="c-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md,.csv,.tsv,.xlsx,.ods" hidden>
              ${choose('options',icon('calendar',16)+'<span id="c-option-label">小组与时间</span>','','c-muted')}
            </div>
            <div class="c-actions"><div data-model-slot>${modelSession.badge()}</div>${choose('review',(ideas?'推荐选题':'制定方案')+' '+icon('arrow',17),'','primary')}</div>
          </div>
        </section>
        <div id="c-extract" role="status" ${own?'hidden':''}>${esc(D.note)}</div>
+       <div id="c-suggest"></div>
        <section id="c-setup" ${open?'':'hidden'}>
          ${own?`<div class="c-control">${heading}${modePicker()}</div>${numbers}`:`${numbers}<div class="c-control">${heading}</div>`}
          <div id="c-hints"></div><div id="c-criteria">${requireBar()}</div>
@@ -94,7 +95,7 @@ const course=(()=>{
        <div id="c-path"></div>
        <div id="c-notes" ${own?'hidden':''}>${D.brief?choose('viewBrief','查看原文','','c-link'):''}
          <details class="c-note"><summary>文件和隐私</summary>
-           <p>支持 PDF、DOCX、PPTX、TXT 和 Markdown。只在本页提取文字，请核对图表、扫描页和备注。刷新会清空草稿和表格。</p>
+           <p>导入表格可在本机核对缺失和重复。导入 PDF、DOCX、PPTX、TXT 或 Markdown 时只在本页提取文字，请核对图表、扫描页和备注。刷新会清空草稿和表格。</p>
            <p>使用自己的模型时，发送前可以检查和修改文字。作业原件和核对用的表格不会随提问发送。</p>${choose('license','PDF.js 许可','','c-link')}
          </details>
        </div>
@@ -106,7 +107,7 @@ const course=(()=>{
    </div>`,top);
    hints();path();modelSession.update();
    const attach=document.querySelector('[data-course=file]');
-   attach.title='支持 PDF、DOCX、PPTX、TXT 和 Markdown';
+   attach.title='导入作业文档，或在本机核对 XLSX、ODS、CSV 和 TSV';
    optionsLabel();
  }
  function optionsLabel(){
@@ -118,6 +119,16 @@ const course=(()=>{
    toggle.setAttribute('aria-controls','c-setup');
    toggle.setAttribute('aria-expanded',String(!$('c-setup').hidden));
    toggle.title='人数、剩余天数、汇报时间与补充想法';
+   const inline=$('c-suggest');
+   if(inline){
+     const h=D.hint;
+     const member=h.members&&!h.groupCheck&&!members;
+     const time=h.minutes&&!h.timeCheck&&minutes==='';
+     inline.innerHTML=$('c-setup').hidden?[
+        member?choose('hint',h.members===1?'设为个人作业':'按 '+h.members+' 人安排','members','c-hint'):'',
+        time?choose('hint','汇报 '+h.minutes+' 分钟','minutes','c-hint'):''
+     ].join(''):'';
+   }
    const dirty=D.brief||D.title||D.draft||text.length||D.requirements.length;
    if(!!$('c-reset').firstChild!==!!dirty)$('c-reset').innerHTML=dirty?choose('clear','清空草稿','','c-muted'):'';
  }
@@ -459,7 +470,7 @@ const course=(()=>{
  }
  async function proofAction(s,op,v,b){
    const spec=DB.proofSpec;
-   if(s.sourcesOnly&&['tab','final'].includes(op))return;
+   if(s.sourcesOnly&&['tab','final','check','restore'].includes(op))return;
    if(!s.trace)s.trace={web:!!s.useWeb,refs:s.refs||{},round:0,current:null,pending:null,result:null,parts:[],busy:'',error:'',answer:'',tab:'',previous:null};
    const t=s.trace;
    const draw=(top=true)=>{if(S.view==='course'&&D.session===s&&s.traceOpen)view.show(s,top)};
@@ -474,6 +485,27 @@ const course=(()=>{
      if(op==='close'){s.traceOpen=false;view.show(s)}else draw();return;
    }
    if(t.busy||D.job)return;
+   if(op==='restore'&&t.corrections){
+     t.usingChecked=!t.usingChecked;
+     t.answer=t.usingChecked?t.corrections.answer:t.unchecked;
+     draw(false);return;
+   }
+   if(op==='check'&&t.answer&&t.checkInput&&!t.corrections){
+     if(!modelSession.active()){modelSession.settings();return}
+     const req=proofCheck.request(t.checkInput,t.answer,spec);
+     const job=new AbortController(),identity=modelSession.identity();
+     t.busy='正在复查方案…';D.job=job;t.error='';draw(false);
+     try{
+       const raw=await modelSession.start(job.signal,{search:t.web&&modelSession.supportsCourseSearch(),capture:r=>t.refs.check=r})(req.system,req.input);
+       if(!live(job,identity)||s!==D.session||!s.traceOpen)return;
+       if(!modelSession.secretFree(raw))throw Error('请检查内容中是否含有密钥。');
+       const result=proofCheck.apply(t.answer,raw,spec);
+       if(!modelSession.secretFree(result.answer))throw Error('校对结果含疑似密钥，已保留原文。');
+       t.unchecked=t.answer;t.corrections=result;t.usingChecked=true;t.answer=result.answer;
+     }catch(err){if(D.job===job&&!job.signal.aborted)t.error=err.message||'复查未完成，保留原方案。'}
+     finally{if(D.job===job){D.job=null;t.busy='';draw(false)}}
+     return;
+   }
    if(op==='begin'||op==='retry'){
      s.traceOpen=true;
      if(t.pending||t.result){draw();return}
@@ -501,17 +533,35 @@ const course=(()=>{
    if(s.sourcesOnly&&op==='save'&&t.result){downloadFile('鹭问-公开资料与出处.txt',proofView.download(t),'text/plain;charset=utf-8');return}
    if(op==='save'&&t.answer){downloadFile('鹭问-可行方案与出处.txt',proofView.download(t),'text/plain;charset=utf-8');return}
    if(op==='copy'&&t.answer){await copyText(proofView.download(t),b);return}
+   if(op==='fixlocal')op='local';
    if(op==='local'||op==='file'){
      const c=t.current?.plan.checks.find(o=>o.id===v);if(!c||t.pending)return;
      if(op==='local'){
-       modal('用本机文件核对',`<p>${esc(c.source)}</p>${view.small('文件留在本机，不进公开核验记录。XLSX 限 24 MB。CSV、TSV、JSON 和单表 ZIP 限 8 MB。')}<input id="pv-file" type="file" accept=".csv,.tsv,.json,.xlsx,.geojson,.zip">`,proofView.button('file','核对',v,'primary'));return;
+       modal('用本机文件核对',`<p>${esc(c.source)}</p>${view.small('文件留在本机，不进公开核验记录。XLSX 限 24 MB。其他表格限 8 MB，支持 CSV、TSV、JSON、ODS 和压缩文本。')}<input id="pv-file" type="file" accept=".csv,.tsv,.json,.xlsx,.geojson,.zip,.txt,.ods,.gz"><div id="pv-sheet-picker" aria-live="polite"></div>`,proofView.button('file','核对',v,'primary'));
+       $('pv-file').onchange=()=>{fileSeq++;$('pv-sheet-picker').replaceChildren();$('c-modal-error').textContent=''};return;
      }
      const file=$('pv-file')?.files?.[0];
      if(!file||!file.size||file.size>(/\.xlsx$/i.test(file.name)?proofFiles.bookLimit:proofFiles.limit))throw Error('请选择 24 MB 以内的 XLSX，其他表格限 8 MB。');
-     const seq=++fileSeq;const bytes=new Uint8Array(await file.arrayBuffer());
-     const r=await proofRun.analyze({url:'',role:'local'},c,{bytes},spec);
+     const selected=$('pv-workbook-sheet')?.value;
+     if(selected==='')throw Error('请选一张工作表。');
+     const seq=++fileSeq;
+     $('c-modal-error').textContent='正在核对…';
+     const bytes=new Uint8Array(await file.arrayBuffer());
+     if(seq!==fileSeq||s!==D.session||!$('modal').open)return;
+     const target=selected?{...c,sheet:selected}:c;
+     const r=await proofRun.analyze({url:'',role:'local',pickSheet:!selected},target,{bytes},spec);
      if(seq!==fileSeq||s!==D.session||!$('modal').open)return;
      if(r.receipt.error)throw Error(r.receipt.error);
+     if(r.receipt.sheetOptions?.length){
+       const pick=$('pv-sheet-picker');
+       pick.innerHTML='<label for="pv-workbook-sheet">要核对哪张工作表？</label><select id="pv-workbook-sheet"></select>';
+       const menu=$('pv-workbook-sheet');menu.add(new Option('选择工作表',''));
+       for(const name of r.receipt.sheetOptions)menu.add(new Option(name,name));
+       $('c-modal-error').textContent='';
+       if(c.sheet&&r.receipt.sheetOptions.includes(c.sheet))menu.value=c.sheet;
+       menu.onchange=()=>{fileSeq++;$('c-modal-error').textContent=''};
+       menu.focus();return;
+     }
      t.parts=t.parts.filter(a=>a.receipt.id!==v||a.receipt.role!=='local');
      t.parts.push({receipt:r.receipt});
      $('modal').close();draw(false);jump(v);return;
@@ -551,19 +601,21 @@ const course=(()=>{
        t.parts=result.parts.map(p=>({receipt:p.receipt}));t.round++;
        return;
      }
-     const req=proofDialogue.message(op,s.brief,s.draft,spec,op==='plan'?null:t.result,s.feedback||'',s.sourcesOnly?'sources':'project');
+     const req=proofDialogue.message(op,s.brief,s.draft,spec,op==='plan'?null:t.result,s.feedback||'',s.sourcesOnly?'sources':'project',
+       op==='final'&&t.previous&&!s.sourcesOnly?proofDialogue.trail(t.previous,spec):'');
      if(sampleCounts){
        const input=JSON.parse(req.input);
        input.userSelectedSampleCounts=sampleCounts;
        input.legend+=' userSelectedSampleCounts 仅为用户选中的本机样本计数，文件来源、版本、全量覆盖与表间交集均未获证实。与公开试读分列，不可外推。';
        req.input=JSON.stringify(input);
      }
-     const answer=await modelSession.start(j.signal,{search:t.web&&op!=='final',capture:r=>t.refs[op]=r})(req.system,req.input);
+     const answer=await modelSession.start(j.signal,{search:t.web&&!sampleCounts&&modelSession.supportsCourseSearch(),capture:r=>t.refs[op]=r})(req.system,req.input);
      if(!live(j,id)||!valid())return;
      if(!modelSession.secretFree(answer))throw Error('模型返回了疑似密钥，已停止。');
      if(op==='final'){
        t.answer=rv.safeCopy(answer);if(!t.answer)throw Error('未生成修订稿。');
-       t.tab='answer';
+       // Local sample counts were authorized for that call alone.
+       t.checkInput=sampleCounts?'':req.input;t.tab='answer';
      }else t.pending=evidencePreview(answer);
    }catch(err){if(valid())t.error=err.message||'请核对本轮输入，之前的结果仍在。'}
    finally{if(D.job===j){D.job=null;t.busy='';draw()}}
@@ -644,6 +696,7 @@ const course=(()=>{
    const s=D.session;if(!s)return;
    const i=Number(v);
    if($('c-modal-error'))$('c-modal-error').textContent='';
+   if(op==='quickFile'){quickFile();return}
    if(op.startsWith('p-'))return proofAction(s,op.slice(2),v,b);
    if(s.sourcesOnly&&op!=='brief')return;
    if(op.startsWith('v-'))return verifyAction(s,op.slice(2),v);
@@ -916,6 +969,76 @@ const course=(()=>{
    if($('modal').open)$('modal').close();showPlan(false);
  }
 
+ // A local audit is independent of a course plan. Its dialog owns the
+ // File and parsed rows, not the draft, the model or its public record.
+ let localFile=null;
+ function quickFile(f=null){
+   localFile=null;
+   modal('核对已有表格',`<div id="q-file" class="q-file">
+     <div class="c-between q-head"><span>本机核对 · 不调用 AI</span><label class="c-file-pick"><span id="q-pick">选择表格</span><input type="file" id="q-input" accept=".csv,.tsv,.xlsx,.ods"></label></div>
+     <div id="q-sheets"></div>
+     <div id="q-body"><p>打开 CSV、TSV、XLSX 或 ODS，检查缺失值、数字和重复记录。</p></div>
+     <div role="status" id="q-state"></div>
+   </div>`);
+   $('q-input').onchange=e=>{const next=e.target.files[0];e.target.value='';if(next)quickRead(next).catch(displayError)};
+   if(f)quickRead(f).catch(displayError);
+ }
+ async function quickRead(file,sheet=''){
+   const node=$('q-file'),stamp=++fileSeq;
+   if(!node||!$('modal').open)return;
+   const live=()=>stamp===fileSeq&&S.view==='course'&&$('modal').open&&node===$('q-file');
+   localFile=null;
+   $('q-body').replaceChildren();$('q-state').textContent='正在本机读取…';$('c-modal-error').textContent='';
+   if(!sheet)$('q-sheets').replaceChildren();
+   try{
+     if(!/\.(?:csv|tsv|xlsx|ods)$/i.test(file.name))throw Error('请选择 CSV、TSV、XLSX 或 ODS。');
+     if(!file.size||file.size>(/\.xlsx$/i.test(file.name)?proofFiles.bookLimit:proofFiles.limit))
+       throw Error('XLSX 限 24 MB，其他表格限 8 MB。请选择非空文件。');
+     const bytes=new Uint8Array(await file.arrayBuffer());if(!live())return;
+     const current=await proofRun.openLocal(bytes,DB.proofSpec,sheet);
+     if(!live())return;
+     $('q-pick').textContent='更换表格';
+     if(current.sheets){
+       $('q-sheets').innerHTML='<label for="q-sheet">要核对哪张表？</label><select id="q-sheet"></select>';
+       const select=$('q-sheet');
+       select.add(new Option('选择工作表',''));
+       for(const name of current.sheets)select.add(new Option(name,name));
+       select.onchange=()=>{
+         if(select.value)quickRead(file,select.value).catch(displayError);
+         else{fileSeq++;localFile=null;$('q-body').replaceChildren();$('q-state').textContent='';$('c-modal-error').textContent=''}
+       };
+       select.focus();return;
+     }
+     const info=proofRun.localSummary(current,{},DB.proofSpec);
+     localFile=current;
+     const n=x=>x.toLocaleString('zh-CN');
+     $('q-body').innerHTML=`<div class="q-title"><b>${n(info.rows)} 行 · ${n(info.columns.length)} 列</b>${info.headerRow>1?'表头在第 '+n(info.headerRow)+' 行':''}</div>
+       ${info.partial?plus('仅核对当前工作表或已读部分。','c-amber'):''}
+       ${info.aggregate||info.summaryRows?plus('检测到合计或汇总。请确认哪些行属于明细。','c-amber'):''}
+       <p class="q-help">用能区分每一行的列标识记录，例如地区和年份。再选要检查的指标。</p>
+       <div class="q-list">${info.columns.map(c=>`<label class="q-col"><span><b>${esc(c.name)}</b><small>缺 ${n(c.missing)} · 数字 ${n(c.numeric)}</small></span>
+        <select data-q-pos="${c.position}" aria-label="${esc(c.name)} 的用途"><option value="">不检查</option><option value="keys">标识记录</option><option value="required">检查非空</option><option value="numeric">检查数值</option></select></label>`).join('')}</div>
+       <div class="c-end">${choose('quickCheck','核对所选列','','primary')}</div>`;
+     $('q-body').onchange=()=>{$('q-state').textContent='';$('c-modal-error').textContent=''};
+   }catch(e){if(live())throw e}
+   finally{if(live())$('q-state').textContent=''}
+ }
+ function quickCheck(){
+   if(!localFile||!$('q-body'))return;
+   const by={keys:[],numeric:[],required:[]};
+   for(const el of $('q-body').querySelectorAll('[data-q-pos]'))if(el.value)by[el.value].push(Number(el.dataset.qPos));
+   $('q-state').textContent='';$('c-modal-error').textContent='';
+   if(!by.keys.length&&!by.numeric.length&&!by.required.length)throw Error('至少选一列，再核对。');
+   const r=proofRun.localSummary(localFile,by,DB.proofSpec);
+   const text=[];
+   if(r.complete!=null)text.push('已读 '+r.rows+' 行中，'+r.complete+' 行通过所选检查且标识唯一。');
+   else if(r.filled!=null)text.push('已读 '+r.rows+' 行中，'+r.filled+' 行通过所选检查。未选标识列，尚未查重。');
+   if(r.keys)text.push('标识缺失 '+r.keys.missing+' 行，重复 '+r.keys.duplicateGroups+' 组，共涉及 '+r.keys.duplicateRows+' 行。');
+   if(r.aggregate||r.summaryRows)text.push('可能包含汇总行，不能当作明细样本量。');
+   if(r.partial)text.push('仅限当前工作表或已读部分。');
+   $('q-state').textContent=text.join(' ');
+   $('q-state').scrollIntoView({block:'nearest'});
+ }
  function tableDialog(){
    modal(D.session?'核对两表交集':'在本机核对表格',`<p>${D.session?'分别选择两份 CSV / TSV。结束后只保留列名和统计。':'选择一张或两张 CSV / TSV。第一行是列名。数据留在本页。'}</p>
      <div id="c-picker"></div><div id="c-audit-opts"></div>`,choose('audit','核对完整记录','','primary'));
@@ -1201,6 +1324,8 @@ const course=(()=>{
      }
      case 'editTasks':editTasks();return;
      case 'saveTasks':saveTasks();return;
+     case 'quickCheck':quickCheck();return;
+     case 'quickFile':quickFile();return;
      case 'tables':tableDialog();return;
      case 'fields':selectFields();return;
      case 'applyFields':applyFields();return;
@@ -1294,7 +1419,9 @@ const course=(()=>{
      }
      if(b.id==='c-mode'){D.mode=b.value;invalidate();path()}
      if(b.id==='c-file'&&b.files[0]){
-       const f=b.files[0],seq=++fileSeq;b.value='';$('c-extract').textContent='正在本页读取…';
+       const f=b.files[0],seq=++fileSeq;b.value='';
+       if(/\.(csv|tsv|xlsx|ods)$/i.test(f.name)){quickFile(f);return}
+       $('c-extract').textContent='正在本页读取…';
        try{
          const p=await courseIO.brief(f);
          if(seq!==fileSeq||S.view!=='course'||D.plan||D.session)return;
@@ -1313,6 +1440,11 @@ const course=(()=>{
  });
  document.addEventListener('DOMContentLoaded',()=>{
    $('modal')?.addEventListener('close',()=>{
+     if(!$('modal').open){
+       localFile=null;
+       const picker=$('q-file');
+       if(picker){picker.replaceChildren();picker.remove();fileSeq++}
+     }
      if(D.session&&!$('modal').open){D.session.table?.stopHints?.();D.session.table=null;D.table=D.table2=null;fileSeq++}
      if(S.view==='course'&&D.plan&&!D.plan.evidence&&!D.tableReport&&$('c-report')?.textContent.trim())showPlan(false);
    });

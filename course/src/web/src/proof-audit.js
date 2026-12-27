@@ -172,14 +172,19 @@ const proofAudit=(()=>{
   }
   function audit(table,c){
     const {columns,rows}=table,flags=[...table.flags,...c.issues];
-    if(table.missingCodes?.size){
-      // Apply the published dictionary before computing key completeness,
-      // overlaps, numeric counts, denominators and period coverage.
-      const indices=columns.flatMap((name,i)=>table.missingCodes.has(name)?[i]:[]);
+    if(table.missingCodes?.size||table.missingNumberRows?.size){
+      // Missing sentinels belong to the selected column and observation.
+      // The JSON reader can prove numeric equivalence before text conversion.
+      const indices=columns.flatMap((name,i)=>table.missingCodes?.has(name)||table.missingNumberRows?.has(name)?[i]:[]);
       let changed=0;
-      for(const row of rows)for(const i of indices){
-        if(!present(row[i]))continue;
-        if(table.missingCodes.get(columns[i]).has(String(row[i]))){row[i]='';changed++}
+      for(let n=0;n<rows.length;n++){
+        const row=rows[n];
+        for(const i of indices){
+          if(!present(row[i]))continue;
+          if(table.missingCodes?.get(columns[i])?.has(String(row[i]))||table.missingNumberRows?.get(columns[i])?.has(n)){
+            row[i]='';changed++;
+          }
+        }
       }
       if(changed)flags.push('按原表字段声明排除 '+changed+' 个缺失码。');
     }
@@ -220,7 +225,8 @@ const proofAudit=(()=>{
     const categoryCols=unique([0,...K,...filters.filter(f=>f.set.size>1).map(f=>f.at)]).filter(k=>k>=0&&k<columns.length);
     const daily=scopeOK&&time&&c.frequency==='day';
     const dayOrder=daily?(table.calendar?.at===time.at?table.calendar.order:columnOrder(rows,time.at)):'';
-    let nonDaily;
+    const targetGrain=scopeOK&&time&&['year','quarter','month','day'].includes(c.frequency)?c.frequency:'';
+    let offGrain;
     let scoped=0,missingKeys=0,incomplete=0,invalidTime=0,partialTime=0,uncertainOrder=0;
     const positions=[],stamps=[],ids=[],rawCounts=new Map(),years=new Map(),grains=new Map();
     const profiles=defs.map(f=>({filled:0,numeric:0,unique:new Set(),oversize:false}));
@@ -241,7 +247,7 @@ const proofAudit=(()=>{
         if(offset!==null)d.year=new Date(d.start+offset).getUTCFullYear();
       }
       positions.push(idx);stamps.push(d);scoped++;
-      if(daily&&d.grain!=='day')(nonDaily??=new Set()).add(idx);
+      if(targetGrain&&d.grain!==targetGrain)(offGrain??=new Set()).add(idx);
       if(categoryCols.some(k=>/^(?:总计|小计|合计|汇总|全[国市省区]合计|(?:sub|grand\s+)?total|all\s+regions?)\s*[:：]?$/i.test(clean(row[k]))))totals++;
       if(d){countBy(years,d.year);countBy(grains,d.grain)}
       const id=keyOK?valuesKey(row,K):null;
@@ -274,12 +280,21 @@ const proofAudit=(()=>{
     }
     const duplicateGroups=Array.from(rawCounts.values()).filter(n=>n>1);
     const complete=[],eligible=[],completeYears=new Map(),coverage=new Map();
+    // Count failures jointly, not by adding column null counts. Each scoped row is
+    // excluded at most once. Keys and joins still use the original strict predicate.
+    const failures=required.map(f=>({column:f.actual,numeric:f.numeric,failed:0,alone:0}));
+    let several=0;
     const timeInKey=time&&K.includes(time.at),other=K.filter(k=>k!==time?.at);
     for(let z=0;z<positions.length;z++){
       const idx=positions[z],row=rows[idx],id=ids[z],d=stamps[z];
       if(!valueOK)continue;
-      const valid=required.every(f=>f.numeric?number(row[f.at]):present(row[f.at]));
-      if(!valid){incomplete++;continue}
+      let bad=0,last=0;
+      for(let j=0;j<required.length;j++){
+        const f=required[j];
+        if(f.numeric?number(row[f.at]):present(row[f.at]))continue;
+        failures[j].failed++;last=j;bad++;
+      }
+      if(bad){incomplete++;if(bad===1)failures[last].alone++;else several++;continue}
       if(!scopeOK)continue;
       eligible.push(idx);
       if(!setOK||id==null||rawCounts.get(id)!==1)continue;
@@ -305,13 +320,20 @@ const proofAudit=(()=>{
     const result={...common,rows:rows.length,scoped:scopeOK?scoped:null,filledRows:scopeOK&&valueOK?eligible.length:null,
       incomplete:valueOK&&scopeOK?incomplete:null,complete:setOK?complete.length:null,
       keys:keyOK&&scopeOK?{distinct:rawCounts.size,missing:missingKeys,duplicateGroups:duplicateGroups.length,duplicateRows:duplicateGroups.reduce((p,n)=>p+n,0)}:null};
+    if(scopeOK&&valueOK&&incomplete){
+      const affected=failures.filter(v=>v.failed).sort((a,b)=>b.failed-a.failed);
+      result.requiredGaps={rows:incomplete,multiple:several,fields:affected};
+    }
     const ordered=xs=>[...xs.keys()].sort((a,b)=>a-b);
     if(time&&scopeOK){
       const yy=ordered(years),periods=start&&end&&end.year-start.year<=300?Array.from({length:Math.max(0,end.year-start.year+1)},(_,j)=>start.year+j):[];
       result.time={column:time.actual,inferred:!!c.inferredTime,first:yy[0]??null,last:yy.at(-1)??null,observed:yy.length,invalid:invalidTime,ambiguous:partialTime+uncertainOrder,granularity:Object.fromEntries(grains),
         missing:periods.filter(n=>!years.has(n)),missingComplete:setOK?periods.filter(n=>!completeYears.has(n)):null};
       if(dayOrder==='DMY'||dayOrder==='MDY')result.time.dayOrder=dayOrder;
+      if(targetGrain)result.time.requestedGrain=targetGrain;
+      if(offGrain)result.time.offGrain=offGrain.size;
       periodCoverage({c,start,end,result,flags,rows,positions,stamps,complete,other,timeInKey,setOK});
+      if(offGrain&&!result.time.periods)flags.push(offGrain.size+' 行时间与目标频率不同，未按该频率配对。');
       if(periods.length&&c.frequency==='year'&&timeInKey&&other.length&&setOK&&result.time.periods&&!result.time.periods.grainMismatch){
         const counts=Array.from(coverage.values());
         result.panel={observedUnits:counts.length,requiredYears:periods.length,
@@ -340,7 +362,7 @@ const proofAudit=(()=>{
         valueOK&&scopeOK?eligible:null,setOK?complete:null,lookup,q));
       flags.push('可相除行数仅检查两列原数及分母条件。请另核计量单位、分母含义和数据范围。');
     }
-    return {summary:result,positions:scopeOK?positions:null,eligible:valueOK&&scopeOK?eligible:null,complete:setOK?complete:null,...(nonDaily?{nonDaily}:{})};
+    return {summary:result,positions:scopeOK?positions:null,eligible:valueOK&&scopeOK?eligible:null,complete:setOK?complete:null,...(offGrain?{offGrain}:{})};
   }
   // Exact calendar distance, never an offset into a sparse sequence.
   // Do not infer trading days, fiscal periods, entity aliases or time zones.
@@ -365,7 +387,7 @@ const proofAudit=(()=>{
     const projected=missingDimension.some(x=>x.length>0);
     const omitted=missingDimension.map((xs,i)=>xs.length?(i?'右侧':'左侧')+xs.join('、'):'').filter(Boolean).join('，');
     if(shift&&projected)return {...res,reason:'错期连接缺少原键（'+omitted+'），不能把时间重合算作同一对象。'};
-    const summary=[a,b].some(p=>p.audit.summary.summaryRows>0);
+    const summary=[a,b].some(p=>p.audit.summary.summaryRows>0||p.table.aggregated);
     if(shift&&summary)return {...res,reason:'服务返回的行中含合计标记，分清汇总与明细后再做错期核对。'};
     if(shift&&[a,b].some((part,i)=>{
       const time=part.audit.summary.time,fields=i?request.right:request.left;
@@ -376,20 +398,27 @@ const proofAudit=(()=>{
     // Preserve literal matching for an ordinary join. Two identical strings
     // cannot stand for the same observation if the columns prove opposite dates.
     const [lt,rt]=[a,b].map(p=>p.audit.summary.time);
+    if(!shift&&lt&&rt){
+      const li=request.left.indexOf(lt.column),ri=request.right.indexOf(rt.column);
+      if(li!==ri)return {...res,reason:'两侧时间列的位置不对应，先核对连接键。'};
+      if(li>=0&&lt.requestedGrain&&rt.requestedGrain&&lt.requestedGrain!==rt.requestedGrain)
+        return {...res,reason:'两侧要求的时间频率不同，先明确如何汇总或映射。'};
+    }
     const dayAt=!shift&&lt?.dayOrder&&rt?.dayOrder&&lt.dayOrder!==rt.dayOrder?request.left.indexOf(lt.column):-1;
     const opposite=dayAt>=0&&request.right[dayAt]===rt.column;
-    const nonDailyKeys=(part,keys)=>part.audit.nonDaily&&keys.includes(part.audit.summary.time.column);
+    const offGrainKeys=(part,keys)=>part.audit.offGrain&&keys.includes(part.audit.summary.time.column);
     const dayNote=(opposite?'两侧日月顺序不同，已排除同文异日的键。':'')+
-      (nonDailyKeys(a,request.left)||nonDailyKeys(b,request.right)?'日频时间键已排除非日粒度的记录。':'');
+      (offGrainKeys(a,request.left)||offGrainKeys(b,request.right)?
+        ((lt?.requestedGrain||rt?.requestedGrain)==='day'?'日频时间键已排除非日粒度的记录。':'已排除时间粒度与目标频率不符的记录。'):'');
     const collect=(part,keys,side)=>{
       const refs=keys.map(k=>resolve(part.table.columns,k)),idx=refs.map(f=>f.at);
       if(refs.some(f=>f.match!=='exact')||unique(idx).length!==idx.length)return null;
       const counts=new Map();let missing=0;
-      const checkDay=nonDailyKeys(part,keys);
+      const checkGrain=offGrainKeys(part,keys);
       const identify=k=>{
         const row=part.table.rows[k];
         if(!shift){
-          if(checkDay&&part.audit.nonDaily.has(k))return null;
+          if(checkGrain&&part.audit.offGrain.has(k))return null;
           const id=valuesKey(row,idx),day=opposite&&yearLastDay(row[idx[dayAt]]);
           return id&&day?id+day[part.audit.summary.time.dayOrder]:id;
         }

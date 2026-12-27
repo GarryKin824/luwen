@@ -332,7 +332,7 @@ const modelSession=(()=>{
   // Official DeepSeek counts reasoning against the completion limit. The
   // published thinking default is 64 Ki tokens at high effort. Campus and
   // custom gateways keep their advertised, separately tested settings.
-  const courseCall=system===''||system===courseReview.system||system===courseColumns.system||system===sourceCheck.system||['plan','repair','final'].some(k=>system===proofDialogue.system(k,DB.proofSpec)||(k!=='final'&&system===proofDialogue.system(k,DB.proofSpec,'sources')));
+  const courseCall=system===''||system===courseReview.system||system===courseColumns.system||(typeof proofCheck!=='undefined'&&system===proofCheck.system)||system===sourceCheck.system||['plan','repair','final'].some(k=>system===proofDialogue.system(k,DB.proofSpec)||(k!=='final'&&system===proofDialogue.system(k,DB.proofSpec,'sources')));
   const search=courseCall&&!test&&research?.search&&supportsCourseSearch(c);
   if(search)body.tools=[{type:'deepseek_web_search'}];
   const cap=courseCall&&!test&&c.id==='deepseek'&&c.effort==='high'?65536:tokens;
@@ -367,6 +367,11 @@ const modelSession=(()=>{
    if(clipped&&(system||follow))throw new Error('回答超出长度限制。请调低思考程度或缩短问题。');
    const content=c.id==='claude'?raw?.content:raw?.choices?.[0]?.message?.content;
    const reply=Array.isArray(content)?content.filter(p=>p?.type==='text').map(p=>p.text).join('\n'):content;
+   // Some OpenAI-compatible services finish with an unexecuted tool call
+   // as text. It is not a draft and must never be passed on as one.
+   if(['tool_calls','function_call'].includes(raw?.choices?.[0]?.finish_reason)||raw?.stop_reason==='tool_use'||
+      typeof reply==='string'&&/^\s*<\s*(?:[｜|]{1,2}DSML[｜|]{1,2})?(?:tool_calls?|invoke)(?:>|\s)/i.test(reply))
+     throw new Error('模型只返回了工具请求，还没有给出答复。可重试，或关闭联网后再试。');
    if(typeof reply!=='string'||!reply.trim())throw new Error('没有收到完整回答。请调低思考程度或核对模型 ID。');
    if(!secretFree(reply,c))throw new Error('已阻止包含密钥的输出。');
    if(search&&typeof research.capture==='function')research.capture(publicReferences(raw,c));

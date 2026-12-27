@@ -4,14 +4,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../../src');
-const modules = ['course-sheet','proof-plan','proof-json','proof-html','proof-files','proof-audit','proof-run','proof-dialogue','proof-view'];
+const modules = ['course-sheet','proof-plan','proof-json','proof-distributions','proof-html','proof-files','proof-audit','proof-run','proof-dialogue','proof-check','proof-view'];
 const source = modules.map(file => fs.readFileSync(path.join(root,'web/src',file+'.js'),'utf8')).join('\n');
 const spec = JSON.parse(fs.readFileSync(path.join(root,'.agents/skills/research-database-catalog/assets/course_proof.json'),'utf8'));
 const blocked = () => { throw Error('Offline only'); };
 const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const courseView = {act:()=>'',small:esc,prose:esc};
 const lib = new Function('fetch','DB','courseView','esc','icon',source +
-  '\nreturn {proofPlan, proofFiles, proofAudit, proofRun, proofDialogue, proofView, courseSheet};')(
+  '\nreturn {proofPlan, proofFiles, proofAudit, proofRun, proofDialogue, proofCheck, proofView, courseSheet};')(
   blocked,{proofSpec:spec},courseView,esc,()=> '');
 const {proofPlan, proofRun, proofView} = lib;
 function plan(checks, joins = []) {

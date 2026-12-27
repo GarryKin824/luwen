@@ -7,7 +7,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / ".agents/skills/research-database-catalog"
-VERSION = "3.0.0-course.14"
+VERSION = "3.0.0-course.17"
 
 
 def emit(path, document):
@@ -33,7 +33,7 @@ def build(target, platform):
             else:
                 shutil.copyfile(p,dst)
     # One set of data, parsing and audit rules, bundled without a JS package manager.
-    shared=("course-sheet","proof-plan","proof-json","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue")
+    shared=("course-sheet","proof-plan","proof-json","proof-distributions","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue","proof-check")
     paths=[ROOT/"web"/"src"/(name+".js")for name in shared]+[SKILL/"scripts/node-proof.cjs"]
     (skill/"scripts/course-evidence.cjs").write_text("\n".join(f.read_text(encoding="utf8")for f in paths),encoding="utf8",newline="\n")
     # PDF.js runs locally, in a separate thread with no host credentials.

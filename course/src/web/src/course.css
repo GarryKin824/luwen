@@ -678,6 +678,14 @@ body[data-view=course] main{width:min(998px,calc(100% - 72px))}
 .pv-view .pv-send{margin-top:8px;gap:8px;flex-wrap:wrap}
 .pv-view .pv-send .c-footnote{margin:0;font-size:13px}
 .pv-view .pv-send button{min-height:32px;font-size:13px}
+.pv-quality,.pv-changes{padding:0 0 10px;font-size:14px;line-height:1.75;color:var(--quiet)}
+.pv-quality summary,.pv-changes summary{font-size:14px;cursor:pointer;color:var(--blue);width:fit-content;padding:5px 0}
+.pv-quality .c-between{margin-top:8px;flex-wrap:wrap}
+.pv-changes>div{padding:12px 0;border-top:1px solid var(--line)}
+.pv-changes p{color:var(--navy);font-weight:500;margin:0 0 6px}
+.pv-changes :is(del,ins){display:block;white-space:pre-wrap;padding:2px 0}
+.pv-changes ins{color:var(--green);text-decoration:none}
+.pv-changes del{text-decoration-color:#ae7567}
 .pv-view .pv-assets>div{padding-block:4px}
 @media(max-width:640px){
  .pv-view .pv-next .c-bar{width:100%;display:flex;flex-wrap:wrap}
@@ -701,6 +709,7 @@ body[data-view=course] main{width:min(998px,calc(100% - 72px))}
 .pv-view .pv-extras{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px}
 .pv-view .pv-extras:has(>details[open]){align-items:flex-start}
 .pv-view .pv-extras>details[open]{width:100%}
+.pv-view .pv-extras :is(.pv-quality,.pv-changes),.pv-extras .c-footnote{padding:0;margin:0}
 .pv-view #pv-sections{width:106px;font-size:14px;background-color:transparent;color:var(--blue);min-height:36px;border:0;padding-left:0;background-position:right 16px center}
 .pv-view .pv-ledger{margin:8px 0 16px;border-top:none;border-bottom:0;border-left:2px solid #b8cedb;padding:5px 12px;overflow-wrap:anywhere}
 .pv-view .pv-ledger summary{font-weight:400}
@@ -710,4 +719,49 @@ body[data-view=course] main{width:min(998px,calc(100% - 72px))}
  .pv-view .pv-heading .pv-actions{font-size:13px;gap:8px}
  .pv-view .pv-heading .pv-actions button{font-size:13px;padding:5px;min-height:36px}
  .pv-view .pv-ledger{font-size:13px}
+}
+.c-modal #pv-file,.c-modal #pv-workbook-sheet{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:10px}
+.c-modal #pv-sheet-picker:not(:empty){margin-top:16px}
+.c-modal #pv-workbook-sheet{overflow:hidden;text-overflow:ellipsis}
+
+/* Leave the editable edge clear of the host's floating control inside
+   a narrow embedded page. Standalone screens keep the full input. */
+@media(max-width:780px){
+ .c-entry[data-embedded] #c-brief{padding-right:55px;min-height:121px}
+}
+
+.c-entry #c-suggest:not(:empty){display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.c-entry #c-suggest button{min-height:32px}
+.q-file .q-head{margin:0 0 10px;color:var(--muted);font-size:14px}
+.q-file .q-head label{margin:0;cursor:pointer}
+.q-file .q-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;margin-top:16px;font-size:13px}
+.q-file .q-title b{font-size:18px;font-weight:600}
+.q-file .q-help{font-size:14px;line-height:1.6;margin:8px 0 12px}
+.q-file #q-sheets>select{display:block;width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.q-file .q-list{max-height:38vh;max-height:38svh;overflow-y:auto;overscroll-behavior:contain;border-block:1px solid #d7e2e9}
+.cw .q-file label.q-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(94px,115px);align-items:center;gap:12px;margin:0;padding:9px 2px}
+.q-file .q-col+.q-col{border-top:1px solid #e6ecf0}
+.q-file .q-col b{font-size:15px;line-height:1.5;font-weight:550;overflow-wrap:anywhere}
+.q-file .q-col small{display:block;font-size:13px;color:#496478}
+.q-file .q-col select{min-width:0;width:100%;font-size:14px;padding-inline:8px 20px}
+.q-file #q-state:not(:empty){margin-top:14px;padding:13px 15px;background:#f1f6f8;border-radius:8px;font-size:15px;line-height:1.7}
+.q-file .c-end{margin-top:12px}
+@media(max-width:490px){
+ .c-entry .c-heading:has(#c-reset button){justify-content:flex-start;gap:7px}
+ .c-entry .c-heading:has(#c-reset button) h1{max-width:calc(100% - 68px);font-size:clamp(21px,6vw,24px)}
+ .c-entry .c-brief .c-toolbar>.c-bar{gap:6px}
+ .c-entry .c-brief .c-toolbar>.c-bar button{min-height:36px}
+ .q-file .q-head{gap:6px}
+ .cw .q-file label.q-col{grid-template-columns:minmax(0,1fr) 104px;gap:6px}
+ .q-file .q-col select{min-height:40px}
+}
+
+.pv-view .pv-action-summary{margin:4px 0 16px;line-height:1.6;overflow-wrap:anywhere}
+.pv-view .pv-action-summary p{font-weight:550;font-size:16px;color:#1b3550;margin:0}
+.pv-view .pv-action-source{font-size:14px;color:#546779;margin:8px 0 0}
+.pv-view .pv-action-summary .pv-recover{margin-top:6px;justify-content:flex-start;flex-wrap:wrap}
+.pv-view .pv-action-summary .pv-recover button{min-height:36px;padding:6px 10px}
+@media(max-width:480px){
+ .pv-view .pv-next .c-bar button{flex:1 1 auto;min-width:fit-content}
+ .pv-view .pv-next .c-bar button[data-course="rv-p-final"]{white-space:normal}
 }

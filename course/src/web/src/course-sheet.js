@@ -391,10 +391,18 @@ const courseSheet = (() => {
     if(/<!|<\/sheetData\s*>/.test(source)||!/<sheetData(?:\s[^<>]*)?>/.test(source))fail(XLS_ERR);
     return new TextEncoder().encode(source+'</sheetData></worksheet>');
   }
-  function archive(bytes) {
+  function xmlSource(bytes) {
+    const source=decode(bytes,XLS_ERR);
+    if (/<!\s*(?:DOCTYPE|ENTITY)/i.test(source)) fail(XLS_ERR);
+    let tags=0;
+    for (let j=0;j<source.length;++j) if (source[j]==='<' && ++tags>600000) fail(XLS_LIMIT);
+    return source;
+  }
+  function archive(bytes,strict=false) {
     const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     const u16=i=>view.getUint16(i,true), u32=i=>view.getUint32(i,true);
     const members=new Map(), lower=Math.max(0,bytes.length-65557);
+    const extents=strict?[]:null;
     let end=bytes.length-22;
     while (end>=lower && (u32(end)!==0x06054b50 || end+22+u16(end+20)!==bytes.length)) --end;
     if (end<lower || u16(end+4) || u16(end+6) || u16(end+8)!==u16(end+10)) fail(XLS_ERR);
@@ -410,10 +418,33 @@ const courseSheet = (() => {
       const name=decode(bytes.subarray(p+46,p+46+len),XLS_ERR,true);
       if (members.has(name) || name.startsWith('/') || name.includes('\0') ||
           name.includes('\\') || name.split('/').includes('..')) fail(XLS_ERR);
+      if (strict) {
+        // ODS also checks local declarations and any streaming data descriptor.
+        const flags=u16(p+8);
+        if (local+30>central || u32(local)!==0x04034b50 || flags!==u16(local+6) ||
+            flags&~0x80e || method!==u16(local+8) || /^(?:[A-Za-z]:)|[\x00-\x1f\x7f-\x9f]/.test(name) ||
+            name.split('/').includes('.') || name.includes('//') || (method===0 && (compressed!==size || flags&6))) fail(XLS_ERR);
+        if (size>compressed*200) fail(XLS_LIMIT);
+        const first=local+30, last=first+u16(local+26);
+        let q=last+u16(local+28)+compressed;
+        if (q>central || decode(bytes.subarray(first,last),XLS_ERR,true)!==name) fail(XLS_ERR);
+        const fields=[crc,compressed,size];
+        if (fields.some((n,j)=>u32(local+14+4*j)!==n && (!(flags&8)||u32(local+14+4*j)))) fail(XLS_ERR);
+        if (flags&8) {
+          if (q+4<=central && u32(q)===0x08074b50) q+=4;
+          if (q+12>central || fields.some((n,j)=>u32(q+4*j)!==n)) fail(XLS_ERR);
+          q+=12;
+        }
+        extents.push([local,q]);
+      }
       members.set(name,{local,method,compressed,size,crc});
       p=next;
     }
     if (p!==end) fail(XLS_ERR);
+    if (strict) {
+      extents.sort((a,b)=>a[0]-b[0]);
+      if (extents.some(([start],i)=>start<(i?extents[i-1][1]:0))) fail(XLS_ERR);
+    }
     async function unpack(name,trial=false,flat=false) {
       if (!members.has(name)) fail(XLS_ERR);
       const {local,method,compressed,size,crc}=members.get(name);
@@ -434,10 +465,7 @@ const courseSheet = (() => {
       return raw;
     }
     async function xml(name,expected,sample=false) {
-      const source=decode(await unpack(name,sample&&expected==='worksheet'),XLS_ERR);
-      if (/<!\s*(?:DOCTYPE|ENTITY)/i.test(source)) fail(XLS_ERR);
-      let tags=0;
-      for (let j=0;j<source.length;++j) if (source[j]==='<' && ++tags>600000) fail(XLS_LIMIT);
+      const source=xmlSource(await unpack(name,sample&&expected==='worksheet'));
       const doc=new DOMParser().parseFromString(source,'application/xml');
       if (doc.documentElement?.localName!==expected || doc.querySelector('parsererror')) fail(XLS_ERR);
       return doc.documentElement;
@@ -610,10 +638,11 @@ const courseSheet = (() => {
       if (!text(name,200) || !name.trim() || BAD_HEAD.test(name) || names.has(name)) fail(XLS_ERR);
       names.set(name,paths.get(ids[0].value));
     }
-    if (!names.size || (sheet && !names.has(sheet))) fail(SHEET_ERR);
+    if (!names.size || (sheet && !names.has(sheet) && proof!=='route' && proof!=='pick')) fail(SHEET_ERR);
     if (names.size>128) fail(XLS_LIMIT);
     const sheets=Array.from(names.keys()), selected=sheet||sheets[0];
     headers(sheets);
+    if((proof==='route'||proof==='pick') && sheet && !names.has(sheet) || proof==='pick'&&sheets.length>1)return {indexOnly:true,sheets};
     if (!sheet && sheets.length>1) flags.add(0);
     const shared=[];
     if (zip.has('xl/sharedStrings.xml')) {
@@ -635,6 +664,463 @@ const courseSheet = (() => {
     }
     return {...result,sheet:selected,sheets,warnings,...(sampled?{sampled:true}:{})};
   }
+  // OpenDocument is read as data in both the browser and native Node. A
+  // bounded XML event reader avoids a DOM dependency, external resolution
+  // and the memory cost of constructing a tree for every repeated cell.
+  const ODS_TYPE='application/vnd.oasis.opendocument.spreadsheet';
+  const ODS_ERR='无法确认 ODS 文件的结构或声明，请另存为完整、未加密的单表 ODS 或 UTF-8 CSV。';
+  const ODS_LINK='ODS 含外部引用或活动内容，请移除链接或另存为纯值表。';
+  const ODS_CHOOSE='无法唯一确定 ODS 的目标工作表，请选择可见工作表并另存为单表。';
+  const ODS_NAMES=new Map(['office','table','style','text','manifest','script'].map(
+    n=>['urn:oasis:names:tc:opendocument:xmlns:'+n+':1.0',n]));
+  ODS_NAMES.set('http://www.w3.org/1999/xlink','xlink');
+  ODS_NAMES.set('http://www.w3.org/XML/1998/namespace','xml');
+  ODS_NAMES.set('urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0','fo');
+  ODS_NAMES.set('urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0','calcext');
+  function odsUnescape(s) {
+    if (!s.includes('&')) return s;
+    const entities={lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"};
+    return s.replace(/&(lt|gt|amp|quot|apos|#\d{1,8}|#x[\da-fA-F]{1,8});|&/g,(_,key)=>{
+      if (!key) fail(ODS_ERR);
+      if (key[0]!=='#') return entities[key];
+      const n=key[1]==='x'?parseInt(key.slice(2),16):Number(key.slice(1));
+      if (n<32 && ![9,10,13].includes(n) || n>0x10ffff || n>=0xd800 && n<=0xdfff ||
+          n===0xfffe || n===0xffff) fail(ODS_ERR);
+      return String.fromCodePoint(n);
+    });
+  }
+  function odsXML(raw,root,open,close=()=>{},data=()=>{},hasMember=()=>false) {
+    const source=xmlSource(raw).replace(/\r\n?/g,'\n');
+    if (/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/.test(source)) fail(ODS_ERR);
+    const declaration=/^<\?xml[ \t\n]+version[ \t\n]*=[ \t\n]*(['"])1\.0\1(?:[ \t\n]+encoding[ \t\n]*=[ \t\n]*(['"])[Uu][Tt][Ff]-8\2)?(?:[ \t\n]+standalone[ \t\n]*=[ \t\n]*(['"])(?:yes|no)\3)?[ \t\n]*\?>/;
+    const names=new Map(ODS_NAMES), base=Object.assign(Object.create(null),{xml:'xml','':''});
+    const token=/[\p{L}_][\p{L}\p{N}_.-]*(?::[\p{L}_][\p{L}\p{N}_.-]*)?/uy;
+    let i=declaration.exec(source)?.[0].length||0, seen=false, parent=null;
+    function skip() { while (i<source.length && ' \n\t'.includes(source[i])) ++i; }
+    function name() {
+      token.lastIndex=i;
+      const item=token.exec(source);
+      if (!item || item[0].length>256) fail(ODS_ERR);
+      i=token.lastIndex;
+      return item[0];
+    }
+    function expand(s,ns,attr=false) {
+      const p=s.indexOf(':');
+      if (p<0 && attr) return s;
+      const prefix=p<0?'':s.slice(0,p), id=ns[prefix];
+      if (id===undefined) fail(ODS_ERR);
+      return id?id+':'+s.slice(p+1):s;
+    }
+    while (i<source.length) {
+      if (source[i]!=='<') {
+        const k=source.indexOf('<',i), part=source.slice(i,k<0?source.length:k);
+        if (part.includes(']]>') || !parent && /[^ \t\n]/.test(part)) fail(ODS_ERR);
+        if (parent) data(parent,odsUnescape(part));
+        i+=part.length;
+        continue;
+      }
+      if (source.startsWith('<!--',i)) {
+        const end=source.indexOf('--',i+4);
+        if (end<0 || source[end+2]!=='>') fail(ODS_ERR);
+        i=end+3;
+        continue;
+      }
+      if (source.startsWith('<![CDATA[',i)) {
+        const end=source.indexOf(']]>',i+9);
+        if (!parent || end<0) fail(ODS_ERR);
+        data(parent,source.slice(i+9,end)); i=end+3;
+        continue;
+      }
+      ++i;
+      if (source[i]==='/') {
+        ++i;
+        if (!parent || name()!==parent.rawName) fail(ODS_ERR);
+        skip();
+        if (source[i++]!=='>') fail(ODS_ERR);
+        close(parent); parent=parent.parent;
+        continue;
+      }
+      const rawName=name(), attrs=new Map(), original=parent?.ns||base;
+      let ns=original;
+      for (;;) {
+        const before=i; skip();
+        if (source[i]==='>' || source[i]==='/') break;
+        if (i===before || attrs.size>=256) fail(ODS_ERR);
+        const key=name();
+        if (attrs.has(key)) fail(ODS_ERR);
+        skip();
+        if (source[i++]!=='=') fail(ODS_ERR);
+        skip();
+        const quote=source[i++], end=source.indexOf(quote,i);
+        if ((quote!=='"' && quote!=="'") || end<0) fail(ODS_ERR);
+        const v=source.slice(i,end);
+        if (v.includes('<')) fail(ODS_ERR);
+        const value=odsUnescape(v.replace(/[\n\t]/g,' '));
+        i=end+1;
+        attrs.set(key,value);
+        if (key==='xmlns' || key.startsWith('xmlns:')) {
+          const p=key.slice(6);
+          if (p==='xmlns' || value==='http://www.w3.org/2000/xmlns/' ||
+              (p==='xml')!==(names.get(value)==='xml') || p && !value ||
+              value.length>512 || /\s/.test(value)) fail(ODS_ERR);
+          if (ns===original) ns=Object.create(original);
+          if (!names.has(value)) names.set(value,'n'+names.size);
+          ns[p]=value?names.get(value):'';
+        }
+      }
+      const empty=source[i]==='/';
+      if (empty) ++i;
+      if (source[i++]!=='>') fail(ODS_ERR);
+      const tag=expand(rawName,ns), a=Object.create(null), depth=(parent?.depth||0)+1;
+      if (depth>64 || names.size>512) fail(XLS_LIMIT);
+      if (!parent) {
+        if (seen || tag!==root) fail(ODS_ERR);
+        seen=true;
+      }
+      if (/^(?:n\d+:)?(?:table|table-row|table-column|table-cell|covered-table-cell|table-row-group|table-column-group|table-properties|table-row-properties|table-column-properties|spreadsheet)$/.test(tag)) fail(ODS_ERR);
+      for (const [key,v] of attrs) {
+        if (key==='xmlns' || key.startsWith('xmlns:')) continue;
+        const k=expand(key,ns,true);
+        if (k in a) fail(ODS_ERR);
+        // Printed citations are ordinary inline labels. Discard the hyperlink
+        // attribute before building nodes. No network, URI or rendered anchor.
+        if (tag==='text:a' && k==='xlink:href' && /^(?:https?:\/\/|mailto:)/i.test(v) &&
+            v.length<=4000 && !/[\x00-\x1f<>\\]/.test(v)) continue;
+        if (tag==='text:a' && ((k==='xlink:actuate' && v!=='onRequest') ||
+            (k==='xlink:type' && v!=='simple'))) fail(ODS_LINK);
+        // Embedded drawings can point at a member of the same package. No
+        // URL, path lookup on disk or other archive member is ever opened.
+        if (/(^|:)(?:href|src)$/.test(k) && !v.startsWith('#') &&
+            (!/^[\w.-]+(?:\/[\w.-]+)*$/.test(v) || !hasMember(v))) fail(ODS_LINK);
+        if (k==='xml:base' || k==='table:formula' &&
+            /(?:\/\/|file:|['"]#|(?:DDE|WEBSERVICE|HYPERLINK)\s*\()/i.test(v)) fail(ODS_LINK);
+        const local=k.slice(k.indexOf(':')+1);
+        if (/^(?:formula|number-(?:columns|rows)-repeated|number-(?:matrix-)?(?:columns|rows)-spanned|visibility)$/.test(local) &&
+            !k.startsWith('table:')) fail(ODS_ERR);
+        if (local==='value-type' && !['office:value-type','calcext:value-type'].includes(k)) fail(ODS_ERR);
+        if (local==='display' && !['table:display','text:display','fo:display'].includes(k) &&
+            !(k==='style:display' && /^style:(?:header|footer)(?:-(?:left|first))?$/.test(tag))) fail(ODS_ERR);
+        if (local==='hidden' && !['text:hidden','style:hidden'].includes(k)) fail(ODS_ERR);
+        if (k==='office:mimetype' && v!==ODS_TYPE) fail(ODS_ERR);
+        a[k]=v;
+      }
+      if (/^(?:script:|office:(?:script|event-listeners|dde-source)$|table:(?:table-source|cell-range-source|database-source-|dde-link)|text:dde-)/.test(tag)) fail(ODS_LINK);
+      const node={tag,a,parent,depth,rawName,ns};
+      open(node);
+      if (empty) close(node);
+      else parent=node;
+    }
+    if (parent || !seen) fail(ODS_ERR);
+  }
+  function odsCount(raw,max) {
+    const n=raw===undefined?1:unsigned(raw);
+    if (!n) fail(ODS_ERR);
+    if (n>max) fail(TOO_BIG);
+    return n;
+  }
+  function odsHidden(a) {
+    const v=a['table:visibility']??'visible', d=a['table:display']??'true';
+    if (!['visible','filter','collapse'].includes(v) || !['true','1','false','0'].includes(d)) fail(ODS_ERR);
+    return v!=='visible' || d==='false' || d==='0' || a['text:display']==='none' ||
+      ['true','1'].includes(a['text:hidden']) ||
+      a['fo:display']==='none' || a['style:cell-protect']==='hidden-and-protected' ||
+      ['style:row-height','style:column-width'].some(k=>/^0+(?:\.0+)?(?:cm|mm|in|pt|pc|px)?$/.test(a[k]));
+  }
+  function odsStyles() {
+    const styles=new Map();
+    function register(node) {
+      const {tag,a,parent}=node;
+      if (tag==='style:style' || tag==='style:default-style') {
+        const family=a['style:family'];
+        if (!['table','table-row','table-column','table-cell','text','paragraph'].includes(family)) return;
+        const name=tag==='style:style'?a['style:name']:'', base=a['style:parent-style-name']||'';
+        if (!text(name,512) || !text(base,512) || tag==='style:style' && !name) fail(ODS_ERR);
+        const key=family+':'+name;
+        if (styles.has(key)) fail(ODS_ERR);
+        if (styles.size>=32768) fail(XLS_LIMIT);
+        node.style={base,hidden:odsHidden(a)};
+        styles.set(key,node.style);
+      } else if (parent?.style && tag.startsWith('style:')) {
+        parent.style.hidden||=odsHidden(a);
+      }
+    }
+    function hidden(family,name='',depth=0) {
+      if (depth>32 || !text(name,512)) fail(ODS_ERR);
+      const s=styles.get(family+':'+name);
+      if (!s) return !!name && hidden(family,'',depth+1);
+      return s.resolved??=(s.hidden || !!name && hidden(family,s.base,depth+1));
+    }
+    return {register,hidden};
+  }
+  function odsValue(cell,flags) {
+    const {a,body,paragraphs}=cell;
+    const kind=a['office:value-type'], ext=a['calcext:value-type'];
+    if (cell.suppressed) {
+      flags.add('含隐藏文字或动态文本的单元格按缺失处理。');
+      return '';
+    }
+    if ('table:formula' in a || kind==='error' || ext==='error') {
+      flags.add(LOAD_WARNINGS[1]);
+      return '';
+    }
+    if (ext && kind && kind!==ext) fail(ODS_ERR);
+    const type=kind??ext??'string';
+    const attrs=['value','boolean-value','date-value','time-value','string-value'].filter(k=>'office:'+k in a);
+    const key=['float','percentage','currency'].includes(type)?'value':type+'-value';
+    if (attrs.some(k=>k!==key)) fail(ODS_ERR);
+    const v=a['office:'+key]??'';
+    if (!text(v)) fail(v.length>32767?TOO_BIG:ODS_ERR);
+    if (type==='string') return paragraphs?body:v;
+    if (type==='void') return '';
+    if (key==='value') {
+      if (NUMBER.test(v) && Number.isFinite(Number(v))) {
+        if (type==='percentage') flags.add('百分比按原始小数读取，例如 12% 记作 0.12。');
+        if (type==='currency') flags.add('货币按原始数值读取，未换算币种。');
+        return v;
+      }
+    } else if (type==='boolean') {
+      if (['true','1','false','0'].includes(v)) return v==='true'||v==='1'?'true':'false';
+    } else if (type==='date') {
+      const m=/^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))?)?$/.exec(v);
+      if (m && +m[3]<=new Date(Date.UTC(+m[1],+m[2],0)).getUTCDate()) return v;
+    } else if (type==='time') {
+      if (/^-?PT(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?$/.test(v)) return v;
+    } else fail(ODS_ERR);
+    flags.add('ODS 中无效或缺少原始值的数值、日期、时间或布尔值按缺失处理。');
+    return '';
+  }
+  // For a multi-sheet file, only an unambiguous match to all requested
+  // original names is eligible. The shared reader still verifies the heading.
+  function odsSelect(grids,check) {
+    if (check.sheet) {
+      const grid=grids.find(g=>g.sheet===check.sheet);
+      if (!grid) fail(ODS_CHOOSE);
+      return grid;
+    }
+    if (grids.length===1) return grids[0];
+    const list=v=>Array.isArray(v)?v:[];
+    const measures=[...list(check.values),...list(check.numbers)].filter(k=>!list(check.optional).includes(k));
+    const wanted=[...new Set([...list(check.keys),check.time,...measures,...list(check.where).map(f=>f?.column)].filter(Boolean))];
+    if (wanted.length<2 || !measures.length || list(check.issues).length || wanted.length>MAX_COLS) fail(ODS_CHOOSE);
+    const norm=s=>s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+    const terms=wanted.map(norm);
+    if (new Set(terms).size!==wanted.length) fail(ODS_CHOOSE);
+    let found;
+    for (const g of grids) {
+      for (let i=0;i<g.rows.length;i++) {
+        const row=g.rows[i];
+        if (row.length<terms.length) continue;
+        const cols=new Set(row.map(v=>v.length<=200?norm(v):''));
+        if (!terms.every(k=>cols.has(k))) continue;
+        if (found || g.rowNumbers[i+1]!==g.rowNumbers[i]+1 ||
+            i && g.rows.slice(0,i).some(r=>r.filter(v=>v.trim()).length>1) ||
+            g.rows[i+1].filter(v=>v.trim()).length<2) fail(ODS_CHOOSE);
+        found=g;
+      }
+    }
+    if (!found) fail(ODS_CHOOSE);
+    return found;
+  }
+  function odsGrid(raw,check,styles,hasMember) {
+    const grids=[], allNames=[], hidden='已跳过隐藏的行、列或单元格，行号沿用原表。';
+    const merged='合并区域只读取可见的起始单元格，未填充其他位置。';
+    let bodies=0, books=0, sheet, row, cell, cells=0, units=0, count=0, sourceUnits=0;
+    function startSheet(node) {
+      const a=node.a, name=a['table:name'];
+      if (!text(name,200) || !name.trim() || BAD_HEAD.test(name)) fail(ODS_ERR);
+      if (allNames.length>=128) fail(XLS_LIMIT);
+      allNames.push(name);
+      if (odsHidden(a) || styles.hidden('table',a['table:style-name'])) return;
+      const grid={sheet:name,rows:[],rowNumbers:[],flags:new Set()};
+      grids.push(grid);
+      sheet={grid,num:0,width:0,cols:[],occupied:[],visible:[]};
+      node.container='sheet';
+    }
+    function column(node) {
+      if (sheet.num) fail(ODS_ERR);
+      const {a,parent}=node;
+      const repeat=odsCount(a['table:number-columns-repeated'],16384-sheet.width);
+      const skip=parent.skip || odsHidden(a) || styles.hidden('table-column',a['table:style-name']);
+      if (skip) sheet.grid.flags.add(hidden);
+      const style=a['table:default-cell-style-name'];
+      for (let i=sheet.width;i<Math.min(MAX_COLS,sheet.width+repeat);i++) sheet.cols[i]={skip,style};
+      sheet.width+=repeat;
+    }
+    function startRow(node) {
+      node.row=true;
+      const {a,parent}=node;
+      if (!sheet.num) {
+        let pos=0;
+        for (let i=0;i<MAX_COLS;i++) sheet.visible[i]=sheet.cols[i]?.skip?-1:pos++;
+      }
+      const n=odsCount(a['table:number-rows-repeated'],1048576-sheet.num);
+      const skip=parent.skip || odsHidden(a) || styles.hidden('table-row',a['table:style-name']);
+      if (skip) sheet.grid.flags.add(hidden);
+      row={n,col:0,values:[],skip,style:a['table:default-cell-style-name'],line:sheet.num+1,chars:0};
+      sheet.num+=n;
+    }
+    function startCell(node) {
+      const {a,tag}=node, at=row.col;
+      const n=odsCount(a['table:number-columns-repeated'],16384-at);
+      row.col+=n;
+      // Do not mistake other cached results of an array formula for constants.
+      if (odsCount(a['table:number-matrix-columns-spanned'],16384)>1 ||
+          odsCount(a['table:number-matrix-rows-spanned'],1048576)>1) fail(ODS_ERR);
+      if (tag==='table:covered-table-cell') { sheet.grid.flags.add(merged); return; }
+      const w=odsCount(a['table:number-columns-spanned'],16384-at);
+      const h=odsCount(a['table:number-rows-spanned'],1048577-row.line);
+      if (w>1 || h>1) {
+        if (row.n>1 || n>1) fail(ODS_ERR);
+        if (at+w>MAX_COLS) fail(TOO_BIG);
+        sheet.grid.flags.add(merged);
+        for (let j=at;j<at+w;j++) {
+          if (sheet.occupied[j]>=row.line) fail(ODS_ERR);
+          sheet.occupied[j]=row.line+h-1;
+        }
+      }
+      if (row.skip) return;
+      if (odsHidden(a) || n===1 && (sheet.visible[at]<0 ||
+          styles.hidden('table-cell',a['table:style-name']??row.style??sheet.cols[at]?.style))) {
+        sheet.grid.flags.add(hidden);
+        return;
+      }
+      cell={a,at,n,anchor:w>1||h>1,body:'',paragraphs:0};
+      node.cell=true;
+    }
+    function append(v) {
+      if (cell.body.length+v.length>32767) fail(TOO_BIG);
+      if ((sourceUnits+=v.length)>24*MB) fail(XLS_LIMIT);
+      cell.body+=v;
+    }
+    function endCell() {
+      const {a,n,at,anchor}=cell, flags=sheet.grid.flags;
+      const v=odsValue(cell,flags);
+      cell=null;
+      // Empty ranges, including explicitly typed empty strings, advance the
+      // coordinate only. Retain real cells excluded because of an error.
+      const type=a['office:value-type']??a['calcext:value-type'];
+      if (!v.trim() && !('table:formula' in a) && (!type || type==='string' || type==='void') &&
+          a['calcext:value-type']!=='error') return;
+      if (row.col>MAX_COLS) fail(TOO_BIG);
+      for (let j=at;j<at+n;j++) {
+        const pos=sheet.visible[j];
+        if (pos<0) continue;
+        if (!anchor && sheet.occupied[j]>=row.line) {
+          if (v) fail(ODS_ERR);
+          continue;
+        }
+        const style=a['table:style-name']??row.style??sheet.cols[j]?.style;
+        if (n>1 && styles.hidden('table-cell',style)) { flags.add(hidden); continue; }
+        while (row.values.length<pos) row.values.push('');
+        row.values.push(v);
+        row.chars+=v.length;
+      }
+    }
+    function endRow() {
+      const {values,n,line,chars}=row;
+      row=null;
+      if (!values.length) return;
+      // Count every expanded row and every gap before allocating copies.
+      count+=n; cells+=n*values.length; units+=n*chars;
+      if (count>MAX_ROWS+1 || cells>MAX_CELLS+MAX_COLS) fail(TOO_BIG);
+      if (units>24*MB) fail(XLS_LIMIT);
+      checkRow(values,values.length);
+      for (let j=0;j<n;j++) {
+        sheet.grid.rows.push(j?values.slice():values);
+        sheet.grid.rowNumbers.push(line+j);
+      }
+    }
+    function open(node) {
+      const {tag,a,parent:p}=node;
+      if (tag==='office:body') {
+        if (p?.tag!=='office:document-content' || ++bodies>1) fail(ODS_ERR);
+      } else if (tag==='office:spreadsheet') {
+        if (p?.tag!=='office:body' || ++books>1) fail(ODS_ERR);
+      } else if (tag==='table:table') {
+        if (p?.tag!=='office:spreadsheet') fail(ODS_ERR);
+        startSheet(node);
+      } else if (!bodies) styles.register(node);
+      else if (tag==='office:automatic-styles' || tag==='style:style' || tag==='style:default-style') fail(ODS_ERR);
+      else if (!sheet) return;
+      else if (p.container) {
+        const group=/^table:table-(?:header-)?(row|column)(?:s|-group)$/.exec(tag);
+        if (group) {
+          if (p.container!=='sheet' && p.container!==group[1]) fail(ODS_ERR);
+          node.container=group[1];
+          node.skip=p.skip||odsHidden(a);
+        } else if (tag==='table:table-column' && p.container!=='row') column(node);
+        else if (tag==='table:table-row' && p.container!=='column') startRow(node);
+        else if (/(^|:)table-(?:column|row|cell|columns|rows)(?:-group)?$/.test(tag)) fail(ODS_ERR);
+      } else if (p.row) {
+        if (tag!=='table:table-cell' && tag!=='table:covered-table-cell') fail(ODS_ERR);
+        startCell(node);
+      } else if (/^table:(?:table-row|table-column|table-cell|covered-table-cell)$/.test(tag)) {
+        fail(ODS_ERR);
+      } else if (cell && (p.cell && tag==='text:p' || p.inline)) {
+        if (odsHidden(a) || styles.hidden(tag==='text:p'?'paragraph':'text',a['text:style-name']) ||
+            tag==='text:hidden-text' || tag==='text:hidden-paragraph') {
+          cell.suppressed=true; sheet.grid.flags.add(hidden); return;
+        }
+        if (tag==='text:p' || tag==='text:span' || tag==='text:a') {
+          if (tag==='text:p' && cell.paragraphs++) append('\n');
+          node.inline=true;
+        } else if (tag==='text:s') append(' '.repeat(odsCount(a['text:c'],32767)));
+        else if (tag==='text:tab') append('\t');
+        else if (tag==='text:line-break') append('\n');
+        else if (!/^(?:text:(?:bookmark|change)(?:-start|-end)?|office:annotation(?:-end)?)$/.test(tag)) cell.suppressed=true;
+      }
+    }
+    function close(node) {
+      if (!sheet) return;
+      if (node.cell) endCell();
+      else if (node.row) endRow();
+      else if (node.tag==='table:table') sheet=null;
+    }
+    odsXML(raw,'office:document-content',open,close,(node,s)=>{ if (node.inline) append(s); },hasMember);
+    if (!books || !allNames.length) fail(ODS_ERR);
+    headers(allNames);
+    if (!grids.length) fail(ODS_CHOOSE);
+    const sheets=grids.map(g=>g.sheet);
+    let chosen;
+    try{chosen=odsSelect(grids,check)}
+    catch(e){
+      if(check.showSheetIndex && e.message===ODS_CHOOSE)return {indexOnly:true,sheets};
+      throw e;
+    }
+    const {rows,rowNumbers,sheet:selected,flags}=chosen;
+    if (allNames.length!==sheets.length) flags.add(LOAD_WARNINGS[3]);
+    if (sheets.length>1) flags.add(check.sheet?'只读取指定的可见工作表。':'只核对了唯一匹配全部必需列名的可见工作表。');
+    return {rows,rowNumbers,sheet:selected,sheets,warnings:[...flags]};
+  }
+  async function proofODS(bytes,check={}) {
+    if (!(bytes instanceof Uint8Array) || !bytes.length) fail(ODS_ERR);
+    if (bytes.length>MAX_FILE) fail(XLS_LIMIT);
+    try {
+      const zip=archive(bytes,true), styles=odsStyles();
+      if (zip.has('xl/workbook.xml') || !zip.has('content.xml') || !zip.has('mimetype') ||
+          decode(await zip.unpack('mimetype'),ODS_ERR,true)!==ODS_TYPE) fail(ODS_ERR);
+      if (zip.has('META-INF/manifest.xml')) {
+        const declared=new Set();
+        odsXML(await zip.unpack('META-INF/manifest.xml'),'manifest:manifest',({tag,a,parent})=>{
+          if (tag==='manifest:encryption-data') fail(ODS_ERR);
+          if (tag==='manifest:file-entry') {
+            const path=a['manifest:full-path'], type=a['manifest:media-type'];
+            if (parent?.tag!=='manifest:manifest' || !path || declared.has(path)) fail(ODS_ERR);
+            declared.add(path);
+            if (path==='/' && type!==ODS_TYPE) fail(ODS_ERR);
+            if ((path==='content.xml'||path==='styles.xml') &&
+                (!zip.has(path) || !['text/xml','application/xml'].includes(type))) fail(ODS_ERR);
+          }
+        });
+        if (!declared.has('/')) fail(ODS_ERR);
+      }
+      if (zip.has('styles.xml')) odsXML(await zip.unpack('styles.xml'),'office:document-styles',styles.register,undefined,undefined,zip.has);
+      return odsGrid(await zip.unpack('content.xml'),check,styles,zip.has);
+    } catch (e) {
+      if ([TOO_BIG,XLS_LIMIT,ODS_LINK,ODS_CHOOSE].includes(e.message)) throw e;
+      fail(ODS_ERR);
+    }
+  }
   async function load(file, sheetName='') {
     const ext=typeof file?.name==='string' ? /^.+\.(csv|tsv|json|xlsx)$/i.exec(file.name)?.[1].toLowerCase() : '';
     if (!ext || !Number.isInteger(file.size) || file.size<=0 || file.size>MAX_FILE) fail(SIZE_ERR);
@@ -654,7 +1140,7 @@ const courseSheet = (() => {
     const raw=decode(bytes);
     return ext==='json' ? flatJSON(raw) : delimited(raw,ext==='tsv' ? '\t' : ',');
   }
-  return {load,preview,inspect,archive,delimited,delimitedRecords,proofTable,
-    proofGrid:bytes=>xlsx(bytes,'',true)};
+  return {load,preview,inspect,archive,delimited,delimitedRecords,proofTable,proofODS,
+    proofGrid:(bytes,sheet='',route=false)=>xlsx(bytes,sheet,route==='pick'?'pick':route?'route':true)};
 })();
 

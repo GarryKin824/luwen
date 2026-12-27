@@ -705,11 +705,13 @@ def _xlsx(data, sheet, *, proof=False):
             if not _text(name, 200) or not name.strip() or BAD_HEAD.search(name) or name in names:
                 raise ValueError(XLS_ERR)
             names[name] = paths[rid[0]]
-        if not names or sheet and sheet not in names:
+        if not names or sheet and sheet not in names and proof != 'route':
             raise ValueError(SHEET_ERR)
         if len(names) > 128:
             raise ValueError(XLS_LIMIT)
         _headers(list(names))
+        if proof == 'route' and sheet and sheet not in names:
+            return {'indexOnly': True, 'sheets': list(names)}
         selected = sheet or next(iter(names))
         if not sheet and len(names) > 1:
             flags.add(0)

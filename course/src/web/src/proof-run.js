@@ -124,11 +124,37 @@ const proofRun=(()=>{
     }
     return out;
   }
+  // If the proposed schema does not bind, expose the observed shape of
+  // other columns. Counts describe the response, not the target sample.
+  // No values, labels inferred from values, joins or semantic substitutions.
+  function alternatives(table,receipt){
+    if(table.kind!=='rows'||!table.rows.length)return;
+    const fields=arr(receipt.fields),unknown=fields.filter(f=>!f.actual&&!f.optional);
+    if(!unknown.length&&fields.some(f=>f.key&&f.actual)&&fields.some(f=>f.required&&f.actual)&&receipt.scoped!==0)return;
+    const used=new Set(fields.filter(f=>f.actual).map(f=>f.actual)),hinted=new Set(unknown.flatMap(f=>arr(f.hints)));
+    const options=table.columns.map((v,i)=>({v,i})).filter(({v})=>!used.has(v))
+      .sort((x,y)=>Number(hinted.has(y.v))-Number(hinted.has(x.v))||x.i-y.i);
+    if(!options.length)return;
+    const n=Math.min(10000,table.rows.length),summary=[];
+    for(const {v,i} of options.slice(0,24)){
+      let filled=0,numeric=0,distinct=new Set();
+      for(let k=0;k<n;k++){
+        const cell=table.rows[k][i];
+        if(!proofAudit.present(cell))continue;
+        filled++;
+        if(proofAudit.number(cell))numeric++;
+        if(distinct&&String(cell).length<=200)distinct.add(String(cell));
+        else distinct=null;
+      }
+      summary.push([v,filled,numeric,distinct?.size??null]);
+    }
+    return {firstRows:n,columns:summary};
+  }
   function summary(table,audit){
     const detail={format:table.format||'',kind:table.kind,partial:!!table.partial,aggregated:!!table.aggregated};
     if(Number.isInteger(table.headerRow)&&table.headerRow>0)detail.headerRow=table.headerRow;
     for(const k of ['title','section','published','updated','encoding'])if(table[k])detail[k]=label(table[k],220);
-    for(const k of ['scanned','preselected','excludedByDate','page','cube','legend','units','matches','entries','links','cues','pageHits','pageCount','textPages','emptyPages','failedPages'])if(table[k]!=null)detail[k]=table[k];
+    for(const k of ['sourcePaths','sheetOptions','scanned','preselected','excludedByDate','page','cube','legend','units','matches','entries','links','distributions','cues','lineHits','pageHits','pageCount','textPages','emptyPages','failedPages'])if(table[k]!=null)detail[k]=table[k];
     return {...detail,...audit.summary,flags:unique(audit.summary.flags)};
   }
   async function analyze(req,c,packet,spec,extra={}){
@@ -136,21 +162,29 @@ const proofRun=(()=>{
     if(c.asOf&&req.role!=='local')receipt.asOf=c.asOf;
     if(packet.readerStatus!=null)receipt.readerStatus=packet.readerStatus;
     if(packet.reader)receipt.reader='DeepSeek Fetch';
-    if(packet.error||!packet.bytes?.length){
+    const unsuccessful=x=>Number.isInteger(x)&&(x<200||x>=300||[202,204,205].includes(x));
+    if(packet.error||!packet.bytes?.length||unsuccessful(packet.status)||unsuccessful(packet.readerStatus)){
       receipt.kind='failed';if(packet.hint)receipt.hint=label(packet.hint,250);receipt.error=label(packet.error,180)||'入口没有返回可读正文。';return {receipt};
     }
     const bytes=packet.bytes;
     receipt.contentType=proofFiles.mime(packet.type);receipt.bytes=bytes.length;
     const limit=packet.reader?proofFiles.limit:req.role==='local'?proofFiles.bookLimit:proofFiles.cap(req.url);
     if(bytes.length>limit)throw Error('文件超出本次试读上限。');
-    receipt.partial=!!packet.partial;receipt.sha256=await sha(bytes);
+    receipt.partial=!!packet.partial||packet.status===206||packet.readerStatus===206;receipt.sha256=await sha(bytes);
     try{
       // A transformed or cached page is never a dataset, even if the Markdown
       // looks like a CSV. Only test public labels in its text; drop the body.
       const table=packet.reader
         ?{...proofFiles.plainText(new TextDecoder().decode(bytes),c,'网页文本'),title:packet.title,
           flags:['直读未完成。由 DeepSeek 返回网页文字，只核对标题及提及词，未核实原始文件或数值。']}
-        :await proofFiles.read(bytes,{local:req.role==='local',type:packet.type||'',partial:packet.partial,url:req.url||''},c,spec,extra);
+        :await proofFiles.read(bytes,{local:req.role==='local',pickSheet:req.role==='local'&&!!req.pickSheet,type:packet.type||'',partial:receipt.partial,url:req.url||''},c,spec,extra);
+      if(table.accessRestricted||(packet.reader&&typeof proofHTML!=='undefined'&&proofHTML.restricted?.(
+        (packet.title||'')+' '+new TextDecoder().decode(bytes.subarray(0,900))))){
+        return {receipt:{...receipt,kind:'unread',accessRestricted:true,
+          error:'入口返回访问提示或错误页。请打开原始资料检查访问条件。'}};
+      }
+      if(c.sheet&&req.role==='source'&&table.kind==='rows'&&table.sheet!==c.sheet)
+        throw Error('返回的数据与指定的工作表不符。请核对原文件或工作表名。');
       sliceNotice(req.url,table);
       if(receipt.asOf&&table.published&&proofPlan.calendarDay(table.published)>receipt.asOf){
         receipt.late=true;
@@ -163,7 +197,8 @@ const proofRun=(()=>{
       if(req.role==='sample'){table.partial=true;table.flags.push('辅助样本未必保留原查询的筛选范围，不参与跨表求交。')}
       const audit=proofAudit.audit(table,c);
       const series=identifiers(table,req);
-      return {receipt:{...receipt,...summary(table,audit),...(series.length?{series}:{})},audit,table};
+      const other=req.role==='source'&&req.url?alternatives(table,audit.summary):null;
+      return {receipt:{...receipt,...summary(table,audit),...(series.length?{series}:{}),...(other?{otherColumns:other}:{})},audit,table};
     }catch(e){
       receipt.kind='unread';receipt.error=label(e.message,190)||'资料已取得，暂不能解析。';return {receipt};
     }
@@ -217,6 +252,14 @@ const proofRun=(()=>{
         if(invalid.length)add(r.id,'未读到可用数值，先核对 '+invalid.slice(0,4).join('、')+' 的格式和缺失码。');
         if(!empty.length&&!invalid.length)add(r.id,'没有必需值齐全且原键唯一的记录。');
       }
+      const windows=r.time?.periods,units=r.periodPanel;
+      const holes=arr(r.filters).filter(f=>f.missing?.length);
+      if(holes.length)add(r.id,'目标范围缺项，'+holes.slice(0,2).map(f=>f.column+' 未见 '+f.missing.slice(0,3).join('、')).join('，')+'。');
+      if(r.time?.offGrain)add(r.id,'有 '+r.time.offGrain+' 行时间粒度不符，不能用键唯一行数推断逐期样本。');
+      if(windows&&Number.isInteger(windows.complete)&&windows.complete<windows.expected)
+        add(r.id,'所需 '+windows.expected+' 期中只在 '+windows.complete+' 期见到合格记录。');
+      else if(units&&units.full<units.units)
+        add(r.id,'合并看有各期记录，但逐期完整的对象为 '+units.full+' / '+units.units+'。');
       if(arr(r.calculations).some(q=>q.usable===0&&r.scoped>0))
         add(r.id,'所列比率中有一项没有满足分母条件的可算行。');
     }
@@ -229,7 +272,7 @@ const proofRun=(()=>{
   }
   function pageEligible(url){
     const u=new URL(url);
-    if(/(?:^|\.)api[.-]|^api\d*\./i.test(u.hostname)||u.pathname.toLowerCase().includes('/api/')||/\.(?:json|geojson|csv|tsv|xlsx?|zip|pdf|xlsm|gz|xml|jsonl|sav|dta|docx?|png|gif|jpe?g)(?:;|$)/i.test(u.pathname))return false;
+    if(/(?:^|\.)api[.-]|^api\d*\./i.test(u.hostname)||u.pathname.toLowerCase().includes('/api/')||/\.(?:json|geojson|csv|tsv|xlsx?|ods|zip|pdf|xlsm|gz|xml|jsonl|sav|dta|docx?|png|gif|jpe?g)(?:;|$)/i.test(u.pathname))return false;
     return u.searchParams.size<=5&&!/[\u0000-\u001f]/.test(url);
   }
   async function run(work,urls,spec,settings={}){
@@ -259,5 +302,63 @@ const proofRun=(()=>{
     for(const req of todo)if(done.has(req))all.push(done.get(req));
     return {parts:all,report:report(work,all)};
   }
-  return {maxRequests,timeoutMs,exactAddress,pageEligible,preview,authorize,download,sha,analyze,sliceNotice,summary,compare,conflicts,report,run};
+  // Standalone file checks deliberately have no proposal, provider or URL.
+  // Browser callers retain the parsed table only until the dialog is closed.
+  async function openLocal(bytes,spec,sheet='',extra={}){
+    if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>proofFiles.bookLimit)
+      throw Error('请选择非空表格，XLSX 不超过 24 MB，其他文件不超过 8 MB。');
+    const check=plan({checks:[{sheet,source:'本机表格'}]},spec).checks[0];
+    if(typeof sheet!=='string'||(sheet&&sheet!==check.sheet))throw Error('请核对工作表原名。');
+    const part=await analyze({role:'local',url:'',pickSheet:!sheet},check,{bytes},spec,extra);
+    const r=part.receipt;
+    if(r.kind==='index'&&r.sheetOptions?.length)return {sheets:r.sheetOptions};
+    if(r.kind!=='rows'||!part.table?.rows?.length)throw Error(r.error||'没有读到数据行。请确认第一行是表头，下面只放一张明细表。');
+    if(sheet&&part.table.sheet!==sheet)throw Error('文件里没有选定的工作表。');
+    const names=part.table.columns;
+    if(!names.length||names.length>512||names.some(x=>typeof x!=='string'||!x||proofPlan.field(x)!==x||
+       proofPlan.label(x,200)!==x)||new Set(names).size!==names.length)
+      throw Error('列名重复、缺失、过长或含敏感信息。请检查表头，只保留要核对的列。');
+    return {table:part.table};
+  }
+  // Column positions are one-based. Missing/duplicate keys are excluded
+  // as groups, even when one of the duplicates also has an invalid value.
+  function localSummary(file,choice={},spec){
+    if(file.sheets)return {sheets:file.sheets};
+    const t=file.table;
+    if(!proofPlan.obj(choice)||Object.keys(choice).some(k=>!['keys','numeric','required'].includes(k)))
+      throw Error('请只选择标识列、必填列和数值列。');
+    const seen=new Set();
+    function cols(k,max){
+      const positions=choice[k]===undefined?[]:choice[k];
+      if(!Array.isArray(positions)||positions.length>max)throw Error('最多选择 8 个标识列和 24 个指标。');
+      return positions.map(i=>{
+        if(!Number.isSafeInteger(i)||i<1||i>t.columns.length||seen.has(i))throw Error('列序号无效或重复，第一列的序号是 1。');
+        seen.add(i);return t.columns[i-1];
+      });
+    }
+    const keys=cols('keys',8),numbers=cols('numeric',24),values=[...numbers,...cols('required',24)];
+    if(values.length>24)throw Error('最多核对 24 个指标。');
+    const proposal={source:'本机表格',values,numbers,keys};
+    const c=plan({checks:[proposal]},spec).checks[0];
+    if(c.issues.length||c.keys.length!==keys.length||c.values.length!==values.length||
+       c.numbers.length!==numbers.length)throw Error('请选择不重复且有具体列名的字段。');
+    const stats=proofAudit.audit(t,c).summary;
+    const rows=t.rows.length,columns=t.columns.map((name,i)=>{
+      let present=0,numeric=0;
+      for(const row of t.rows){
+        if(!proofAudit.present(row[i]))continue;
+        present++;
+        if(proofAudit.number(row[i]))numeric++;
+      }
+      return {position:i+1,name,missing:rows-present,numeric,
+        role:keys.includes(name)?'keys':numbers.includes(name)?'numeric':values.includes(name)?'required':''};
+    });
+    if((keys.length&&!stats.keys)||(values.length&&stats.filledRows==null))
+      throw Error('无法唯一定位选中的列。请先检查原表中是否有近似列名。');
+    // Don't return source bytes, file paths, observation values or examples.
+    return {format:t.format,section:t.sheet||'',headerRow:t.headerRow||1,rows,partial:!!t.partial,
+      aggregate:!!t.aggregated,summaryRows:stats.summaryRows||0,columns,
+      keys:stats.keys||null,filled:stats.filledRows??null,complete:stats.complete??null};
+  }
+  return {openLocal,localSummary,maxRequests,timeoutMs,exactAddress,pageEligible,preview,authorize,download,sha,analyze,sliceNotice,summary,compare,conflicts,report,run};
 })();

@@ -63,8 +63,10 @@ const proofPlan=(()=>{
     // Independent of the model. Only ordinary, query-free data files and
     // non-profit collection records are eligible for a one-off manual check.
     // This never adds a site to the automatic list or grants a host permission.
-    const staticFile=/\.(?:csv|tsv|xlsx|pdf|zip|geojson|txt(?:\.utf-8)?)$/i.test(u.pathname);
-    const collection=/\.(?:org(?:\.[a-z]{2})?|museum)$/i.test(host)&&/^\/api\/(?:v\d+\/)?(?:objects|items|records|collections|works|datasets|artworks|specimens|resources|documents)\/[a-z0-9_-]+$/i.test(u.pathname);
+    const staticFile=/\.(?:csv|tsv|xlsx|ods|pdf|zip|geojson|txt(?:\.utf-8)?|(?:csv|tsv|txt|json|geojson)\.gz)$/i.test(u.pathname);
+    const collection=/\.(?:org(?:\.[a-z]{2})?|museum)$/i.test(host)&&(
+      /^\/api\/(?:v\d+\/)?(?:objects|items|records|collections|works|datasets|artworks|specimens|resources|documents)\/[a-z0-9_-]+$/i.test(u.pathname)||
+      /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:collections?|objects?|artworks?|specimens?|records?|archives?|items?|works?|documents?|exhibitions?)\/(?:[a-z0-9_-]{1,60}\/){0,3}[a-z0-9_-]{1,60}\.html?$/i.test(u.pathname));
     const manual=!ok&&!u.search&&u.href.length<=1100&&!spec.hosts.includes(host)&&!spec.soda.includes(host)&&
       !/(?:^|\.)(?:example|example\.com|example\.org|example\.net|githubusercontent\.com|github\.com|localhost|localdomain|onion|home|corp|internal|invalid|test|arpa|lan)$/i.test(host)&&
       !/(?:^|\/)(?:create|update|write|payment|remove|confirm|upload|edit|run|publish|connect|track|activate|action|callback|reset|subscribe|send|export-token)(?:\/|[._?-]|$)/i.test(trail)&&
@@ -105,6 +107,9 @@ const proofPlan=(()=>{
   function normalize(v,i,needs,spec){
     if(!obj(v))return null;
     const issues=[];
+    const sheet=typeof v.sheet==='string' && v.sheet.trim() && v.sheet.length<=200 &&
+      !/[\x00-\x1f\x7f]/.test(v.sheet) && label(v.sheet,200)===v.sheet ? v.sheet:'';
+    if(v.sheet!=null && v.sheet!=='' && !sheet)issues.push('工作表名无效，请填写可见的完整原名。');
     const columns=(list,max,what)=>{
       if(list==null||list==='')return [];
       let xs=arr(list).map(field);
@@ -159,7 +164,7 @@ const proofPlan=(()=>{
     const terms=unique(arr(v.terms).map(x=>label(x,80)).filter(x=>x.length>=2)).slice(0,16);
     const frequency=['year','quarter','month','day','other'].includes(v.frequency)?v.frequency:'';
     return {id:'S'+(i+1),for:refs,source:label(v.source,170)||main.host||page.host||'资料 '+(i+1),find:label(v.find,550),terms,anchors,
-      url:main.safe,page:page.safe,why:main.why,values:names,numbers,optional,keys,time,explicitTime,start:start||null,end:end||null,frequency,
+      url:main.safe,page:page.safe,why:main.why,...(sheet?{sheet}:{}),values:names,numbers,optional,keys,time,explicitTime,start:start||null,end:end||null,frequency,
       where,...(calendarDay(v.asOf)?{asOf:calendarDay(v.asOf)}:{}),...(ratios.length?{ratios}:{}),issues:unique(issues)};
   }
   // Offer compatible key shapes without inferring a lag or a common
@@ -230,7 +235,8 @@ const proofPlan=(()=>{
       }
       joins.push(item);
     }
-    return {version,needs,checks,joins,stop:label(x.stop,510)};
+    const reviewNote=label(x.reviewNote,1150);
+    return {version,needs,checks,joins,stop:label(x.stop,510),...(reviewNote?{reviewNote}:{})};
   }
   return {version,arr,obj,own,unique,calendarDay,yearLastDay,addDayOrder,invisible,secrets,str,label,field,scalar,norm,key,schemaFit,quoted,publicURL,decode,plan,pairOptions,withPair};
 })();

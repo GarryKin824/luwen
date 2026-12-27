@@ -42,8 +42,10 @@ def allowed(url):
     # New public files are individually confirmed via the UI / stdio client.
     # Use the same narrow data-only policy and pinned public endpoint as
     # non-registered institutions. Never reuse ordinary proxy credentials.
-    suffix=bool(re.search(r'\.(csv|tsv|xlsx|pdf|zip|geojson|txt(?:\.utf-8)?)$',u.path,re.I))
-    record=re.search(r'\.(?:org(?:\.[a-z]{2})?|museum)$',u.hostname or '',re.I) and re.fullmatch(r'/api/(?:v\d+/)?(?:objects|items|records|collections|works|datasets|artworks|specimens|resources|documents)/[a-z0-9_-]+',u.path,re.I)
+    suffix=bool(re.search(r'\.(csv|tsv|xlsx|ods|pdf|zip|geojson|txt(?:\.utf-8)?|(?:csv|tsv|txt|json|geojson)\.gz)$',u.path,re.I))
+    record=re.search(r'\.(?:org(?:\.[a-z]{2})?|museum)$',u.hostname or '',re.I) and (
+        re.fullmatch(r'/api/(?:v\d+/)?(?:objects|items|records|collections|works|datasets|artworks|specimens|resources|documents)/[a-z0-9_-]+',u.path,re.I) or
+        re.fullmatch(r'/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:collections?|objects?|artworks?|specimens?|records?|archives?|items?|works?|documents?|exhibitions?)/(?:[a-z0-9_-]{1,60}/){0,3}[a-z0-9_-]{1,60}\.html?',u.path,re.I))
     manual=((suffix or record) and not u.query and len(url)<=1100 and u.hostname not in rules['soda']
             and re.fullmatch(r'(?:[a-z0-9-]+\.)+[a-z]{2,18}',u.hostname or '')
             and not re.search(r'(?:^|\.)(?:example|example\.com|example\.org|example\.net|githubusercontent\.com|github\.com|localhost|localdomain|onion|home|corp|internal|invalid|test|arpa|lan|nip\.io|sslip\.io|localhost\.run)$',u.hostname,re.I)
@@ -143,12 +145,19 @@ def request_public(url):
         return dict(receipt,error='未能下载，建议在原站确认访问条件。'),b''
 
 def main():
-    if sys.argv[1:]==['xlsx']:
+    if sys.argv[1:] in (['xlsx'],['xlsx-sheet']):
         sys.path.insert(0,str(ROOT))
         from course_sheet import _xlsx
+        route=sys.argv[1]=='xlsx-sheet'
+        sheet=''
+        if route:
+            raw=sys.stdin.buffer.readline(2200)
+            if not raw.endswith(b'\n'):raise ValueError
+            sheet=json.loads(raw.decode('utf8'))
+            if not isinstance(sheet,str) or len(sheet)>200 or re.search(r'[\x00-\x1f\x7f]',sheet):raise ValueError
         data=sys.stdin.buffer.read(BOOK_CAP+1)
         if not 0<len(data)<=BOOK_CAP:raise ValueError
-        table=_xlsx(data,'',proof=True)
+        table=_xlsx(data,sheet,proof='route' if route else True)
         sys.stdout.buffer.write(json.dumps(table,ensure_ascii=False,separators=(',',':')).encode('utf8'))
         return
     if sys.argv[1:]!=['public']:raise ValueError

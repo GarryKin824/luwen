@@ -23,7 +23,13 @@ const proofHTML=(()=>{
   const note=/^(?:备?注(?:释)?(?:$|\s*[\d（(：:])|说明(?:$|[：:])|(?:资料|数据)?来源(?:$|[：:])|footnotes?\b|(?:notes?|sources?)(?:$|\s*[:.]))/i;
   const tabName=/^(?:附?表\s*[\d一二三四五六七八九十A-Z]|table\s+[\w.]+)/i;
   const gated=/(?:访问受限|拒绝访问|访问被拒|禁止访问|安全验证|验证身份|人机验证|登录后(?:才可|查看|访问)|请(?:先)?(?:登录|登陆|注册)|(?:网页|页面)(?:不存在|未找到|出错)|错误页面|系统错误|(?:用户|账户|帐号|账号|会员|系统|统一身份)(?:登录|注册|认证)|(?:^|[ |\-])(?:登录|登入|注册|出错|错误)(?:$|[ |\-])|\b(?:access (?:denied|restricted)|not found|forbidden|unauthorized|bad gateway|internal server error|service unavailable|too many requests|sign[ -]?(?:in|up)|log[ -]?in|register|registration required|(?:user|account) registration|create an account|just a moment|captcha|verify you are human|security check|request (?:blocked|rejected)|error (?:page|\d+)|40[01349]|50[0234])\b)/i;
-  const gateHeading=s=>gated.test(s)||/^(?:registration|create account|account required|验证码|认证失败|网络错误)(?:$|[|\-–—])/i.test(s);
+  // A server may return its access interstitial with HTTP 200. Test the
+  // heading and opening notice, not every mention of access in a report.
+  function restricted(text){
+    const s=String(text||'').replace(/\s+/g,' ').trim().slice(0,215);
+    return /(?:仅(?:限|供|允许|对|能)[^。！？\n]{0,14}(?:校内|校园网|内网|机构内|认证用户|授权用户|订阅用户)[^。！？\n]{0,14}(?:使用|浏览|访问|可见|查看|开放|下载)|(?:当前|您的|您所在的?)(?:\s*IP(?:地址)?|网络|地址)[^。！？\n]{0,10}(?:无权|无权限|没有权限|不在授权|不允许|无法访问)|(?:无权|无权限|没有权限)(?:查看|访问|下载)|需(?:要)?(?:先)?(?:连接|接入|切换到)(?:校园网|内网)(?:方可|后|才能)|\b(?:only (?:available|accessible) (?:to |on |from )(?:members|subscribers|authorized|registered|(?:the )?(?:campus|university|institutional) network)|(?:campus|on-campus|institutional) access (?:only|required)|(?:available |accessible |viewable )?(?:only (?:on|from) (?:the )?(?:campus|intranet)|(?:on[- ]campus|from (?:the )?(?:campus|intranet)) only)|(?:access|sign[ -]?in|log[ -]?in) (?:denied|restricted|required|to (?:view|read|continue|access))|(?:no|insufficient) permission to (?:view|access)|do not have (?:the )?(?:permission|access) to (?:view|access)|authentication required|subscription required)\b)/i.test(s);
+  }
+  const gateHeading=s=>gated.test(s)||restricted(s)||/^(?:registration|create account|account required|验证码|认证失败|网络错误)(?:$|[|\-–—])/i.test(s);
   const rawTags=new Set(['script','style','iframe','xmp','noembed','noframes','noscript','textarea','title']);
   const skipTags=new Set(['template','svg','math','canvas','object','select','button','audio','video']);
   const voidTags=new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
@@ -445,7 +451,7 @@ const proofHTML=(()=>{
       if(!link||link===url||gated.test(title))continue;
       const text=words(title);
       const topic=query.terms.filter(({k})=>has(text,k)).length;
-      const file=/\.(?:csv|xlsx?|tsv|json|zip|pdf)(?:[?#]|$)/i.test(link);
+      const file=/\.(?:csv|xlsx?|ods|tsv|json|geojson|zip|pdf|(?:txt|csv|tsv|json|geojson)\.gz)(?:[?#]|$)/i.test(link);
       const listed=year.test(title)||tabName.test(title)||/(?:下载|年鉴|统计公报|数据表|数据集|\b(?:download|datasets?|tables?|csv|xlsx?)\b)/i.test(title);
       const score=topic*10+(file?4:0)+(listed?2:0);
       if(!byURL.has(link)||byURL.get(link).score<score)byURL.set(link,{title,url:link,score,listed:listed||file,collapsed});
@@ -456,6 +462,7 @@ const proofHTML=(()=>{
     const data=scan(typeof raw==='string'?raw:''),query=queries(check);
     const out={kind:'page',format:'HTML',title:data.title,columns:[],rows:[],flags:[],matches:[],links:[]};
     if(data.locked){
+      out.accessRestricted=true;
       out.flags.push('页面提示登录、验证或访问错误，未提取数据');
       return out;
     }
@@ -491,5 +498,5 @@ const proofHTML=(()=>{
     out.matches=query.terms.filter(({k})=>has(text,k)).map(({q})=>q);
     return out;
   }
-  return {parse};
+  return {parse,restricted};
 })();

@@ -30,9 +30,21 @@ const terminalProof=(()=>{
     const header=JSON.parse(raw.toString('utf8',0,i));
     return {...header,bytes:raw.subarray(i+1)};
   }
-  const extra={xlsxGrid:async bytes=>JSON.parse((await launch('xlsx',bytes,28*1048576)).toString('utf8'))};
+  const extra={xlsxGrid:async (bytes,sheet='')=>{
+    const data=Buffer.concat([Buffer.from(JSON.stringify(sheet)+'\n','utf8'),bytes]);
+    return JSON.parse((await launch('xlsx-sheet',data,28*1048576)).toString('utf8'));
+  }};
   async function act(input){
+    if(process.argv[3]==='--local-file'){
+      if(input.mode!=='local-file'||typeof input.content!=='string'||input.content.length>32*1048576)
+        throw Error('请核对本机文件。');
+      const bytes=Buffer.from(input.content,'base64');
+      const file=await proofRun.openLocal(bytes,spec,input.sheet,extra);
+      return proofRun.localSummary(file,input.choice,spec);
+    }
     const {scope='project'}=input;
+    if(input.mode==='check'&&scope==='project')
+      return input.edits?proofCheck.apply(input.answer,input.edits,spec):proofCheck.request(input.original,input.answer,spec);
     if(input.mode==='plan')return proofDialogue.message('plan',input.brief,input.draft,spec,null,input.feedback,scope);
     const work=proofRun.preview(input.proposal,spec,input.catalog||[]);
     if(input.mode==='preview')return work;
@@ -40,14 +52,15 @@ const terminalProof=(()=>{
     const state=await proofRun.run(work,input.confirmed,spec,{read:packet,extra});
     const report=state.report;
     if(!input.next||input.next==='none')return {report};
-    return {report,message:proofDialogue.message(input.next,input.brief,input.draft,spec,report,input.feedback,scope)};
+    const prior_json=input.next==='repair'&&scope==='project'?proofDialogue.trail(report,spec):'';
+    return {report,...(prior_json?{prior_json}:{}),message:proofDialogue.message(input.next,input.brief,input.draft,spec,report,input.feedback,scope,input.prior)};
   }
   return {act,packet,extra,spec};
 })();
 if(require.main===module){
   process.stdin.setEncoding('utf8');
   let json='';
-  process.stdin.on('data',s=>{if(json.length>8000000)process.exit(2);json+=s});
+  process.stdin.on('data',s=>{if(json.length+s.length>(process.argv[3]==='--local-file'?34*1048576:8000000))process.exit(2);json+=s});
   process.stdin.on('end',async()=>{
     try{process.stdout.write(JSON.stringify(await terminalProof.act(JSON.parse(json))))}
     catch(e){process.stdout.write(JSON.stringify({error:proofPlan.label(e.message,180)||'请重新核对输入。'}))}

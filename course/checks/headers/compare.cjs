@@ -7,7 +7,7 @@ const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'../../src');
 const folder=path.join(root,'.agents/skills/research-database-catalog/scripts');
 const read=file=>fs.readFileSync(file,'utf8');
-const modules=['course-sheet','proof-plan','proof-json','proof-html','proof-files','proof-audit','proof-run','proof-dialogue'];
+const modules=['course-sheet','proof-plan','proof-json','proof-distributions','proof-html','proof-files','proof-audit','proof-run','proof-dialogue','proof-check'];
 const source=modules.map(m=>read(path.join(root,'web/src',m+'.js'))).join('\n');
 const jobs=JSON.parse(read(0));
 async function exercise(job,spec,extra){
@@ -23,7 +23,7 @@ async function exercise(job,spec,extra){
   if(summaries.some(s=>s.headerRow!==r.headerRow))throw Error('header row lost');
   return JSON.parse(JSON.stringify({kind:r.kind,line:r.headerRow,columns:r.names,rows:r.rows,complete:r.complete,scanned:r.scanned,preselected:r.preselected,scoped:r.scoped,excludedByDate:r.excludedByDate,
     last:part.table?.rows?.at(-1),isPartial:r.partial,flags:r.flags,
-    error:r.error&&(/多处/.test(r.error)?'多处':'unread')}));
+    error:r.error&&(/多处|^第 \d+ 行疑似另一张表的表头。/.test(r.error)?'多处':'unread')}));
 }
 const nodePath=path.join(folder,'node-proof.cjs');
 const blocked=()=>{throw Error('offline only')};
