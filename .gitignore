@@ -12,3 +12,5 @@ __pycache__/
 node_modules/
 private-data/
 .pytest_cache/
+*.key
+/src/service/owner.pub

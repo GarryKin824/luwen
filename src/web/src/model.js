@@ -780,7 +780,7 @@ const modelSession=(()=>{
   if(S.researchJob)finishPending();
  });
  window.addEventListener('pageshow',()=>{update();loading=loadAccounts(true)});
- return Object.freeze({active,shared,badge,settings,label,toggle,update,closePicker,secretFree,supportsCourseSearch,pageReader,identity:()=>generation,
+ return Object.freeze({perks:trial?.perks,active,shared,badge,settings,label,toggle,update,closePicker,secretFree,supportsCourseSearch,pageReader,identity:()=>generation,
    canPair:()=>campusHost?.personal&&current?.id==='xmu',
    peerChanged:()=>{generation++;if(S.researchJob)finishPending();closePicker();update()},
    name:()=>shared()?trial.label():phoneLink.guest()?phoneLink.name():current?nameOf(current):'',

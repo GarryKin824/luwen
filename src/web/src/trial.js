@@ -22,15 +22,36 @@ function createSharedTrial(hooks) {
    const date=new Date((at+28800)*1000).toISOString(),now=new Date((clock()+28800)*1000).toISOString();
    return (date.slice(0,10)===now.slice(0,10)?'':date.slice(5,10).replace('-','月')+'日 ')+date.slice(11,16);
  };
+ const extra=()=>status?.bonus;
+ const infinite=()=>extra()?.unlimitedUntil>clock();
+ const left=k=>status?.daily?.[k]+(k==='high'?(extra()?.remaining||0):0);
+ function allowance(k){
+   if(k==='off')return '不设每日次数';
+   if(infinite())return '不限个人次数';
+   if(!status?.daily)return '—';
+   if(k==='high'&&extra()?.remaining)return '共剩 '+left(k)+' 次';
+   return '剩 '+status.daily[k]+' / '+status.limits[k]+' 次';
+ }
+ function credits(){
+   const c=extra();if(!c)return '';
+   const hints=[];
+   if(infinite())hints.push('个人不限次至 '+when(c.unlimitedUntil));
+   if(c.dailyUntil>clock())hints.push('每日深度 '+status.limits.high+' 次至 '+when(c.dailyUntil));
+   if(c.remaining){
+     hints.push('深度加赠 '+c.remaining+' 次，'+(c.remaining>1?'最早 ':'')+when(c.nextExpiry)+' 到期');
+     if(!infinite())hints.push('先用每日次数，再用加赠次数。');
+   }
+   return hints.length?'<p class="trial-credit">'+hints.join('<br>')+'</p>':'';
+ }
  function state(){
    if(!status)return 'checking';
    if(status.state!=='ready')return status.state;
-   return status.daily[level]===0?'daily':'ready';
+   return !infinite()&&left(level)===0?'daily':'ready';
  }
  function brief(){
    switch(state()){
     case 'checking':return '查询中';
-    case 'ready':return level==='off'?'可用':'剩 '+status.daily[level]+' 次';
+    case 'ready':return level==='off'?'可用':infinite()?'不限次':'剩 '+left(level)+' 次';
     case 'daily':return '今日已用完';
     case 'rapid':case 'busy':return '繁忙';
     case 'offline':return '连接中断';
@@ -65,7 +86,7 @@ function createSharedTrial(hooks) {
    if(!valid(s))return;
    status=s;stamp=Date.now();paint();
    clearTimeout(resetTimer);
-   const next=[s.dayReset,s.retryAt].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
+   const next=[s.dayReset,s.retryAt,s.bonus?.unlimitedUntil,s.bonus?.dailyUntil,s.bonus?.nextExpiry].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
    if(next)resetTimer=setTimeout(()=>{
      if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
    },(next-s.now+1)*1000);
@@ -135,10 +156,11 @@ function createSharedTrial(hooks) {
    menu.innerHTML=`<div class="trial-head"><strong>共享试用</strong><button type="button" data-choice="refresh">${icon('restore',15)}刷新</button></div>
     <p class="trial-muted trial-model"><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer" aria-label="DeepSeek V4.1 Flash 1214 官方模型说明">DeepSeek V4.1 Flash 1214</a></p>
     ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${k===level}">
-      <span>${full[k]}</span><span>${k==='off'?'不设每日次数':status?.daily?'剩 '+status.daily[k]+' / '+status.limits[k]+' 次':'—'}</span>${k===level?icon('check',15):'<i></i>'}</button>`).join('')}
-    <p class="trial-muted">按本浏览器计次，每天北京时间 0 点重置。</p>
+      <span>${full[k]}</span><span>${allowance(k)}</span>${k===level?icon('check',15):'<i></i>'}</button>`).join('')}
+    ${credits()}<p class="trial-muted">每日次数按本浏览器计，北京时间 0 点重置。</p>
+    ${!infinite()&&status?.daily&&left('high')===0&&extra()?.earned<extra()?.cap?'<button class="trial-get" data-choice="reward">反馈使用体验，领 1 次深度思考 →</button>':''}
     ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,status?.retryAt)}</p>`:''}
-    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button></div>`;
+    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button><button type="button" data-choice="redeem">使用激活码</button></div>`;
    if(focus)menu.querySelector('[data-choice="'+focus+'"]')?.focus({preventScroll:true});
    position();
  }
@@ -154,12 +176,15 @@ function createSharedTrial(hooks) {
    close();trigger=el;el.setAttribute('aria-expanded','true');
    menu=document.createElement('div');menu.className='trial-panel';menu.setAttribute('role','dialog');
    menu.setAttribute('aria-label','共享试用与额度');(el.closest('dialog[open]')||document.body).append(menu);
-   render();refresh();
+   render();refresh(true);
    menu.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
    menu.onclick=e=>{
     const item=e.target.closest('[data-choice]');if(!item)return;
     const choice=item.dataset.choice;
     if(choice==='refresh'){refresh(true);return}
+    if(choice==='reward'||choice==='redeem'){
+     close();luwenFeedback.open('trial','',null,choice==='redeem');return;
+    }
     if(choice==='personal'){
      if(hooks.locked()){toast('请先完成或停止当前研究。');return}
      close();hooks.personal(el);return;
@@ -310,7 +335,11 @@ function createSharedTrial(hooks) {
     await refresh();
     if(!session)throw Error(problem(status?.state||'offline',status?.retryAt));
     if(status?.state!=='ready')throw Error(problem(status.state,status.retryAt));
-    if(!record.sent.size&&status.daily[depth]===0)throw Error(problem('daily'));
+    if(!record.sent.size&&!infinite()&&left(depth)===0){
+     await refresh(true);
+     if(!session||status?.state!=='ready')throw Error(problem(status?.state||'offline',status?.retryAt));
+     if(!infinite()&&left(depth)===0)throw Error(problem('daily'));
+    }
     await confirmShared(signal);
     if(signal.aborted||identity!==hooks.identity())throw Error('本次研究已停止或模型已切换。');
     const text=await call(record.id,stage,input,signal,depth);
@@ -320,6 +349,30 @@ function createSharedTrial(hooks) {
    run.bindTrial=s=>groups.set(s,record);
    return run;
  }
- return {badge,close,start,refresh,choose,
+ async function submit(kind,value){
+   if(!['redeem','submit'].includes(kind))throw Error('无法提交。');
+   for(let tries=0;tries<2;tries++){
+     await refresh(tries>0);
+     if(!session)throw Error('暂时连不上鹭问，请稍后再试。');
+     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
+     let x;
+     try{
+       const r=await fetch(new URL('../feedback/'+kind,base),policy(ctrl.signal,{client,session,value}));
+       x=await r.json();
+     }catch{throw Error('网络不稳定，请重试。')}finally{clearTimeout(timer)}
+     if(x.error==='session'&&!tries)continue;
+     if(x.error||!x.result)throw Error(({code:'激活码无效、已使用或已过期。',rapid:'提交太频繁，请稍后再试。',sensitive:'请先删除密钥或激活码。',empty:'请选择一项或写下意见。'})[x.error]||'未提交，请稍后重试。');
+     seq++;accept(x.status);
+     try{localStorage.setItem('luwen.trial.sync',random())}catch{}
+     return x.result;
+   }
+ }
+ window.addEventListener('storage',e=>{
+   if(e.key==='luwen.trial.sync'){
+     stamp=0;
+     if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
+   }
+ });
+ return {badge,close,start,refresh,choose,perks:{submit,extra,refresh:()=>refresh(true),available:()=>status?.daily?left('high'):null},
          label:()=> '共享试用 · OpenDesign · DeepSeek V4.1 Flash · '+names[level]};
 }

@@ -1,0 +1,13 @@
+name: 公开报告技术问题
+description: 只提交可以公开的内容。私下反馈和领取奖励请使用鹭问网页。
+body:
+  - type: markdown
+    attributes:
+      value: "[前往鹭问意见箱](https://garrykin-luwen.ms.show/feedback.html) · 请勿公开密钥、个人资料或未发表的研究。"
+  - type: textarea
+    id: steps
+    attributes:
+      label: 遇到了什么问题？
+      placeholder: 简述操作步骤、实际结果和预期结果。
+    validations:
+      required: true

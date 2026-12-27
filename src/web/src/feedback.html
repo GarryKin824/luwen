@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>意见反馈 · 鹭问</title>
+<style>@@CSS@@</style></head>
+<body data-feedback-page>
+<noscript>请启用 JavaScript 后提交反馈。</noscript>
+<script>
+'use strict';
+@@CLIENT@@
+const service=createSharedTrial({});
+if(service){
+ luwenFeedback.mount(service.perks);
+ luwenFeedback.open('github');
+}else location.replace('https://garrykin-luwen.ms.show/feedback.html');
+</script></body></html>

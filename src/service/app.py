@@ -14,6 +14,7 @@ import aiohttp
 from aiohttp import web
 from gateway import complete, Failure
 from ledger import Ledger, Denied
+from feedback import Inbox, verify_key
 from policy import checked_packet, valid_id
 
 ORIGIN = 'https://garrykin-luwen.ms.show'
@@ -79,6 +80,7 @@ class Trial:
         self.salt=salt.encode()
         self.trust_edge=trust_edge
         self.provider=provider
+        self.inbox=Inbox(db,self.salt,verify_key())
         self.burst=Burst()
         self.session=None
 
@@ -104,33 +106,52 @@ class Trial:
         if req.method=='OPTIONS':
             return web.Response(status=204,headers=CORS)
         generate=req.path=='/trial/run'
+        owner=req.path=='/feedback/owner'
+        submission=req.path=='/feedback/submit'
+        redeem=req.path=='/feedback/redeem'
         if req.method!='POST' or req.content_type!='application/json' or req.headers.get('Content-Encoding'):
             return response({'error':'invalid'},400)
-        if not self.key or len(self.salt)<32:
+        if len(self.salt)<32 or (not self.key and generate):
             return response({'error':'paused'},503)
         net=self.fingerprint('net',address(req,self.trust_edge))
         if not self.burst.accept(net,generate):
             return response({'error':'rapid'},429)
-        if req.content_length is None or not 0<req.content_length<=(MAX_BODY if generate else 160):
+        size=MAX_BODY if generate else 10000 if submission else 2048 if owner else 512 if redeem else 160
+        if req.content_length is None or not 0<req.content_length<=size:
             return response({'error':'large'},413)
         try:
             blob=await asyncio.wait_for(req.read(),timeout=12)
             obj=json.loads(blob.decode('utf-8'))
+            if owner:
+                return response(self.inbox.manage(obj))
             if not isinstance(obj,dict) or not valid_id(obj.get('client')):
                 raise Denied('invalid')
             uid=self.fingerprint('visitor',obj['client'])
             epoch=int(time.time()//900)
-            if not generate:
+            if not (generate or submission or redeem):
                 if set(obj)!={'client'}:
                     raise Denied('invalid')
-                return response({'status':self.db.status(uid),'session':self.sign(uid,epoch)})
+                status=self.db.status(uid)
+                if not self.key:
+                    status['state']='paused'
+                return response({'status':status,'session':self.sign(uid,epoch)})
             session=obj.get('session')
             if not isinstance(session,str) or not session.isascii() or len(session)!=40 or not any(
                     hmac.compare_digest(session,self.sign(uid,t)) for t in (epoch,epoch-1)):
                 raise Denied('session')
+            if submission and self.inbox.owner is None:
+                return response({'error':'offline'},503)
+            if submission or redeem:
+                if set(obj)!={'client','session','value'}:
+                    raise Denied('invalid')
+                result=(self.inbox.submit(uid,net,obj['value']) if submission else
+                        self.inbox.redeem(uid,obj['value']))
+                return response({'result':result,'status':self.db.status(uid)})
             packet, maximum=checked_packet(obj)
             call=self.db.reserve(uid,net,obj['job'],obj['level'],obj['stage'],maximum)
         except Denied as exc:
+            if exc.code=='denied':
+                return response({'error':'denied'},403)
             err={'error':exc.code, 'retryAt':exc.until}
             if exc.code in ('busy','rapid','daily','budget','paused','exhausted'):
                 err['status']=self.db.status(uid)
@@ -187,7 +208,7 @@ class Trial:
             return web.json_response({'service':'luwen','version':1},headers=COMMON)
         app.router.add_get('/',home)
         app.router.add_get('/health',health)
-        for path in ('/trial/status','/trial/run'):
+        for path in ('/trial/status','/trial/run','/feedback/submit','/feedback/redeem','/feedback/owner'):
             app.router.add_post(path,self.handle)
             app.router.add_options(path,self.handle)
         return app

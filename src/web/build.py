@@ -34,8 +34,8 @@ def build(extension=None,site=None):
     script="\n".join(read(SRC/(p+".js")) for p in ("icons","paths","engine","sourcing","probe","retrieval","registry","local","guide","analytics","files","charts","tools","remember","effort","evidence","sample","phone","model","thread","research","plan","course-core","course-io","course-intake","course-sheet","course-review","course-columns","source-check","source-data","source-view","proof-plan","proof-json","proof-distributions","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue","proof-check","course-output","course-view","proof-view","course","frame","app"))
     shared=SRC
     if (shared/"trial.js").is_file():
-        script=read(shared/"trial.js")+"\n"+script
-        html=html.replace("</style>", "\n"+read(shared/"trial.css")+"\n</style>",1)
+        script=read(shared/"trial.js")+"\n"+read(SRC/"feedback.js")+"\n"+script
+        html=html.replace("</style>", "\n"+read(shared/"trial.css")+"\n"+read(SRC/"feedback.css")+"\n</style>",1)
     # Both pages and offline builds share the observation/coverage evaluator.
     coverage=SRC/"coverage.js"
     script=script.replace("const modelSession=(()=>{",read(coverage)+chr(10)+"const modelSession=(()=>{",1)
@@ -52,6 +52,10 @@ def build(extension=None,site=None):
         (site/"course").mkdir(parents=True,exist_ok=True)
         (site/"course"/"index.html").write_text(published.replace("<title>",'<meta name="course-preview" content="1"><title>',1),encoding="utf-8",newline="\n")
         (site/"series.bin").write_bytes(blob)
+        form=read(SRC/'feedback.html').replace('@@CSS@@',read(SRC/'style.css')+'\n'+read(SRC/'feedback.css'))
+        form=form.replace('@@CLIENT@@',read(SRC/'trial.js')+'\n'+read(SRC/'feedback.js'))
+        (site/'feedback.html').write_text(form,encoding='utf8',newline='\n')
+        (site/'manage.html').write_text(read(SRC/'manage.html'),encoding='utf8',newline='\n')
         print("Static index",(site/"index.html").stat().st_size,"Data",len(blob))
     html=html.replace("@@SERIES@@",observations)
     out=ROOT.parent/"dist"/"index.html"

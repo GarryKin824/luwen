@@ -1,4 +1,4 @@
-"""One instance, backed by a private SQLite volume. Never store text, raw IPs or keys."""
+"""One instance, backed by a private SQLite volume. Trial prompts, model replies, raw IPs and credentials are never stored."""
 import os
 import sqlite3
 import time
@@ -7,6 +7,7 @@ from pathlib import Path
 
 DAY = 86400
 LEASE = 360
+REWARD_MAX = 3
 JOB_TTL = 2 * 3600
 LIMITS = {"off": None, "low": 10, "high": 3}
 # Token allowances belong to this application. These are NOT provider balances.
@@ -48,7 +49,18 @@ class Ledger:
               CREATE INDEX IF NOT EXISTS call_net ON calls(net,t);
               CREATE TABLE IF NOT EXISTS pause(id INTEGER PRIMARY KEY, code TEXT, until INTEGER,
                 reset INTEGER);
+              CREATE TABLE IF NOT EXISTS credits(
+                id INTEGER PRIMARY KEY, visitor TEXT, source TEXT NOT NULL, origin INTEGER,
+                created INTEGER NOT NULL, activated INTEGER, expires INTEGER NOT NULL,
+                days INTEGER NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL,
+                code_hash TEXT UNIQUE, secret BLOB, spent INTEGER NOT NULL DEFAULT 0,
+                revoked INTEGER NOT NULL DEFAULT 0, UNIQUE(source,origin));
+              CREATE INDEX IF NOT EXISTS credit_owner ON credits(visitor,expires);
+              CREATE INDEX IF NOT EXISTS credit_day ON credits(visitor,source,created);
             """)
+            if 'funding' not in {r[1] for r in db.execute('PRAGMA table_info(calls)')}:
+                db.execute('ALTER TABLE calls ADD COLUMN funding INTEGER NOT NULL DEFAULT 0')
+            db.execute('CREATE INDEX IF NOT EXISTS funding_state ON calls(funding,state,t)')
         self.last_clean = 0
         if os.name != 'nt':
             os.chmod(self.path, 0o600)
@@ -85,16 +97,45 @@ class Ledger:
                             "retryAt": reset})
         return windows, blocked
 
-    def _days(self, db, now, uid):
+    @staticmethod
+    def earned(db, uid, now):
+        return db.execute("""SELECT COUNT(*) FROM credits WHERE source='feedback'
+                           AND visitor=? AND created>=?""",(uid,today(now))).fetchone()[0]
+
+    def _balance_for_user(self, db, now, uid):
+        limits = dict(LIMITS)
+        available = []
+        unlimited = daily_until = 0
+        for gid,kind,amount,expires,left,source in db.execute("""
+            SELECT id,kind,amount,expires,amount-spent-(
+              SELECT COUNT(*) FROM calls WHERE funding=credits.id AND state='hold' AND t>?
+            ),source FROM credits WHERE visitor=? AND revoked=0 AND expires>? ORDER BY expires,id""",
+            (now-LEASE,uid,now)):
+            if kind=='extra' and left>0:
+                available.append((gid,expires,left,source))
+            elif kind=='unlimited':
+                unlimited=max(unlimited,expires)
+            elif kind=='daily' and amount>=limits['high']:
+                limits['high']=amount
+                daily_until=expires
+        bonus=dict(earned=self.earned(db,uid,now),cap=REWARD_MAX,
+                   remaining=sum(r[2] for r in available),
+                   nextExpiry=available[0][1] if available else 0,
+                   ownerExtra=sum(r[2] for r in available if r[3]!='feedback'),
+                   unlimitedUntil=unlimited,dailyUntil=daily_until)
+        daily=self._days(db,now,uid,limits)
+        return daily,limits,bonus,available
+
+    def _days(self, db, now, uid, limits=None):
         # Count one delivered job, including its in-flight reservation. A retry
         # after a failed first call or a follow-up in the same job is not a new job.
         rows = db.execute("""
           SELECT level,COUNT(*) FROM (
             SELECT level,job,MIN(t) AS began FROM calls
             WHERE visitor=? AND (state='ok' OR (state='hold' AND t>?))
-            GROUP BY level,job HAVING began>=?
+            GROUP BY level,job HAVING began>=? AND MAX(funding)=0
           ) GROUP BY level""", (uid, now - LEASE, today(now))).fetchall()
-        return {k: max(0, n - dict(rows).get(k, 0)) for k, n in LIMITS.items() if n}
+        return {k: max(0, n - dict(rows).get(k, 0)) for k, n in (limits or LIMITS).items() if n}
 
     def _pause(self, db, now):
         return db.execute('SELECT code,reset FROM pause WHERE id=1 AND until>?', (now,)).fetchone()
@@ -105,8 +146,9 @@ class Ledger:
             pause = self._pause(db, now)
             windows, retry = self._balance(db, now, min_charge)
             state, reset = pause or (('budget', retry) if retry else ('ready', 0))
-            return dict(state=state, retryAt=reset, now=now, daily=self._days(db, now, uid),
-                        limits=LIMITS, dayReset=today(now) + DAY, windows=windows)
+            daily,limits,bonus,_=self._balance_for_user(db,now,uid)
+            return dict(state=state, retryAt=reset, now=now, daily=daily, bonus=bonus,
+                        limits=limits, dayReset=today(now) + DAY, windows=windows)
 
     def reserve(self, uid, net, job, level, stage, maximum):
         now = int(self.clock())
@@ -138,6 +180,7 @@ class Ledger:
                 raise Denied('rapid', now + 300)
             past = db.execute("SELECT t,stage,level FROM calls WHERE visitor=? AND job=? AND state='ok' ORDER BY id",
                               (uid, job)).fetchall()
+            funding = 0
             if past:
                 done = {r[1] for r in past}
                 if past[0][0] <= now - JOB_TTL or past[0][2] != level:
@@ -149,21 +192,33 @@ class Ledger:
             else:
                 if stage in ('review', 'courseReview'):
                     raise Denied('expired')
-                if self._days(db, now, uid).get(level, 1) <= 0:
-                    raise Denied('daily', today(now)+DAY)
+                daily,_,bonus,available=self._balance_for_user(db,now,uid)
+                # A delivered task spends at most one credit. All following
+                # stages stay attached to it, including across midnight.
+                if bonus['unlimitedUntil']:
+                    funding=-1
+                elif daily.get(level,1)<=0:
+                    if level=='high' and available:
+                        funding=available[0][0]
+                    else:
+                        raise Denied('daily', today(now)+DAY)
             if db.execute("SELECT COUNT(*) FROM calls WHERE visitor=? AND job=? AND stage=?",
                           (uid, job, stage)).fetchone()[0] >= 3:
                 raise Denied('expired')
             _, retry = self._balance(db, now, maximum)
             if retry:
                 raise Denied('budget', retry)
-            return db.execute("INSERT INTO calls(t,visitor,net,job,stage,level,tokens,state) VALUES(?,?,?,?,?,?,?,'hold')",
-                              (now, uid, net, job, stage, level, maximum)).lastrowid
+            return db.execute("INSERT INTO calls(t,visitor,net,job,stage,level,tokens,state,funding) VALUES(?,?,?,?,?,?,?,'hold',?)",
+                              (now, uid, net, job, stage, level, maximum, funding)).lastrowid
 
     def settle(self, call, success, tokens, pause=None):
         # Missing final usage (e.g. a broken connection) keeps the conservative
         # token reservation. Failed calls never consume daily personal credits.
         with self.transaction() as db:
+            if success:
+                db.execute("""UPDATE credits SET spent=spent+1 WHERE id=(
+                    SELECT funding FROM calls WHERE id=? AND state='hold' AND funding>0
+                )""",(call,))
             db.execute("""UPDATE calls SET tokens=COALESCE(?,tokens),state=?
                           WHERE id=? AND state='hold'""", (tokens, 'ok' if success else 'failed', call))
             if pause:

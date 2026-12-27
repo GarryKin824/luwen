@@ -145,7 +145,7 @@ function infoSource(id){
  const tag=s.full||s.name;
  const description=s.kind==='馆藏'?[s.scope,s.subject].filter(Boolean).join(' · '):s.scope;
  showDialog(s.name,`<section class="info-block">
- <div class="detail-action">${sLink(s)}${toolButton(s)}${s.direct?out(s.url,'图书馆说明'):''}${starButton(s.id)}</div>
+ <div class="detail-action">${sLink(s)}${toolButton(s)}${s.direct?out(s.url,'图书馆说明'):''}${starButton(s.id)}${luwenFeedback.entry('database','反馈来源',s.id)}</div>
  <p>${esc(statusOf(s))}${s.requirement?'　'+esc(s.requirement.text):s.access?.length?'　'+esc(s.access.join(' / ')):''}</p>
  ${s.full?'<p>'+esc(tag)+'</p>':''}<p>${esc(description)}</p>
  ${(s.notes||[]).map(([txt,url])=>`<p class="warn">${esc(txt)} ${out(url,'出处')}</p>`).join('')}
@@ -369,7 +369,7 @@ function renderAnswer(top=false){
  const reset=S.file?btn('clearFile',icon('close',16)+'移除表格','','small'):threadControls();
  setPage('result',`<article class="answer${!r?' plan':''}${(S.study&&S.study.tab==='plan'||!r&&!a.direct?.length&&S.guide?.routes.length)?' researchView':''}">
  ${split(btn('home',icon('back',15)+'新问题','','small'),reset)}
- ${headerLine()}${content}
+ ${headerLine()}${content}${luwenFeedback.rating('research')}
  ${S.file?`<form id="follow"><label>${icon('pen',17)}<input autocomplete="off" maxlength="300" id="followQ" aria-label="继续提问" placeholder="继续分析这份表格…"></label><button type="submit" class="square" title="继续" aria-label="继续">${icon('arrow',20)}</button></form>`:followComposer()}</article>`,top);
  bindFollow();
  if($('onlyPublic'))$('onlyPublic').onchange=e=>{S.only=e.target.checked;renderAnswer()};
@@ -591,7 +591,7 @@ function act(name,v,b){
   case 'template':csvDownload('鹭问-记录表',S.guide.cols,[]);break;
   case 'questions':showDialog('匿名调查 · 参考问题',`<ol class="qs">${S.guide.questions.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="muted">参与者自愿回答，不收集姓名、学号和联系方式。</p>${btn('copyQuestions','复制问题','','secondary')}`);break;
   case 'copyQuestions':copyText(S.guide.questions.join('\n'),b);break;
-  case 'privacy':showDialog('隐私',`<section class="info-block">${typeof createSharedTrial==='function'&&location.origin==='https://garrykin-luwen.ms.show'?'<p>共享试用会经魔搭创空间把确认发送的材料转给 OpenDesign，使用 DeepSeek 处理。鹭问的试用后端不保存正文或模型回复。为限次和防刷，浏览器保存随机编号，后端会将编号和网络地址转成代号，连同操作类型、时间和用量保留约七天。服务平台按各自政策处理请求。</p>':''}<p>已有数据可在浏览器内直接查询和计算，无需调用模型。使用模型时，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
+  case 'privacy':showDialog('隐私',`<section class="info-block">${typeof createSharedTrial==='function'&&location.origin==='https://garrykin-luwen.ms.show'?'<p>共享试用会经魔搭创空间把确认发送的材料转给 OpenDesign，使用 DeepSeek 处理。鹭问的试用后端不保存正文或模型回复。为限次和防刷，浏览器保存随机编号，后端会将编号和网络地址转成代号，连同操作类型、时间和用量保留约七天。服务平台按各自政策处理请求。</p>':''}<p>反馈只提交选中的评价、问题类型、入口、所指的公开数据库名称和手填意见。不会自动附上研究题目、方案或文件。反馈和奖励使用本浏览器的随机标识关联，清除网站数据或换浏览器后无法找回。</p><p>已有数据可在浏览器内直接查询和计算，无需调用模型。使用模型时，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
   case 'forget':b.textContent='确认清除 '+S.saved.size+' 个收藏';b.dataset.act='forgetYes';break;
   case 'forgetYes':S.saved.clear();try{localStorage.removeItem(saveKey)}catch{}d.close();nav();if(S.view==='saved'||S.view==='finder')listDB();if(S.view==='result')renderAnswer();break;
   case 'about':showDialog('关于鹭问',`<section class="info-block"><p>为研究问题查找数据、计算和比较的独立工具。灵感来自厦门大学芙蓉湖。与学校和图书馆无隶属关系。</p>
@@ -607,7 +607,7 @@ document.addEventListener('click',e=>{
 });
 $('modal').addEventListener('close',()=>{if(!$('modal').open){$('sheet').replaceChildren();S.sheet=[]}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('attachMenu'))$('attachMenu').hidden=true});
-document.querySelector('footer').insertAdjacentHTML('afterbegin',`<div class="installLinks">${btn('getAgent',icon('cube',15)+'安装鹭问插件')}${out(repository,'GitHub 仓库')}${out(repository+'/issues/new','反馈')}</div><span></span>`);
+document.querySelector('footer').insertAdjacentHTML('afterbegin',`<div class="installLinks">${btn('getAgent',icon('cube',15)+'安装鹭问插件')}${out(repository,'GitHub 仓库')}${luwenFeedback.entry('auto')}</div><span></span>`);
 document.addEventListener('click',e=>{
  const link=e.target.closest('[data-package]');
  if(!link)return;
@@ -616,6 +616,7 @@ document.addEventListener('click',e=>{
   setTimeout(extensionGuide,0);
  }else if($('afterDownload'))$('afterDownload').hidden=false;
 });
+luwenFeedback.mount(modelSession.perks);
 if(location.hash==='#course'||(document.querySelector('meta[name="course-preview"]')&&(!location.hash||location.hash==='#installed')))course.start();else home();
 phoneLink.join();
 

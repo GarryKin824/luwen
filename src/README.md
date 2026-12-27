@@ -19,3 +19,9 @@ python -B tests/native/test_native_course.py
 | [service](service) | 共享试用的服务端入口和限次逻辑 |
 
 本地浏览和个人模型不依赖共享服务。共享服务仅接受指定网页的请求。构建时会生成服务端提示文件。部署端使用私密环境变量，代码和静态安装包中不得填写服务密钥。
+
+## 反馈服务
+
+先构建网页，在虚拟环境安装 `src/service/requirements.txt`，执行 `python tests/test_feedback.py`。浏览器联测另需 Python Playwright 和 Chrome，通过 `CHROME_FOR_TESTING` 指定浏览器路径，再执行 `python tests/feedback_browser.py`。测试使用临时密钥和本地空数据库。
+
+部署时在服务目录放置本实例独有的 P-256 验签公钥 `owner.pub`（PEM）。对应的 PKCS#8 DER 私钥只交给管理者，禁止提交到仓库或上传至部署环境。管理页使用浏览器的 Web Crypto API 在本机签名。反馈内容依赖服务端既有的随机盐解密，部署时保留原有私密变量和数据库所在的持久卷。

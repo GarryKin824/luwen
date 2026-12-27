@@ -373,7 +373,7 @@ function failModel(reason){
   ${btn('stopModel',icon('back',15)+'返回修改','','small')}
   <h1>模型未能完成这次研究</h1><p class="warn" role="alert">${esc(reason)}${campusHelpLink(reason)}</p>
   <div data-model-slot>${modelSession.badge()}</div>
-  <div class="actions">${btn('model','检查设置','','ghost')}${btn('offlineOnce','继续查找已有数据','','secondary')}${btn('retryModel','重试','','primary')}</div>
+  <div class="actions">${btn('model','检查设置','','ghost')}${btn('offlineOnce','继续查找已有数据','','secondary')}${btn('retryModel','重试','','primary')}${luwenFeedback.entry('research','反馈问题')}</div>
  </article>`);
 }
 function sensitiveText(s){

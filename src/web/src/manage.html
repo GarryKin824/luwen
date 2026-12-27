@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>反馈管理 · 鹭问</title>
+<style>
+:root{color:#183348;background:#f7f9fa;font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;--ink:#133a60;--line:#dce5ea;--muted:#566c7a;--green:#116858}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}[hidden]{display:none!important}
+header{background:white;border-bottom:1px solid var(--line)}
+header>div,main{width:min(100% - 44px,1010px);margin:auto}
+header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header>div{min-height:70px}.brand{font-family:STSong,SimSun,serif;font-weight:bold;display:flex;align-items:center;gap:7px;color:var(--ink);font-size:25px;text-decoration:none}
+.brand svg{width:36px}.brand span{font:500 14px/1.3 system-ui;margin-left:12px;padding-left:16px;border-left:1px solid var(--line)}
+main{padding:35px 0 56px}h1{font-size:26px}h2{font-size:19px}small,.sub{color:var(--muted);font-size:13px}strong,h1,h2{color:var(--ink)}
+button,textarea,input,select{border:1px solid #ccdbe4;font:inherit;min-width:0;padding:8px 12px;border-radius:8px;background:white;color:inherit}
+button{cursor:pointer;font-size:14px;white-space:nowrap;line-height:1.5}button:hover{background:#edf4f8}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #7baacf;outline-offset:2px}.primary{background:var(--ink);color:white;border-color:var(--ink)}.primary:hover{background:#20517c}.plain{background:none;border-color:transparent;color:var(--ink)}
+#gate{width:min(100%,460px);margin:10vh auto 0;padding:34px;background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 36px #10365908}
+#gate p{margin:10px 0 20px;color:var(--muted)}#login{width:100%;padding:11px}#gate small{display:block;margin-top:14px}
+#stats{color:var(--muted);margin-top:6px}#stats b{font-variant-numeric:tabular-nums;color:var(--ink)}
+nav{display:flex;margin-top:25px;gap:25px;border-bottom:1px solid var(--line)}nav button{padding:12px 0;background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);font-size:16px}
+nav button[aria-pressed=true]{font-weight:600;color:var(--ink);border-color:var(--ink)}
+#filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}#filter input{flex:1;min-width:155px}#filter select{max-width:100%}
+#cards{background:white;border-radius:12px;border:1px solid var(--line)}article{padding:19px 24px}article+article{border-top:1px solid var(--line)}.label{display:inline-block;padding:2px 8px;border-radius:5px;background:#e9f6ef;color:var(--green);font-size:13px;font-weight:550}
+.label.quiet{color:#5d717d;background:#f0f3f6}.label.alert{color:#904b2b;background:#fff2e9}
+.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+article p,.any{white-space:pre-wrap;overflow-wrap:anywhere}article p{margin-top:12px;color:#162c3e;font-size:16px}
+footer.row{margin-top:12px}article button{padding:6px 11px;font-size:13px}.bar{display:flex;flex-wrap:wrap;gap:7px}
+.empty{text-align:center;margin:48px 6px;color:var(--muted)}#back,#next{min-width:74px}
+#alert:not(:empty),.error:not(:empty){color:#92442e;background:#fff3ed;border:1px solid #fae0cf;border-radius:7px;padding:10px;margin-top:14px;font-size:14px}
+#status:not(:empty){background:#e7f5f0;color:var(--green);padding:10px;margin-top:12px;border-radius:8px}
+dialog{color:inherit;width:min(410px,100% - 28px);padding:24px;border:0;border-radius:16px}dialog::backdrop{background:#10263654}dialog form{display:grid;gap:15px}
+dialog label{font-size:14px}dialog select,dialog input{width:100%;margin-top:5px}dialog code{font:15px/1.8 monospace;display:block;padding:10px;background:#f2f6f7;overflow-wrap:anywhere;user-select:all}
+#pager{margin-top:16px}.danger{color:#982d26}
+@media(max-width:600px){header>div,main{width:calc(100% - 28px)}.brand{font-size:21px}.brand svg{width:28px}.brand span{margin-left:3px;padding-left:9px;font-size:13px}#gate{padding:24px}main{padding-top:22px}h1{font-size:22px}article{padding:15px 14px}#filter input{flex-basis:100%}#filter select{flex:1}input,select{font-size:16px}header .bar{gap:0}header button{padding:6px 7px}.meta{gap:6px}article p{font-size:15px}}
+</style></head>
+<body>
+<header><div><a class="brand" href="./" aria-label="返回鹭问"><svg viewBox="0 0 48 42" aria-hidden="true"><path fill="currentColor" d="M1 12c10-1 17 2 23 10C27 11 33 5 44 2c-7 5-12 11-14 19l6-4c2-1 4-1 6 0l5 1-6 1c-7 4-7 9-13 10L7 32l9-5C13 20 8 15 1 12ZM8 36l19-3v2L8 38Z"/></svg>鹭问<span>反馈管理</span></a><div id="actions" class="bar" hidden><button class="plain" id="reload">刷新</button><button id="exit">退出</button></div></div></header>
+<main>
+<section id="gate"><h1>反馈管理</h1><p>仅限管理者查看。请选择保存在你设备上的管理钥匙。</p>
+<button class="primary" id="login">选择管理钥匙</button>
+<input type="file" id="key" hidden><small>钥匙只在本机验证身份时使用，不会上传。闲置 15 分钟后自动锁定。</small></section>
+<div id="alert" role="alert"></div>
+<section id="inbox" hidden>
+<div class="row"><div><h1 id="title">用户反馈</h1><p id="stats"></p></div><button class="primary" id="create">＋ 生成激活码</button></div>
+<nav><button data-tab="messages" aria-pressed="true">意见箱</button><button data-tab="grants" aria-pressed="false">激活码与加赠</button></nav>
+<div id="status" role="status"></div>
+<div id="filter"><input type="search" id="q" autocomplete="off" aria-label="搜索本页反馈" placeholder="搜索本页意见、来源或编号"><select id="state" aria-label="按处理状态筛选"></select><select id="category" aria-label="按问题筛选"></select></div>
+<div id="cards"></div><div id="pager" class="row"><small id="page"></small><div class="bar"><button id="back">上一页</button><button id="next">下一页</button></div></div>
+</section></main>
+<dialog id="dialog" aria-labelledby="heading"></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const dialog=$('dialog'),tags={sources:'来源不匹配',field:'字段有误',access:'数据拿不到',plan:'方案不适用',group:'分工或进度',usability:'操作不便',speed:'响应慢',idea:'改进建议',other:'其他'};
+const areas={home:'首页',research:'研究',course:'课程与项目',database:'数据库',trial:'共享试用',github:'反馈页',other:'其他'},moods={good:'有帮助',fair:'一般',poor:'没帮上'};
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const time=t=>new Date((t+28800)*1000).toISOString().slice(0,16).replace('T',' ');
+const hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+let key=null,data,mode='messages',pages=[0],tracker=0,idle;
+function lock(){
+ key=data=null;tracker++;clearTimeout(idle);dialog.close();dialog.replaceChildren();
+ $('inbox').hidden=$('actions').hidden=true;$('gate').hidden=false;$('q').value='';
+ for(const id of ['cards','status','stats','alert','page'])$(id).replaceChildren();
+ $('login').disabled=false;mode='messages';pages=[0];
+}
+function touch(){if(key){clearTimeout(idle);idle=setTimeout(lock,900000)}}
+window.addEventListener('pagehide',lock);
+for(const event of ['pointerdown','keydown'])document.addEventListener(event,touch);
+$('exit').onclick=lock;
+async function request(op,fields={}){
+ const mine=key;
+ if(!mine)throw Error('请先解锁。');
+ const body=JSON.stringify({op,...fields,nonce:hex(),at:Math.floor(Date.now()/1000)});
+ const signature=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign(
+   {name:'ECDSA',hash:'SHA-256'},mine,new TextEncoder().encode('luwen/owner/v1\n'+body)))));
+ if(mine!==key)throw Error('已退出。');
+ let r,d;
+ try{
+  r=await fetch('https://garrykin-luwentrial.ms.show/feedback/owner',{method:'POST',body:JSON.stringify({body,signature}),
+     headers:{'Content-Type':'application/json'},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+     redirect:'error',signal:AbortSignal.timeout(20000)});
+  d=await r.json();
+ }catch{throw Error('连接失败，请刷新核对操作结果。')}
+ if(key!==mine)throw Error('已退出。');
+ if(!r.ok)throw Error(r.status===403?'钥匙不匹配或设备时间有误。':d.error==='awarded'?'该反馈已获加赠，请刷新。':'操作失败，请刷新后重试。');
+ return d;
+}
+function options(dict){return Object.entries(dict).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+function filters(){
+ const msg=mode==='messages';
+ $('title').textContent=msg?'用户反馈':'激活码与加赠';
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===mode)));
+ $('q').value='';$('q').placeholder=msg?'搜索本页意见、来源或编号':'搜索本页编号或激活码';
+ $('state').innerHTML=options(msg?{all:'全部状态',todo:'待处理',done:'已处理'}:{all:'全部状态',ready:'待领取',active:'使用中',used:'已用完',expired:'已过期',revoked:'已撤销'});
+ $('category').innerHTML=options(msg?{all:'全部问题',...moods,...tags}:{all:'全部类型',code:'激活码',owner:'直接加赠'});
+}
+function stage(x){
+ if(mode==='messages')return x.done?'done':'todo';
+ return x.revoked?'revoked':x.expires<=data.now?'expired':!x.activated?'ready':x.kind==='extra'&&x.spent>=x.amount?'used':'active';
+}
+function benefit(x){return x.kind==='unlimited'?'免个人次数限制':x.kind==='daily'?'深度每天 '+x.amount+' 次':'额外深度 '+x.amount+' 次'}
+function render(){
+ if(!key||!data)return;
+ $('stats').innerHTML=`今日 ${data.today} 条　待处理 <b>${data.pending}</b> 条　累计 ${data.total} 条`;
+ const msg=mode==='messages',q=$('q').value.trim().toLowerCase(),s=$('state').value,c=$('category').value;
+ const rows=data.items.filter(x=>{
+  if(s!=='all'&&stage(x)!==s)return false;
+  if(c!=='all'&&(msg?x.rating!==c&&!x.tags.includes(c):x.source!==c))return false;
+  return !q||(msg?[x.id,x.text,x.source,areas[x.area],...x.tags.map(t=>tags[t])]:[x.id,x.code,benefit(x)]).join(' ').toLowerCase().includes(q);
+ });
+ $('cards').innerHTML=rows.map(x=>{
+  if(msg)return `<article data-row="${x.id}"><div class="row"><div class="meta">
+     <span class="label ${x.rating==='poor'?'alert':x.rating==='fair'?'quiet':''}">${moods[x.rating]||'意见'}</span>
+     <b>${safe([areas[x.area],x.source].filter(Boolean).join(' · '))}</b>${x.tags.map(t=>tags[t]).join(' · ')}</div><small>#${x.id}　${time(x.at)}</small></div>
+     ${x.text?' <p>'+safe(x.text)+'</p>':''}
+     <footer class="row"><small>${x.done?'已处理':'待处理'}　${x.reward?'提交奖励 +1':'当日奖励已领满'}${x.grant?(x.revoked?'　加赠已撤销':'　已加赠 #'+x.grant):''}</small>
+       <div class="bar"><button class="plain" data-mark="${x.id}">${x.done?'恢复待处理':'标为已处理'}</button>
+       ${x.grant?'':`<button data-award="${x.id}">给 TA 加赠</button>`}</div></footer></article>`;
+  const st=stage(x),valid=['ready','active'].includes(st);
+  return `<article data-row="${x.id}"><div class="row"><div class="meta"><span class="label ${valid?'':'quiet'}">${({ready:'待领取',active:'使用中',expired:'已过期',used:'已用完',revoked:'已撤销'})[st]}</span><strong>${benefit(x)} · ${x.days} 天</strong>
+    ${x.origin?'反馈 #'+x.origin:'激活码'}</div><small>#${x.id}　${time(x.at)}</small></div>
+    ${x.code?'<p class="any">'+safe(x.code)+'</p>':''}
+    <footer class="row"><small>${x.activated?'权益到期':'领取截止'}　${time(x.expires)}${x.kind==='extra'?'　已用 '+x.spent+' 次':''}</small>
+    <div class="bar">${x.code?`<button data-copy="${x.id}">复制激活码</button>`:''}${valid?`<button class="danger" data-revoke="${x.id}">撤销</button>`:''}</div></footer></article>`;
+ }).join('')||'<p class="empty">'+(data.items.length?'本页没有符合条件的记录':msg?'暂时还没有反馈':'暂时还没有发放记录')+'</p>';
+ $('page').textContent='第 '+pages.length+' 页 · 本页 '+rows.length+' 条 · 北京时间';
+ $('back').disabled=pages.length<2;$('next').disabled=!data.more;
+}
+async function load(){
+ const ticket=++tracker;
+ $('alert').textContent='';
+ const result=await request('list',{kind:mode,before:pages.at(-1)});
+ if(ticket!==tracker||!key)return;
+ data=result;$('inbox').hidden=$('actions').hidden=false;$('gate').hidden=true;touch();render();
+}
+function warn(err){if(key)$('alert').textContent=err.message}
+function refresh(){return load().catch(warn)}
+$('login').onclick=()=>$('key').click();
+$('key').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ $('login').disabled=true;$('alert').textContent='';
+ try{
+   if(file.size<100||file.size>500)throw Error();
+   key=await crypto.subtle.importKey('pkcs8',await file.arrayBuffer(),{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+   filters();await load();
+ }catch(err){const m=key?err.message:'请选择鹭问管理钥匙文件。';lock();$('alert').textContent=m}
+};
+$('reload').onclick=refresh;
+$('q').oninput=$('category').onchange=$('state').onchange=render;
+$('next').onclick=()=>{if(data?.more){pages.push(data.items.at(-1).id);refresh()}};
+$('back').onclick=()=>{if(pages.length>1){pages.pop();refresh()}};
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{
+ mode=b.dataset.tab;pages=[0];data=null;$('cards').replaceChildren();$('status').textContent='';filters();refresh();
+};
+function form(id=0,revoke=false){
+ const x=data?.items.find(r=>r.id===id);
+ dialog.innerHTML=`<form><div class="row"><h2 id="heading">${revoke?'撤销权益 #'+id:id?'给反馈 #'+id+' 加赠':'生成激活码'}</h2><button type="button" class="plain" aria-label="关闭">×</button></div>
+ ${revoke?`<p>${safe(benefit(x))}。撤销后未使用的权益将立即失效。</p>`:`
+ <label>权益<select id="kind">${options({extra:'额外深度次数',daily:'提高每日深度上限',unlimited:'免个人次数限制'})}</select></label>
+ <label id="amount-label"><span>额外次数</span><input id="amount" type="number" min="1" max="100" value="10" required></label>
+ <label>有效期（天）<input id="days" type="number" min="1" max="90" value="7" required></label>
+ <small>${id?'直接发给提交该反馈的浏览器，立即生效。':'激活码 30 天内可领，仅限一个浏览器，有效期从领取时算起。'}每日上限取最高值，免个人次数限制仍受全站预算和防刷限制。</small>`}
+ <p class="error" role="alert"></p><button class="primary" type="submit">${revoke?'确认撤销':id?'确认加赠':'生成激活码'}</button></form>`;
+ dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+ if(!revoke)$('kind').onchange=()=>{
+   const k=$('kind').value;
+   $('amount-label').hidden=$('amount').disabled=k==='unlimited';
+   $('amount-label').querySelector('span').textContent=k==='daily'?'每天共可用':'额外次数';
+   $('amount').min=k==='daily'?4:1;
+ };
+ const f=dialog.querySelector('form');
+ f.onsubmit=async e=>{
+  e.preventDefault();
+  const go=f.querySelector('[type=submit]');if(go.disabled)return;
+  const params=revoke?{id}:{id,kind:$('kind').value,amount:$('amount').disabled?0:Number($('amount').value),days:Number($('days').value)};
+  go.disabled=true;
+  try{
+   const res=await request(revoke?'revoke':id?'award':'create',params);
+   if(!key)return;
+   if(res.code){
+    dialog.innerHTML=`<form><h2 id="heading">激活码已生成</h2><p>${benefit(params)}，有效期 ${params.days} 天</p><code>${safe(res.code)}</code><button class="primary" type="button">复制激活码</button><button type="button">完成</button></form>`;
+    dialog.querySelector('.primary').onclick=e=>copy(res.code,e.target);
+    dialog.querySelector('button:last-child').onclick=()=>dialog.close();
+   }else{dialog.close();$('status').textContent=revoke?'已撤销。':'已加赠给反馈 #'+id+' 的提交者。'}
+   await refresh();
+  }catch(err){go.disabled=false;f.querySelector('.error').textContent=err.message}
+ };
+ dialog.showModal();
+}
+async function copy(code,b){try{await navigator.clipboard.writeText(code);b.textContent='已复制'}catch{b.textContent='请选中复制'}}
+$('create').onclick=()=>form();
+$('cards').onclick=async e=>{
+ const b=e.target.closest('button');if(!b||!data)return;
+ const it=data.items.find(x=>x.id===Number(b.closest('article').dataset.row));if(!it)return;
+ if(b.dataset.copy)return copy(it.code,b);
+ if(b.dataset.revoke)return form(it.id,true);
+ if(b.dataset.award)return form(it.id);
+ if(b.dataset.mark){
+  b.disabled=true;
+  try{await request('mark',{id:it.id,done:it.done?0:1});await load()}catch(err){warn(err);b.disabled=false}
+ }
+};
+dialog.onclose=()=>dialog.replaceChildren();
+</script></body></html>
