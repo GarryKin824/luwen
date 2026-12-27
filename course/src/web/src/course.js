@@ -8,14 +8,14 @@ const course=(()=>{
  };
  const moPairs=Object.entries(modes).map(([k,m])=>[k,m.name]);
  const modePicker=()=>`<label class="c-mode">作业类型 ${select('c-mode',moPairs,D.mode,'作业类型')}</label>`;
- const pickTab=(k,label)=>`<button type="button" data-course="tab" data-value="${k}" aria-pressed="${D.tab===k}">${label}</button>`;
+
  const plus=(msg,cls='')=>`<p class="c-footnote ${cls}">${msg}</p>`;
  const sec=s=>Math.floor(s/60)+'′'+String(s%60).padStart(2,'0')+'″';
  const labelPeople=a=>a.map(n=>'组员 '+n).join('、');
  const yearText=(a,b)=>a===b?String(a):a+'–'+b;
  const manualDefaults={members:4,days:7};
- const no=()=>({brief:'',note:'',keypoints:'',title:'',draft:'',session:null,tab:'ai',mode:'data',values:{members:'',minutes:'',days:'',minimum:0},hint:intake.analyze(''),table:null,table2:null,tableReport:null,method:null,checks:[],review:{},editJobs:{},requirements:[],modelInfo:null,notes:'',material:'unknown',modelResult:null,aiMode:'',plan:null,job:null,revision:0,prefs:false});
- let D=no(),fileSeq=0;
+ const no=()=>({brief:'',note:'',keypoints:'',title:'',draft:null,screen:'',session:null,tab:'ai',mode:'data',values:{members:'',minutes:'',days:'',minimum:0},hint:intake.analyze(''),table:null,table2:null,tableReport:null,method:null,checks:[],review:{},editJobs:{},requirements:[],modelInfo:null,notes:'',material:'unknown',modelResult:null,aiMode:'',plan:null,job:null,revision:0,prefs:false});
+ let D=no(),fileSeq=0,previousWork=null;
  function stop(){
    D.job?.abort();D.job=null;fileSeq++;
    if(D.session?.trace)D.session.trace.busy='';
@@ -24,44 +24,118 @@ const course=(()=>{
    if(['checking','reviewing'].includes(D.session?.phase)){D.session.phase='draft';D.session.error='已停止，已完成的内容仍保留。'}
    if(D.session){D.session.table?.stopHints?.();D.session.table=null;D.table=D.table2=null}
  }
- function start(){
+ // A single in-memory result can be resumed with Forward until the student
+ // changes the assignment. Never resubmit a request to reconstruct a screen.
+ function restore(screen,tab){
+   if(['ai','topics','own'].includes(tab)){
+     if(D.session||D.plan){
+       stop();previousWork={plan:D.plan,session:D.session,tab:D.tab};
+       D.plan=null;D.session=null;
+     }
+   }else if(previousWork&&!D.session&&!D.plan){
+     Object.assign(D,previousWork);previousWork=null;tab=D.tab;
+   }
+   start(screen,tab);
+ }
+ function start(screen=D.screen,tab=D.tab){
    stop();cancelModel();S.pending=null;S.version++;
    if(D.session)return courseView.show(D.session);
-   if(!D.brief&&!D.plan&&S.input?.trim()){D.brief=S.input.trim();D.hint=intake.analyze(D.brief);D.tab='ai'}
    if(D.plan)return showPlan();
-   entry();
+   if(['ai','topics','own'].includes(tab))D.tab=tab;
+   // Restoring a confirmation or lookup is one navigation, not two.
+   const visiting=changingView;
+   changingView=true;
+   try{entry()}finally{changingView=visiting}
+   if(screen==='lookup')sourceReview();
+   if(screen==='confirm'&&D.tab!=='own'&&(D.brief.trim()||D.title.trim())){
+     try{review()}catch(err){displayError(err)}
+   }
+   rememberView();
+
  }
  function resetEvidence(){
    D.range=null;
    D.table=null;D.table2=null;D.tableReport=null;D.material='unknown';D.checks=[];D.editJobs={};D.review={};D.method=null;
  }
  function invalidate(){
-   stop();D.modelResult=null;D.draft='';D.query=null;D.revision++;
+   previousWork=null;
+   stop();D.modelResult=null;D.revision++;
  }
  function entry(top=true){
-   D.plan=null;
-   setPage('course',`<div class="cw c-entry">
-     <div class="c-heading"><h1>课程与项目</h1>${choose('clear','清空','','c-muted')}</div>
-     <section class="c-brief">
-       <textarea id="c-brief" aria-label="作业要求或项目任务书" maxlength="30000" placeholder="粘贴作业要求、项目任务书或比赛题面，也可以直接写研究问题。">${esc(D.brief)}</textarea>
-       <div class="c-between"><div class="c-bar">${choose('file',icon('attach',17)+' 导入文件','','c-link')}<span class="c-formats">PDF · DOCX · PPTX · TXT</span><input id="c-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden></div>${D.brief?choose('viewBrief','展开原文','','c-link'):''}</div>
-     </section>
-     <div id="c-extract" role="status">${esc(D.note)}</div>
-     <div class="c-strip">
-       ${ninput('members','人数',D.values.members,'可留空')}${ninput('days','剩余天数',D.values.days,'可留空')}${ninput('minutes','汇报分钟',D.values.minutes,'待定')}
-       <label class="c-switch"><input type="checkbox" id="c-nospeak" ${D.values.minutes===0?'checked':''}>无需汇报</label>
+   D.plan=null;D.screen='';
+   const own=D.tab==='own',ideas=D.tab==='topics';
+   const open=own||(D.options??!!(D.title||Object.entries(D.values).some(([k,v])=>k!=='minimum'&&v!=='')));
+   const toggle=(id,label,glyph)=>choose('tab',icon(glyph,17)+label,id,'c-shortcut');
+   const title=own?'安排小组分工':ideas?'这门课想做什么方向？':'这次要完成什么？';
+   const placeholder=ideas?'写下课程名称、感兴趣的方向或选题限制，也可以粘贴老师的原话。':'粘贴作业要求、项目任务书或比赛题目，也可以直接说说你的想法…';
+   const numbers=`<div class="c-strip">
+      ${ninput('members','人数',D.values.members,'不限')}${ninput('days','剩余天数',D.values.days,'待定')}${ninput('minutes','汇报分钟',D.values.minutes,'待定')}
+      <label class="c-switch"><input type="checkbox" id="c-nospeak" ${D.values.minutes===0?'checked':''}>无需汇报</label>
+    </div>`;
+   const heading=`<label class="c-title-field">${own?'题目或任务':'补充想法'}<textarea rows="2" id="c-title" placeholder="${own?'写下小组要完成的任务':'已有的想法、指定材料或数据范围（选填）'}">${esc(D.title)}</textarea></label>`;
+   setPage('course',`<div class="cw c-entry" data-mode="${D.tab}">
+     <div id="c-first">
+       ${D.tab==='ai'?'':choose('tab',icon('back',16)+' 返回制定方案','ai','c-muted c-return')}
+       <div class="c-heading"><h1>${title}</h1><span id="c-reset"></span></div>
+       <section class="c-brief" ${own?'hidden':''}>
+         <textarea id="c-brief" aria-label="作业要求或项目任务书" maxlength="30000" placeholder="${placeholder}">${esc(D.brief)}</textarea>
+         <div class="c-toolbar">
+           <div class="c-bar">${choose('file',icon('attach',17)+' 导入文件','','c-link')}<input id="c-file" type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>
+             ${choose('options',icon('calendar',16)+'<span id="c-option-label">小组与时间</span>','','c-muted')}
+           </div>
+           <div class="c-actions"><div data-model-slot>${modelSession.badge()}</div>${choose('review',(ideas?'推荐选题':'制定方案')+' '+icon('arrow',17),'','primary')}</div>
+         </div>
+       </section>
+       <div id="c-extract" role="status" ${own?'hidden':''}>${esc(D.note)}</div>
+       <section id="c-setup" ${open?'':'hidden'}>
+         ${own?`<div class="c-control">${heading}${modePicker()}</div>${numbers}`:`${numbers}<div class="c-control">${heading}</div>`}
+         <div id="c-hints"></div><div id="c-criteria">${requireBar()}</div>
+       </section>
+       <div id="c-path"></div>
+       <div id="c-notes" ${own?'hidden':''}>${D.brief?choose('viewBrief','查看原文','','c-link'):''}
+         <details class="c-note"><summary>文件和隐私</summary>
+           <p>支持 PDF、DOCX、PPTX、TXT 和 Markdown。只在本页提取文字，请核对图表、扫描页和备注。刷新会清空草稿和表格。</p>
+           <p>使用自己的模型时，发送前可以检查和修改文字。作业原件和核对用的表格不会随提问发送。</p>${choose('license','PDF.js 许可','','c-link')}
+         </details>
+       </div>
+       ${D.tab==='ai'?`<div class="c-shortcuts">${toggle('topics','还没选题','bulb')}${choose('sourceReview',icon('search',17)+'只找资料','','c-shortcut')}${toggle('own','安排分工','calendar')}</div>`:''}
+       ${ideas?`<details class="c-practice"><summary>用厦门统计年鉴做练习</summary>${dataMenu()}</details>`:''}
      </div>
-     <div id="c-hints"></div><div id="c-criteria">${requireBar()}</div>
-     <div class="c-tabs" aria-label="开始方式">${pickTab('ai','制定方案')}${pickTab('own','手动安排')}${pickTab('topics','从数据选题')}</div>
-     <section id="c-path"></section>
+     <section id="c-preview" hidden></section>
      <div class="c-live" id="c-error" role="alert"></div>
-     <details class="c-note"><summary>文件和隐私</summary>
-       <p>导入文件只在本页读取正文。图片、扫描件、备注和复杂排版可能遗漏，请核对原件。刷新会清空课程草稿和表格。</p>
-       <p>选择自己的模型时，可先逐字检查将要发送的文本。原始文件和核对用的数据表不发送。</p>
-       ${choose('license','PDF.js 许可','','c-link')}
-     </details>
    </div>`,top);
-   hints();path();
+   hints();path();modelSession.update();
+   const attach=document.querySelector('[data-course=file]');
+   attach.title='支持 PDF、DOCX、PPTX、TXT 和 Markdown';
+   optionsLabel();
+ }
+ function optionsLabel(){
+   const label=$('c-option-label');if(!label)return;
+   const {members,days,minutes}=D.values;
+   const text=[members?members+'人':'',days?days+'天':'',minutes!==''?(minutes?minutes+'分钟':'无需汇报'):''].filter(Boolean);
+   label.textContent=text.join(' · ')||'小组与时间';
+   const toggle=label.closest('button');
+   toggle.setAttribute('aria-controls','c-setup');
+   toggle.setAttribute('aria-expanded',String(!$('c-setup').hidden));
+   toggle.title='人数、剩余天数、汇报时间与补充想法';
+   const dirty=D.brief||D.title||D.draft||text.length||D.requirements.length;
+   if(!!$('c-reset').firstChild!==!!dirty)$('c-reset').innerHTML=dirty?choose('clear','清空草稿','','c-muted'):'';
+ }
+ function stage(markup){
+   const target=$('c-preview');if(!target)return;
+   const modelSlot=document.querySelector('.c-entry [data-model-slot]');
+   $('c-first').hidden=!!markup;target.hidden=!markup;
+   target.innerHTML=markup?`<div class="c-between c-preview-bar">${choose('editBrief',icon('back',16)+' 返回修改','','c-muted')}</div>${markup}`:'';
+   if(markup)target.querySelector('.c-preview-bar').append(modelSlot);
+   else document.querySelector('.c-actions').prepend(modelSlot);
+   D.screen=!markup?'':$('c-query')?'lookup':'confirm';
+   rememberView();
+   modelSession.update();scrollTo(0,0);
+ }
+ function direction(){
+   const custom=intake.scrub(D.title);
+   if(D.tab!=='topics')return custom;
+   return [custom,'我还没选题。请提出几个侧重点不同、能在现有条件下落地的选题，分别说明问题和材料从哪里来。挑一个最值得做的展开成方案，并说明选择理由。'].filter(Boolean).join('\n');
  }
  function failure(msg){
    const t=$('c-error');if(t){t.textContent=msg;if(msg)t.scrollIntoView({block:'nearest'})}else toast(msg);
@@ -78,41 +152,29 @@ const course=(()=>{
      (h.excerpts.length?`<details class="c-note c-excerpts"><summary>对照作业原句</summary><ul>${h.excerpts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:'');
  }
  function dataMenu(){
-   return `<div class="c-pair c-min"><span>厦门统计年鉴 · 可下载原表节选</span>${ninput('minimum','至少几行',D.values.minimum||'','不限')}</div>
+   return `<div class="c-pair c-min"><span>展开一组数据，查看能研究的问题</span>${ninput('minimum','最少记录数',D.values.minimum||'','不限')}</div>
     <div class="c-list" id="c-list">${topicRows()}</div>`;
  }
  function topicRows(){
-   return Object.entries(topics).map(([k,q],i)=>{
-     const e=courseCore.plan({topic:k}).evidence;
-     const bad=e.complete<Number(D.values.minimum);
-     return `<button class="c-topic" data-course="topic" data-value="${k}" type="button"><span class="c-area">${esc(q.area)}</span><span><strong>${esc(q.title)}</strong><small>${yearText(e.start,e.end)} · ${e.fields.map(f=>esc(f.label)).join('、')}</small></span><span class="c-records ${bad?'c-amber':''}">${e.complete} 行${bad?' · 不足':''} ${icon('arrow',16)}</span></button>`;
+   return Object.entries(topics).map(([k,q])=>{
+     const e=courseCore.plan({topic:k}).evidence, bad=e.complete<Number(D.values.minimum);
+     const cols=[...e.keys,...e.fields.map(f=>f.label+(f.unit?'（'+f.unit+'）':''))];
+     const cells=(arr,name)=>arr.map(x=>`<${name}>${esc(x??'—')}</${name}>`).join('');
+     return `<details class="c-example"><summary><span>${e.fields.map(f=>esc(f.label)).join('、')}</span><small class="${bad?'c-amber':''}">${yearText(e.start,e.end)} · ${e.complete} 行${bad?' · 不足':''}</small>${icon('down',15)}</summary>
+       <div class="r-scroll"><table><thead><tr>${cells(cols,'th')}</tr></thead><tbody>${e.rows.slice(0,3).map(row=>`<tr>${cells(row,'td')}</tr>`).join('')}</tbody></table></div>
+       <h3>${esc(q.title)}</h3><p>${esc(q.chart)}</p>
+       <div class="c-bar">${choose('topic','用这组数据做练习 '+icon('arrow',16),k,'secondary')}<small>${esc(D.values.members||4)} 人 · ${esc(D.values.days||7)} 天，可调整</small></div>
+      </details>`;
    }).join('');
  }
  function path(){
    const node=$('c-path');if(!node)return;
-   // Manual scheduling needs concrete bounds. Its suggested values do not
-   // become student-provided constraints when switching back to a draft.
+   if(D.tab!=='own')return;
    for(const [key,suggestion] of Object.entries(manualDefaults)){
      const el=$('c-'+key);
-     if(!el)continue;
-     el.placeholder=D.tab==='ai'?'可留空':'';
-     if(D.values[key]==='')el.value=D.tab==='ai'?'':String(suggestion);
+     if(el&&D.values[key]==='')el.value=String(suggestion);
    }
-   for(const t of document.querySelectorAll('.c-tabs button'))t.setAttribute('aria-pressed',String(t.dataset.value===D.tab));
-   const title=`<label class="c-title-field">${D.tab==='ai'?'已有方向（可留空）':'题目或指定材料'}<textarea rows="2" id="c-title" placeholder="写下问题、指定篇目或本次任务">${esc(D.title)}</textarea></label>`;
-   if(D.tab==='topics')node.innerHTML=dataMenu();
-   else if(D.tab==='own')node.innerHTML=`<div class="c-control">${title}${modePicker()}</div>
-     <div class="c-between">${D.mode==='data'?ninput('minimum','最少记录数',D.values.minimum||'','不限'):plus('按选定的作业类型拆分任务。')}${choose('own','排出计划 '+icon('arrow',18),'','primary')}</div>`;
-   else{
-     node.innerHTML=`<div class="c-control">${title}</div>
-      <div class="c-between c-ai-start"><div data-model-slot>${modelSession.badge()}</div><div class="c-bar">
-      ${choose('sourceReview',icon('search',15)+' 只查资料','','secondary')}
-      ${choose('review','检查发送内容 '+icon('arrow',16),'','primary')}</div></div>
-      ${plus('可复制提问到常用 AI，也可接入自己的模型。')}
-      <div id="c-preview"></div><div id="c-ideas" aria-live="polite"></div>`;
-     modelSession.update();
-     
-   }
+   node.innerHTML=`<div class="c-between c-manual">${D.mode==='data'?ninput('minimum','最少记录数',D.values.minimum||'','不限'):'<span></span>'}${choose('own','生成分工表 '+icon('arrow',17),'','primary')}</div>`;
  }
  function params(){
    const p={};
@@ -121,7 +183,7 @@ const course=(()=>{
      let n=el?el.value:D.values[k];
      if(k==='minutes'&&$('c-nospeak')?.checked)n=0;
      if(el?.validity?.badInput)throw Error('请检查输入的数字。');
-     if(n===''&&D.tab==='ai'&&k!=='minimum'){p[k]=null;continue}
+     if(n===''&&D.tab!=='own'&&k!=='minimum'){p[k]=null;continue}
      if(k==='minutes'&&n===''){p.minutes=0;continue}
      if(n===''&&k!=='minimum')throw Error('请填写人数和剩余天数。');
      const [lo,hi]=courseCore.bounds[k];
@@ -132,6 +194,7 @@ const course=(()=>{
  }
  function prepare(key,idea=null){
    const p=params();
+   if(key){p.members??=manualDefaults.members;p.days??=manualDefaults.days;p.minutes??=0}
    if(!key&&!idea&&!D.title.trim())throw Error('填入题目或指定材料，便于组员确认做什么。');
    if(!key&&!modelSession.secretFree(D.title))throw Error('题目中含有密钥，请移除后再继续。');
    const mode=key?'data':D.mode;
@@ -143,13 +206,12 @@ const course=(()=>{
  const view=courseView, rv=courseReview, publish=courseOutput, act=view.act;
  function sourceReview(){
    const q=D.query??proofDialogue.lookupText(D.title||D.brief,DB.proofSpec);
-   if($('c-title'))$('c-title').closest('label').hidden=true;
-   $('c-preview').innerHTML=`<div class="c-review"><h3>要查什么资料？</h3>
+   stage(`<div class="c-review"><h3>要查什么资料？</h3>
      <textarea id="c-query" aria-label="要查的公开资料" maxlength="12000" placeholder="写下需要的指标、对象和时间，或要查的原始文件。">${esc(q)}</textarea>
      ${plus('框内文字会发给模型。可保留已收录来源的无参数公开网址。')}
      <div class="pv-opt" data-course-lookup ${modelSession.supportsCourseSearch()?'':'hidden'}><label><input type="checkbox" id="c-use-web"> 允许 DeepSeek 联网查原始资料</label></div>
      <div class="c-between c-tools">${plus('调用一次模型，试读前确认网址。')}${choose('findSources','查找来源','','primary')}</div>
-     <div class="c-live" id="c-model-error" role="alert"></div></div>`;
+     <div class="c-live" id="c-model-error" role="alert"></div></div>`);
    $('c-query').focus();
  }
  async function findSources(){
@@ -165,29 +227,29 @@ const course=(()=>{
    await proofAction(s,'begin');
  }
  function review(){
-   if($('c-title'))$('c-title').closest('label').hidden=false;
-   const settings={mode:'auto',...params()};if(!D.brief.trim()&&!D.title.trim())throw Error('先写作业要求或研究方向。');
-   if(!D.draft)D.draft=intake.privateText(D.brief);
+   const settings={mode:'auto',...params()};
+   if(!D.brief.trim()&&!D.title.trim()){$('c-brief').focus();throw Error(D.tab==='topics'?'先写下课程名称或选题方向。':'先写下要求，或导入作业文件。')}
+   if(D.draft===null)D.draft=intake.privateText(D.brief);
    const supplement=D.requirements.length?plus('本组补充清单只留在本页。需要模型考虑的内容请写进上方题面。'):'';
-   $('c-preview').innerHTML=`<div class="c-review"><h3>确认发送内容</h3>
+   stage(`<div class="c-review"><h3 tabindex="-1">确认发送内容</h3>
     ${plus('请删去姓名、账号和未获授权的材料。')}
     <textarea id="c-send-text" aria-label="可编辑的作业要求" maxlength="30000">${esc(D.draft)}</textarea>
-    <div id="c-send-meta">${esc(rv.question('',settings,intake.scrub(D.title)))}</div>${supplement}
+    <div id="c-send-meta">${esc(rv.question('',settings,direction()))}</div>${supplement}
     <div class="pv-opt" data-course-lookup ${modelSession.supportsCourseSearch()?'':'hidden'}><label><input type="checkbox" id="c-use-web"> 允许 DeepSeek 联网查原始资料</label>
     ${plus('模型可根据题目搜索并打开网页，计入个人用量。请不要提交未公开材料。')}</div>
     <div class="c-between c-tools">${choose('copyPrompt',icon('copy',15)+' 复制提问','','secondary')}${choose('firstOnly','只生成方案','','secondary')}${choose('findData','生成方案并找数据','','primary')}</div>
     ${plus('生成方案调用一次模型，找数据再调用一次。鹭问试读前会列出网址。')}
     <div class="c-live" id="c-model-error" role="alert"></div>
     <details class="c-note"><summary>已有方案？粘贴首稿</summary><textarea id="c-paste-ai" aria-label="已有方案" maxlength="64000" placeholder="粘贴已脱敏的方案正文"></textarea>${choose('parse','使用这份首稿','','secondary')}</details>
-   </div>`;
-   $('c-preview').scrollIntoView({block:'nearest'});
+   </div>`);
+   document.querySelector('#c-preview h3')?.focus();
  }
  function requestText(){
    const v=$('c-send-text')?.value||'',p={mode:'auto',...params()};
    if(D.title.length>12000)throw Error('研究方向超过 1.2 万字，请保留问题与范围。');
    if(!v.trim()&&!D.title.trim())throw Error('请保留任务说明或已有方向。');
    if(!modelSession.secretFree(v)||!modelSession.secretFree(D.title)||intake.privateText(v)!==v.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join('\n'))throw Error('预览中仍有个人信息、链接、号码或密钥，请先移除。');
-   return rv.question(v,p,intake.scrub(D.title));
+   return rv.question(v,p,direction());
  }
  function existing(){
    const raw=rv.safeCopy($('c-paste-ai').value);
@@ -198,7 +260,7 @@ const course=(()=>{
    D.session=s;view.show(s);
  }
  function makeSession(brief,draft,sourceBrief=$('c-send-text').value.trim()){
-   return {brief,sourceBrief,direction:intake.scrub(D.title),chosen:new Set(),params:rv.parameters({mode:'auto',...params()}),draft,personal:[...D.requirements],
+   return {brief,sourceBrief,direction:direction(),chosen:new Set(),params:rv.parameters({mode:'auto',...params()}),draft,personal:[...D.requirements],
      tab:'raw',phase:'draft',feedback:'',plan:null,reports:{},notes:{},error:'',open:[0],table:null};
  }
  const live=(j,id)=>{if(D.job!==j||j.signal.aborted||S.view!=='course')return false;
@@ -428,7 +490,7 @@ const course=(()=>{
      const plan=proofPlan.withPair(t.pending.plan,index,by);
      const j=plan.joins.at(-1);
      t.pending={...t.pending,plan};
-     $('pv-match-feedback').textContent='已选 S'+j.a+' → S'+j.b+'，左表时间'+(by===0?'不变':(by>0?'加':'减')+Math.abs(by)+' 期')+'。确认试读后核对。';
+     $('pv-match-feedback').textContent='已选 S'+j.a+' → S'+j.b+'，左表时间'+(by===0?'不变':(by>0?'加':'减')+Math.abs(by)+' 期')+'。核对来源后可查看两表的共同记录。';
      return;
    }
    if(op==='discard'&&t.current){t.pending=null;t.error='';draw();return}
@@ -500,7 +562,8 @@ const course=(()=>{
      if(!live(j,id)||!valid())return;
      if(!modelSession.secretFree(answer))throw Error('模型返回了疑似密钥，已停止。');
      if(op==='final'){
-       t.answer=rv.safeCopy(answer);if(!t.answer)throw Error('未生成修订稿。');t.tab='answer';
+       t.answer=rv.safeCopy(answer);if(!t.answer)throw Error('未生成修订稿。');
+       t.tab='answer';
      }else t.pending=evidencePreview(answer);
    }catch(err){if(valid())t.error=err.message||'请核对本轮输入，之前的结果仍在。'}
    finally{if(D.job===j){D.job=null;t.busy='';draw()}}
@@ -774,6 +837,8 @@ const course=(()=>{
    if(e)return `<section class="c-method"><h2>${at().field_ids?'怎么试算':'怎么比较'}</h2><p>${esc(e.chart)}</p>${at().field_ids?illustrate(e):''}${m?`<p>${esc(m.method)}</p>${plus('模型提到的材料仍需逐项对照 · '+m.materials.map(x=>esc(x.name)).join('、'))}`:''}
       ${e.blocked.length?`<div class="c-alternative"><b>可调整的方向</b><p>${esc(e.change)}</p>${plus('若老师指定了样本量或年份，先补齐数据。')}</div>`:plot(p)}
       <p class="c-caveat">${esc(e.caution)}</p></section>`;
+   if(!m&&status()[1]===p.check)return `<section class="c-method"><h2>如果做不下去</h2><p>${esc(p.backup)}</p></section>`;
+   if(!m&&status()[1]===p.backup)return `<section class="c-method"><h2>先试什么</h2><p>${esc(p.check)}</p></section>`;
    return `<section class="c-method"><h2>${m?'拟议做法':'先试什么'}</h2><p>${esc(m?.method||p.check)}</p>
      ${m?plus('模型建议，待核对 · '+esc(m.limit)):''}<h3>如果做不下去</h3><p>${esc(m?.fallback||p.backup)}</p></section>`;
  }
@@ -805,7 +870,9 @@ const course=(()=>{
      ${D.brief?`<details class="c-note c-rules"><summary>对照老师的要求 · 仅自己可见</summary><pre>${esc(D.brief)}</pre>${plus('请核对老师指定的材料、方法、提交格式与 AI 使用要求。')}</details>`:''}
      ${constraintBlock()}${statusHTML()}${requireList()}
      <div class="c-live" id="c-error" role="alert"></div>
-     <div class="c-layout"><div class="c-main">${p.evidence?sourceBlock(p.evidence):readingBlock()}${campusBlock()}${approach()}</div>${timeline()}</div>
+     <div class="c-layout${D.tab==='own'?' c-division':''}">
+       ${D.tab==='own'?timeline():''}<div class="c-main">${p.evidence?sourceBlock(p.evidence):readingBlock()}${campusBlock()}${approach()}</div>${D.tab==='own'?'':timeline()}
+     </div>
      <div class="c-bottom">${choose('back','换个做法','','c-link')}${choose('copy',icon('copy',15)+'整理成小组消息','','secondary')}</div>
    </div>`,top);
  }
@@ -1051,10 +1118,13 @@ const course=(()=>{
  }
 
  function newBrief(text,note=''){
-   D.requirements=[];D.review={};
+   // Replacing a document deliberately starts a new checklist. Typing in
+   // the same task must never erase requirements entered by the student.
+   if(note)D.requirements=[];
+   D.draft=null;D.query=null;D.review={};
    invalidate();D.brief=text;D.hint=intake.analyze(text);D.note=note;
    if($('c-extract'))$('c-extract').textContent=note;
-   hints();if(D.tab==='ai')path();
+   hints();optionsLabel();
  }
  async function click(op,v,b){
    if(op.startsWith('rv-'))return resultClick(op.slice(3),v,b);
@@ -1076,6 +1146,7 @@ const course=(()=>{
        box.value=list.join('\n');b.disabled=true;return;
      }
      case 'saveCriteria':{
+       previousWork=null;
        const items=[...new Set($('c-rule-text').value.split('\n').map(s=>s.trim()).filter(Boolean))];
        if(items.length>10||items.some(x=>x.length>220))throw Error('每行一项，不超过 10 项，每项不超过 220 字。');
        if(!modelSession.secretFree(items.join('\n')))throw Error('请移除密钥。');
@@ -1083,21 +1154,29 @@ const course=(()=>{
        if(D.plan)showPlan(false);else hints();return;
      }
      case 'clear':
-       if(!D.brief&&!D.title&&!D.table&&!D.draft){D=no();entry();return}
        modal('清空本页草稿？','<p>作业内容和当前设置会从页面中清除。</p>',choose('confirmClear','清空','','primary'));return;
-     case 'confirmClear':stop();D=no();$('modal').close();entry();return;
+     case 'confirmClear':stop();D=no();previousWork=null;$('modal').close();entry();return;
      case 'file':$('c-file').click();return;
      case 'viewBrief':modal('作业原文','<pre>'+esc(D.brief)+'</pre>');return;
      case 'license':modal('PDF.js 许可','<pre>'+esc($('coursePDFLicense').content.textContent)+'</pre>');return;
-     case 'tab':stop();D.tab=v;path();return;
+     case 'editBrief':stop();stage('');optionsLabel();$('c-brief').focus({preventScroll:true});return;
+     case 'options':{
+       const box=$('c-setup');D.options=box.hidden;box.hidden=!box.hidden;optionsLabel();return;
+     }
+     case 'tab':
+       if(!['ai','topics','own'].includes(v))return;
+       stop();D.tab=v;entry();return;
      case 'hint':{
        const z=D.hint[v];if(!z)return;
        invalidate();D.values[v]=z;$('c-'+v).value=z;if(v==='minutes'){$('c-nospeak').checked=false;$('c-minutes').disabled=false}
-       hints();if(D.tab==='ai')path();toast('已填入，可调整');return;
+       hints();optionsLabel();toast('已填入，可调整');return;
      }
      case 'topic':prepare(v);return;
      case 'own':prepare(null);return;
-     case 'review':review();return;
+     case 'review':
+       if($('c-setup').querySelector(':invalid')){$('c-setup').hidden=false;optionsLabel()}
+       review();
+       return;
      case 'sourceReview':sourceReview();return;
      case 'findSources':await findSources();return;
      case 'copyPrompt':await copyText(requestText(),b);return;
@@ -1106,7 +1185,7 @@ const course=(()=>{
      case 'firstOnly':await send(false);return;
      case 'send':await send();return;
      case 'cancel':stop();review();return;
-     
+
      case 'back':stop();resetEvidence();D.range=null;entry();return;
      case 'scope':{
        const start=+$('c-start').value,end=+$('c-end').value,minimum=+$('c-minimum').value;
@@ -1163,22 +1242,35 @@ const course=(()=>{
    }
    if(S.view==='course'&&b.id==='c-campus-query'){searchCampus(b.value);return}
    if(S.view!=='course'||$('modal').open||D.plan)return;
-   if(b.id==='c-brief')newBrief(b.value);
-   if(b.id==='c-title'){D.title=b.value;invalidate();$('c-preview')?.replaceChildren();$('c-ideas')?.replaceChildren()}
-   if(b.id==='c-send-text')D.draft=b.value;
+   if(b.closest('.c-entry'))previousWork=null;
+   if(b.id==='c-brief'){$('c-error').textContent='';newBrief(b.value)}
+   if(b.id==='c-title'){D.title=b.value;invalidate();optionsLabel()}
+   if(b.id==='c-send-text'){
+     // A deletion on the confirmation screen must survive a trip through
+     // settings, back/forward, and the main text box. Keep a single draft.
+     D.draft=D.brief=b.value;D.query=null;D.note='';D.revision++;
+     $('c-brief').value=b.value;$('c-extract').textContent='';
+     D.hint=intake.analyze(b.value);hints();optionsLabel();
+   }
    if(b.id==='c-query')D.query=b.value;
    if(b.dataset.num){
      D.values[b.dataset.num]=b.value===''?'':Number(b.value);
      if($('c-query'))return;
      if(D.hint.members||D.hint.minutes)hints();
+     if(D.tab==='own')optionsLabel();
      if(b.dataset.num==='minimum'&&$('c-list'))$('c-list').innerHTML=topicRows();
-     if(D.tab==='ai'){invalidate();$('c-preview')?.replaceChildren();$('c-ideas')?.replaceChildren()}
+     if(D.tab!=='own'){invalidate();optionsLabel()}
    }
  });
  document.addEventListener('change',async e=>{
    const b=e.target;if(S.view!=='course')return;
    try{
      if(D.session&&!('table' in b.dataset)){
+        if('pvCheck' in b.dataset&&$('pv-count')){
+          const n=document.querySelectorAll('[data-pv-check]:checked').length;
+          $('pv-count').textContent=n+' / '+document.querySelectorAll('[data-pv-check]').length;
+          return;
+        }
        if(b.hasAttribute('data-amend')){
          const i=Number(b.dataset.amend);
          if(D.session.plan?.requirements[i]?.fix)b.checked?D.session.chosen.add(i):D.session.chosen.delete(i);
@@ -1198,7 +1290,7 @@ const course=(()=>{
        fieldOptions(b.value);$('field-start').value='';$('field-end').value='';return;
      }
      if(b.id==='c-nospeak'){
-       invalidate();D.values.minutes=b.checked?0:'';$('c-minutes').value=D.values.minutes;$('c-minutes').disabled=b.checked;hints();if(D.tab==='ai')path();
+       invalidate();D.values.minutes=b.checked?0:'';$('c-minutes').value=D.values.minutes;$('c-minutes').disabled=b.checked;hints();optionsLabel();
      }
      if(b.id==='c-mode'){D.mode=b.value;invalidate();path()}
      if(b.id==='c-file'&&b.files[0]){
@@ -1207,7 +1299,6 @@ const course=(()=>{
          const p=await courseIO.brief(f);
          if(seq!==fileSeq||S.view!=='course'||D.plan||D.session)return;
          newBrief(p.text,'已读取 '+p.text.length.toLocaleString()+' 字'+(p.skip?' · '+p.skip+' 页未提取到文字':'')+'。请核对原文。');
-         if(D.tab==='topics')D.tab='own';
          entry(false);
        }catch(err){if(seq===fileSeq&&$('c-extract'))$('c-extract').textContent=err.message}
      }
@@ -1226,7 +1317,7 @@ const course=(()=>{
      if(S.view==='course'&&D.plan&&!D.plan.evidence&&!D.tableReport&&$('c-report')?.textContent.trim())showPlan(false);
    });
  });
- window.addEventListener('pagehide',()=>{stop();D=no()});
- return {start,stop};
+ window.addEventListener('pagehide',()=>{stop();previousWork=null;D=no()});
+ return {start,stop,restore};
 })();
 

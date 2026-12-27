@@ -123,6 +123,19 @@ const courseView=(()=>{
  function show(s,top=true){
    if(s.traceOpen){
      setPage('course',`<div class="cw r-view pv-view">${proofView.panel(s)}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
+     const index=$('pv-sections');
+     if(index){
+       const headings=[...document.querySelectorAll('#pv-answer h3')];
+       if(headings.length>=3){
+         headings.forEach((h,i)=>index.add(new Option(h.textContent.slice(0,85),i)));
+         index.hidden=false;
+         index.onchange=()=>{
+           if(index.value==='')return;
+           const h=headings[Number(index.value)];
+           h.tabIndex=-1;h.focus({preventScroll:true});h.scrollIntoView({block:'start'});index.value='';
+         };
+       }
+     }
      modelSession.update();return;
    }
    if(s.verifying){setPage('course',`<div class="cw r-view lv-view">${sourceView.panel(s)}<div id="c-error" role="alert"></div></div>`,top);return}

@@ -12,9 +12,9 @@
 
 ## 课程与项目
 
-[课程项目版](https://garrykin-luwen.ms.show/course/)可以直接在浏览器打开。若先打开了研究版，点顶部「课程项目」。窄屏上弹窗的关闭按钮被悬浮窗挡住时，点弹窗外的灰色区域即可返回。
+[课程项目版](https://garrykin-luwen.ms.show/course/)可以直接在浏览器打开。从研究版进入时，点顶部的课程入口。窄屏上弹窗的关闭按钮被悬浮窗挡住时，点弹窗外的灰色区域即可返回。
 
-手上有一份课程作业、大创选题或竞赛任务，可以从题面开始。先看研究方案，再对照原表核实字段、样本范围和分工。已有资料时可选「只查资料」。课程版和普通研究版可分别使用。
+把课程作业、大创要求或赛题粘贴到输入框，点「制定方案」。发送前可修改题面，也可以复制给自己的 AI。还没定题、只缺资料或已经有方案时，分别选「还没选题」「只找资料」「安排分工」。
 
 [下载课程版完整包](https://raw.githubusercontent.com/GarryKin824/research-database-catalog/main/docs/course/luwen-course.zip) · [使用说明](course/GUIDE.md) · [终端插件](course/INSTALL.md) · [源码与测试](course/)
 

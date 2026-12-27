@@ -18,7 +18,15 @@ const proofView=(()=>{
   }
   function evidenceLines(r){
     const values=[];
+    for(const x of arr(r.lineHits))values.push('“'+x.term+'” 出现在文本第 '+x.lines.join('、')+' 行，最多列前 4 处。');
     const count=n=>n==null?'未核定':nr(n)+' 行';
+    const g=r.requiredGaps;
+    if(g?.rows>0){
+      const brief=arr(g.fields).slice(0,5).map(f=>f.column+(f.numeric?' 缺数值 ':' 缺值 ')+count(f.failed));
+      const more=g.fields.length>5?'等 '+g.fields.length+' 列':'';
+      const overlap=g.multiple?'其中 '+count(g.multiple)+' 同时缺多列。':'';
+      values.push('筛选后有 '+count(g.rows)+' 未通过必填检查。'+brief.join('，')+more+'。'+overlap+'请核对哪些列确实要一起使用。');
+    }
     for(const a of arr(r.calculations)){
       const rule=a.rule==='positive'?'分母 > 0':a.rule==='nonzero'?'分母 ≠ 0':'分母条件待核';
       const extra=[['分母为零',a.zero],['分母为负',a.negative],['缺数或格式待核',a.missing]]
@@ -48,7 +56,7 @@ const proofView=(()=>{
     if(r.cube?.filled===0)return '无值';
     if(needed.some(f=>f.filled===0))return '有必需列无值';
     if(needed.some(f=>f.numericRequired&&f.numeric===0))return '必需列无数值';
-    if(r.time?.periods?.grainMismatch)return '时间粒度待核';
+    if(r.time?.offGrain||r.time?.periods?.grainMismatch)return '时间粒度待核';
     if(arr(r.fields).some(f=>f.key&&!f.actual))return '缺少键列';
     if(r.complete===0&&r.keys?.duplicateRows)return '键有重复';
     if(arr(r.calculations).some(x=>x.usable===0))return r.calculations.length===1?'无可相除的记录':'部分比值无可相除的记录';
@@ -100,6 +108,7 @@ const proofView=(()=>{
     else if(periods?.missing?.length)issues.push('原始记录缺期 '+periods.missing.slice(0,20).join('、'));
     else if(r.time?.missingComplete?.length)issues.push('没有满足全部检查的年份 '+r.time.missingComplete.slice(0,24).join('、')+(r.time.missingComplete.length>24?'…':''));
     else if(r.time?.missing?.length)issues.push('未见记录的年份 '+r.time.missing.slice(0,24).join('、')+(r.time.missing.length>24?'…':''));
+    if(r.periodPanel&&r.periodPanel.full<r.periodPanel.units)issues.push('已见对象中 '+r.periodPanel.full+' / '+r.periodPanel.units+' 个逐期完整');
     for(const f of arr(r.filters))if(f.missing.length)issues.push(f.column+' 未见 '+f.missing.slice(0,8).join('、')+(f.missing.length>8?'…':''));
     return issues;
   }
@@ -121,9 +130,12 @@ const proofView=(()=>{
         <p><b>${esc(status(r))}</b></p>${small(scope(r))}
         ${notes([r.error,r.hint,...evidenceLines(r),...gaps(r)])}${perColumn}${selected}${notes(arr(r.flags).filter(f=>!(r.headerRow>1&&f.startsWith('从第 '+r.headerRow+' 行读取表头'))&&!(r.partial&&f.startsWith('只读到部分数据')&&arr(r.flags).some(x=>x.startsWith('大表只读')))))}
         ${basis.length?`<details><summary>字段定义</summary>${notes(basis)}</details>`:''}
-        ${raw.length?`<details><summary>原始表头 · ${nr(r.columnCount)} 列${r.unlisted?'（仅显示前 '+raw.length+' 列）':''}</summary><div class="pv-wrap">${esc(raw.join(' · '))}</div></details>`:''}
+        ${raw.length?`<details><summary>${r.sourcePaths?.length?'展开后的列名':'原始表头'} · ${nr(r.columnCount)} 列${r.unlisted?'（仅显示前 '+raw.length+' 列）':''}</summary><div class="pv-wrap">${esc(raw.join(' · '))}</div></details>`:''}
+        ${r.sourcePaths?.length?`<details><summary>原始字段路径</summary><div class="pv-wrap">${r.sourcePaths.map(v=>`<div><code>${esc(v.path)}</code> → ${esc(v.column)}</div>`).join('')}</div></details>`:''}
         ${marked.length?small('正文提及 '+marked.join('、')):''}
+        ${r.otherColumns?.columns?.length?`<details><summary>检查其他列</summary>${small('以下只统计文件开头 '+r.otherColumns.firstRows+' 行，尚未按作业范围筛选。')}<div class="pv-table"><table><thead><tr><th>原列名</th><th>有值</th><th>数值</th><th>不同值</th></tr></thead><tbody>${r.otherColumns.columns.map(row=>`<tr>${row.map(x=>`<td>${esc(x??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`:''}
         ${arr(r.entries).length?`<details><summary>目录条目</summary>${notes(r.entries.slice(0,12).map(v=>[v.code,v.title].filter(Boolean).join(' · ')))}</details>`:''}
+        ${arr(r.distributions).length?`<details class="pv-assets"><summary>发布页提供的文件 · ${r.distributions.length}</summary>${r.distributions.map(v=>`<div>${official(v.url,[v.title||'文件',v.format].filter(Boolean).join(' · '))}</div>`).join('')}</details>`:''}
         ${arr(r.links).length?`<details><summary>页内链接</summary>${r.links.slice(0,6).map(v=>`<div>${official(v.url,v.title)}</div>`).join('')}</details>`:''}
         <details><summary>核验凭据</summary><div class="pv-wrap">${esc([r.url,r.readAt,r.bytes?nr(r.bytes)+' 字节':'',r.sha256?'SHA-256 '+r.sha256:''].filter(Boolean).join('\n'))}</div></details>
       </div>`;
@@ -195,21 +207,21 @@ const proofView=(()=>{
       const best=records[0],sel=groupTitle(c,p),campus=arr(lookup.campus),book=arr(lookup.matches);
       const canRead=work.requests.some(x=>x.id===c.id);
       const fallback=completed&&!t.busy?recovery(c,records):'';
-      const tag=best?(best.late?'发布晚于拟用时点 · ':'')+observation(best,records):completed?'未试读':canRead?'待试读':campus.length?'查馆藏权限':book.length?'有目录线索':'需另取材料';
+      const tag=best?(best.late?'发布晚于拟用时点 · ':'')+observation(best,records):completed?'未读取':canRead?'待核对':campus.length?'查馆藏权限':book.length?'有目录线索':'需另取材料';
       const measured=best?.kind==='rows'&&!best.late&&best.role==='source'&&!best.partial&&!best.aggregated&&!(best.summaryRows>0)&&
         best.complete>0&&best.complete===best.scoped&&!rowIssue(best);
       const tone=measured?'pv-hit':best&&['rows','empty','failed','unread'].includes(best.kind)?'pv-caution':'';
       const precise=unique(records.filter(o=>o.kind==='index').flatMap(o=>arr(o.entries)).map(d=>d.code).filter(code=>code&&fromIncludes(c,code)));
       const info=facts(best)||(precise.length?`<span class="pv-fields"><span>目录代码</span> <code>${esc(precise.join('　'))}</code></span>`:'');
       return `<details class="pv-source" id="pv-${c.id}">
-        <summary><span class="pv-code">${c.id}</span><span class="pv-name"><b>${esc(c.source)}</b></span>
+        <summary><span class="pv-code">${c.id}</span><span class="pv-name"><b>${esc(c.source)}</b>${sel&&sel.trim()!==c.source?`<small>${esc(sel)}</small>`:''}</span>
           <span class="pv-outcome ${tone}">${esc(tag)}</span>
           ${info?`<span class="pv-facts">${info}</span>`:''}<span class="pv-caret" aria-hidden="true"></span></summary>
         <div class="pv-more">
           ${fallback}${records.map(detail).join('')}
-          ${item(sel,'拟核用途')}${item(c.asOf,'拟用资料截至')}
+          ${item(c.asOf,'拟用资料截至')}
           ${c.binding==='indexed'?item(c.for.map(n=>p.needs[n-1]).filter(Boolean).join('、'),'按旧编号关联，待核实'):''}
-          ${item(c.find,'模型提出的待核说法')}${item(c.values.join('、'),'拟用列')}${item(c.keys.join(' × '),'拟用键')}
+          ${item(c.find,'查找方法与待核事项')}${item(c.values.join('、'),'拟用列')}${item(c.keys.join(' × '),'拟用键')}
           ${item(arr(c.anchors).join('、'),'待查原文')}
           ${item(c.where.map(f=>f.column+' = '+f.values.join('、')).join('　'),'筛选')}
           ${item([c.time,c.start,c.end].filter(Boolean).join(' · '),'时间')}
@@ -237,12 +249,15 @@ const proofView=(()=>{
   }
   function addresses(w){
     const all=unique(w.requests.map(q=>q.url)),initial=new Set(w.selected);
-    if(!all.length)return small('暂时没有可直接请求的地址。可按目录或原站核对，另行导入表格。');
-    return `${pairPicker(w)}<details class="pv-domain" open><summary>选择公开网址　${all.length}</summary>
+    if(!all.length)return small('暂时没有可直接读取的地址。可查看来源，或自行导入文件。');
+    const hosts=unique(w.requests.map(q=>q.host));
+    const pending=w.requests.some(q=>q.manual)||all.length>w.limit;
+    return `<details class="pv-domain" ${pending?'open':''}><summary>选择访问的网址 <span id="pv-count">${initial.size} / ${all.length}</span></summary>
       <div class="pv-addresses">${all.map((url,i)=>{
        const rows=w.requests.filter(x=>x.url===url),r=rows[0];
-       return `<div class="pv-addr"><label><input type="checkbox" data-pv-check="${i}" ${initial.has(url)?'checked':''}><span>${esc(r.host)} <small>${esc(rows.map(q=>q.id).join('、')+' · '+(r.manual?'核对网址后勾选':r.note))}</small></span></label><details ${r.manual?'open':''}><summary>网址</summary><div class="pv-wrap">${esc(url)}</div></details></div>`;
-      }).join('')}</div>${all.length>w.limit?small('一次最多选择 '+w.limit+' 个地址。'):''}</details>`;
+       return `<div class="pv-addr"><label><input type="checkbox" data-pv-check="${i}" ${initial.has(url)?'checked':''}><span>${esc(r.host)} <small>${esc(rows.map(q=>q.id).join('、')+' · '+(r.manual?'请先确认这个网址':r.note))}</small></span></label><details ${r.manual?'open':''}><summary>网址</summary><div class="pv-wrap">${esc(url)}</div></details></div>`;
+      }).join('')}</div>${all.length>w.limit?small('一次最多选择 '+w.limit+' 个地址。'):''}</details>
+      <div class="pv-where">${esc(hosts.join('、'))}</div>${pairPicker(w)}`;
   }
   // Surface the computed evidence independently from the prose. A page that
   // happens to mention a topic cannot outrank verified observation columns.
@@ -274,33 +289,37 @@ const proofView=(()=>{
     const entries=ledger(t.result),direct=t.result.receipts.filter(x=>x.role==='source'&&x.kind==='rows').length;
     const header=direct?'直接读到 '+direct+' 份表格，查看字段与缺口':(local?'公开入口未读到数据，已另核本机样本':'尚未读到原始数据行，查看已查资料');
     const blocking=arr(t.result.conflicts);
-    const first=blocking[0],important=first?(first.level==='note'?'核对提醒　':'首要缺口　')+first.id+'　'+first.why:'';
+    const first=blocking[0],name=first&&entries.find(x=>x.id===first.id)?.name;
+    const important=first?(name&&name.length<=38?name:first.id)+' · '+first.why:'';
     return `<details class="pv-ledger"><summary>${esc(important||header)}</summary>${local?small(local):''}${first?small(header):''}${blocking.slice(1).map(q=>small(q.id+'　'+q.why)).join('')}${entries.map(x=>button('goto',`<span>${esc(x.id)}　${esc(x.name)}</span><b>${esc(x.text)}</b>`,x.id,'pv-ledger-item')).join('')}</details>`;
   }
   function narrative(t){
     const msg=courseView.prose(t.answer).replace(/\[S([1-8])\]/g,(s,n)=>t.current.plan.checks[n-1]?button('goto',s,'S'+n,'pv-cite'):s);
-    return `${compactLedger(t)}<article class="r-prose" id="pv-answer">${msg}</article>${referenceList(t)}`;
+    return `<div class="pv-extras"><select id="pv-sections" aria-label="跳到方案章节" hidden><option value="">跳到章节</option></select></div>${compactLedger(t)}<article class="r-prose" id="pv-answer">${msg}</article>${referenceList(t)}`;
   }
   function panel(s){
     const t=s.trace,w=active(t),complete=!!t.result&&!t.pending,answer=!!t.answer;
-    const heading=s.sourcesOnly?(complete?'公开资料与出处':'查找公开资料'):answer?'可行方案':t.pending&&t.result?'核对修订后的来源':complete?'数据核验结果':'核对数据来源';
-    const tab=answer?`<div class="r-tabs">${[['answer','修订方案'],['sources','数据与字段'],['draft','原方案']].map(([k,label])=>`<button type="button" data-course="rv-p-tab" data-value="${k}" aria-pressed="${t.tab===k}">${label}</button>`).join('')}</div>`:'';
-    const run=!!t.busy?`<div class="pv-work c-between"><div role="status" id="pv-progress">${esc(t.busy)}</div>${button('stop','停止')}</div>`:
-      t.pending?`<div class="pv-work"><div class="c-bar">${w.requests.length?button('read',t.result?'确认补查':'确认试读','','primary'):''}
-        ${button('skip','只核对本页目录','','secondary')}${t.result?button('discard','保留上次结果'):''}</div>
-        ${small('只试读勾选的公开网址。XLSX 直链上限 24 MB，其他 8 MB。不会发送作业、密钥或登录信息。')}
-        ${t.web&&modelSession.supportsCourseSearch()&&w.requests.some(x=>proofRun.pageEligible(x.url))?`<div class="pv-opt" data-course-lookup><label><input type="checkbox" id="pv-reader"> 直读网页失败时，请 DeepSeek 代读</label>${small('仅将勾选的公开页面网址交给 DeepSeek Fetch，按次另计费。仅核对网页文字。')}</div>`:''}</div>`:
-      complete&&!answer?`<div class="pv-work">${s.sourcesOnly?'':localOption(t)}<div class="c-bar"><div data-model-slot>${modelSession.badge()}</div>
-       ${t.round<2?button('repair','校正字段与取数路径','','primary'):''}
-       ${s.sourcesOnly?button('save','下载资料和出处','','secondary'):button('final','根据核验整理方案','',t.round>=2?'primary':'secondary')}${button('export','下载核验记录')}</div>
-       ${small(s.sourcesOnly?'校正会把查询、公开地址、字段和核对结果交给模型。本机表格不发送。':'校正和整理各用一次模型。整理只用已有材料。发送题面、原稿、公开地址、字段和汇总计数，本机表格不发送。')}</div>`:
-      answer?`<div class="c-bar pv-actions">${button('save','下载方案和出处','','secondary')}${button('export','下载核验记录')}${button('copy','复制方案')}</div>`:
+    const heading=s.sourcesOnly?(complete?'公开资料与出处':'查找公开资料'):answer?'研究方案':t.pending&&t.result?'核对修订后的来源':complete?'数据核验结果':'核对数据来源';
+    const tab=answer?`<div class="r-tabs">${[['answer','方案'],['sources','数据与字段'],['draft','初稿']].map(([k,label])=>`<button type="button" data-course="rv-p-tab" data-value="${k}" aria-pressed="${t.tab===k}">${label}</button>`).join('')}</div>`:'';
+    const run=t.busy?`<div class="pv-work c-between"><div role="status" id="pv-progress">${esc(t.busy)}</div>${button('stop','停止')}</div>`:
+      t.pending?`<div class="pv-work pv-confirm">
+        ${t.web&&modelSession.supportsCourseSearch()&&w.requests.some(x=>proofRun.pageEligible(x.url))?`<div class="pv-opt" data-course-lookup><label><input type="checkbox" id="pv-reader"> 网页打不开时请 DeepSeek 代读</label>${small('仅发送勾选的公开页面网址，按次另计费。代读只能核对文字。')}</div>`:''}
+        <div class="c-bar">${w.requests.length?button('read',t.result?'核对新来源':'核对数据','','primary'):''}
+        ${button('skip',w.requests.length?'暂不访问':'查看资料清单','',w.requests.length?'secondary':'primary')}${t.result?button('discard','保留上次结果'):''}</div>
+        ${w.requests.length?small('只访问勾选的公开网址，不向这些网站发送作业、密钥或登录信息。'):''}</div>`:
+      complete&&!answer?`<div class="pv-work">${s.sourcesOnly?'':localOption(t)}
+       <div class="c-between pv-next"><div data-model-slot>${modelSession.badge()}</div><div class="c-bar">
+       ${t.round<2?button('repair','复查来源和字段','','primary'):''}
+       ${s.sourcesOnly?button('save','下载资料和出处','',t.round>=2?'primary':'secondary'):button('final','整理研究方案','',t.round>=2?'primary':'secondary')}</div></div>
+       <div class="c-between pv-send">${small(s.sourcesOnly?'复查会把查询和公开核对记录发给模型。':'每项各调用一次模型，使用题面、初稿和公开核对记录。')}${button('export','下载核对记录')}</div></div>`:
+      answer?`<div class="c-bar pv-actions">${t.tab==='sources'?button('export','下载核对记录','','secondary'):t.tab==='answer'?button('copy','复制方案')+button('save',icon('download',15)+'下载方案','','secondary'):''}</div>`:
       `<div class="c-bar">${button('retry','重新查找','','primary')}${s.sourcesOnly?'':button('close','返回原方案')}</div>`;
-    return `<div class="r-head c-between">${button('close',icon('back',15)+(s.sourcesOnly?' 修改查询':' 原方案'),'','c-muted')}${courseView.act('brief',s.sourcesOnly?'查看查询':'查看题面','','c-muted')}</div>
-      <h1>${heading}</h1>${tab}
+
+    return `<div class="r-head c-between">${button('close',icon('back',15)+(s.sourcesOnly?' 修改查询':' 原方案'),'','c-muted')}${courseView.act('brief',s.sourcesOnly?'查看查询':'作业要求','','c-muted')}</div>
+      <div class="c-between pv-heading"><h1>${heading}</h1>${answer&&!t.busy?run:''}</div>${tab}
       ${t.error?`<p role="alert" class="c-amber">${esc(t.error)}</p>`:''}
-      ${answer?run+(t.tab==='answer'?narrative(t):t.tab==='draft'?`<article class="r-prose">${courseView.prose(s.draft)}</article>${referenceList(t,'first')}`:''):''}
-      ${w&&(!answer||t.tab==='sources')?`${!answer&&w.plan.stop?`<details class="pv-decision"><summary>模型建议核实的条件</summary><div class="pv-risk">${esc(w.plan.stop)}</div></details>`:''}
+      ${answer?(t.busy?run:'')+(t.tab==='answer'?narrative(t):t.tab==='draft'?`<article class="r-prose">${courseView.prose(s.draft)}</article>${referenceList(t,'first')}`:''):''}
+      ${w&&(!answer||t.tab==='sources')?`${!answer&&w.plan.stop?`<details class="pv-decision"><summary>先确认什么</summary><div class="pv-risk">${esc(w.plan.stop)}</div></details>`:''}
         ${complete&&!answer?run:''}${cards(t,w,complete)}
         ${t.pending&&!t.busy?addresses(w):''}${!complete?run:''}`:!w?run:''}
       ${s.sourcesOnly?referenceList(t,t.round>1?'repair':'plan'):!answer?`<details class="pv-history"><summary>原方案</summary><article class="r-prose">${courseView.prose(s.draft)}</article>${referenceList(t,'first')}</details>`:''}
@@ -328,7 +347,9 @@ const proofView=(()=>{
       for(const x of arr(i?.matches))lines.push('目录　'+x.code+' '+x.title+' '+x.url+' '+x.asof);
       for(const r of t.result.receipts.filter(r=>r.id===c.id&&r.role!=='local')){
         lines.push([kinds[r.role],r.url,r.readAt,Number.isInteger(r.status)?'HTTP '+r.status:''].filter(Boolean).join('　'),status(r),scope(r));
-        if(r.names?.length)lines.push('实读表头　'+r.names.join('、')+(r.unlisted?'（节选）':''));
+        for(const file of arr(r.distributions))lines.push(['发布页列出，内容待核',file.title,file.format,file.url].filter(Boolean).join('　'));
+        for(const v of arr(r.sourcePaths))lines.push('原始路径　'+v.path+' → '+v.column);
+        if(r.names?.length)lines.push((r.sourcePaths?.length?'展开后的列名　':'实读表头　')+r.names.join('、')+(r.unlisted?'（节选）':''));
         lines.push(r.error||'',r.hint||'',...evidenceLines(r),...gaps(r),...arr(r.flags));
       }
     }

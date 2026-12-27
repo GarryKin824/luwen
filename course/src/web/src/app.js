@@ -1,4 +1,6 @@
 const $=id=>document.getElementById(id);
+if(typeof window!=='undefined'&&window.self!==window.top&&document.documentElement?.classList)
+ document.documentElement.classList.add('embedded');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(act,label,val='',cls='',title='')=>`<button type="button" data-act="${act}" data-val="${esc(val)}" class="${cls}"${title?' title="'+esc(title)+'" aria-label="'+esc(title)+'"':''}>${label}</button>`;
 const out=(url,label,cls='')=>`<a href="${esc(url)}" rel="noopener noreferrer" target="_blank" class="${cls}">${esc(label)}${icon('out',15)}</a>`;
@@ -12,9 +14,11 @@ let timer;
 function toast(v){clearTimeout(timer);$('toast').textContent=v;$('toast').classList.add('show');timer=setTimeout(()=>$('toast').classList.remove('show'),2500)}
 function notice(v){if($('inlineErr'))$('inlineErr').textContent=v;else toast(v)}
 function nav(){
- $('nav').innerHTML=(['finder','saved','course'].includes(S.view)?btn('home',icon('pen',17)+'提问'):'')+
- btn('course',icon('notebook',17)+'课程与项目','',S.view==='course'?'active':'')+
- btn('finder',icon('books',17)+'数据库导航','',S.view==='finder'?'active':'')+btn('saved',icon('bookmark',17)+'收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''),'',S.view==='saved'?'active':'');
+ const here=['finder','saved','course'].includes(S.view)?S.view:'home';
+ const item=(id,glyph,name)=>btn(id,icon(glyph,17)+name,'',here===id?'active':'');
+ $('nav').innerHTML=item('home','pen','提问')+item('course','notebook','课程与项目')+
+  item('finder','books','数据库导航')+item('saved','bookmark','收藏'+(S.saved.size?`<span class="count">${S.saved.size}</span>`:''));
+ $('nav').querySelector('.active')?.setAttribute('aria-current','page');
 }
 const ideas=[
  ['厦门岛内和岛外，哪里的人口增长更快？','一个国家越富裕，生育率就越低吗？','中学生每周学习越久，数学成绩就越好吗？'],
@@ -54,10 +58,41 @@ function bindComposer(){
  $('ask').ondrop=e=>{e.preventDefault();$('ask').classList.remove('drag');readFile(e.dataTransfer.files[0])};
  fitInput();
 }
+// Store only navigation labels in history. Drafts, files, URLs, access
+// keys and model responses never enter browser history or query strings.
+let changingView=false,initialVisit=true,priorLocation='';
+function currentView(){
+ const entry=document.querySelector('#app .c-entry');
+ return {lw:S.view,mode:entry?.dataset.mode||'',step:$('c-query')?'lookup':$('c-send-text')?'confirm':''};
+}
+function rememberView(){
+ if(changingView)return;
+ const state=currentView(),next=JSON.stringify(state);
+ if(next===priorLocation)return;
+ try{
+   history[initialVisit?'replaceState':'pushState'](state,'');
+   initialVisit=false;priorLocation=next;
+ }catch{}
+}
+window.addEventListener('popstate',evt=>{
+ const p=evt.state;
+ if(!p||!['home','result','finder','saved','course'].includes(p.lw))return;
+ changingView=true;
+ try{
+   if($('modal').open)$('modal').close();
+   if(p.lw==='course')course.restore(p.step,p.mode);
+   else if(p.lw==='finder'||p.lw==='saved'){
+      cancelModel();S.pending=null;S.version++;finder(p.lw==='saved');
+   }else if(p.lw==='result'&&S.active)renderAnswer(true);
+   else home(true);
+   priorLocation=JSON.stringify(currentView());
+ }finally{changingView=false}
+});
 function setPage(name,html,top=true){
  if(S.view==='course'&&name!=='course')course.stop();
  modelSession.closePicker();
  S.view=name;nav();$('app').innerHTML=html;document.body.dataset.view=name;
+ rememberView();
  if(top)scrollTo(0,0);
 }
 function home(edit=false){
@@ -413,6 +448,8 @@ function openPaste(){
 }
 function act(name,v,b){
  const r=S.report,d=$('modal');
+ const inNav=b?.closest?.('#nav');
+ if(inNav&&name===S.view){scrollTo(0,0);return}
  switch(name){
   case 'course':course.start();break;
   case 'model':modelSession.toggle(b);break;
@@ -438,7 +475,13 @@ function act(name,v,b){
   case 'jumpDiscussion':focusDiscussion();break;
   case 'studyHandoff':handoff();break;
   case 'studyJSON':downloadFile('鹭问-研究方案.json',JSON.stringify(studyPacket(),null,2),'application/json;charset=utf-8');d.close();break;
-  case 'home':home();break;
+  case 'home':
+   if((inNav||b?.classList.contains('brand'))&&S.view!=='result'){
+     if(S.view==='home'){scrollTo(0,0);break}
+     if(S.active){renderAnswer(true);break}
+     home(!!S.input||!!S.file);
+   }else home();
+   break;
   case 'edit':home(true);break;
   case 'resume':renderAnswer(true);break;
   case 'finder':case 'saved':
