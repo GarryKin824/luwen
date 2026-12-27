@@ -388,7 +388,12 @@ const course=(()=>{
      if(!shouldReview){view.show(s);return}
      await revisit(s,run,j,id);
    }catch(e){
-     if(D.job===j&&!j.signal.aborted)displayError(e);
+     if(D.job===j&&!j.signal.aborted){
+       displayError(e);
+       if($('c-model-error')&&!/^已取消|^已停止/.test(e?.message||'')){
+         $('c-model-error').insertAdjacentHTML('beforeend',' '+btn('finder','继续查找已有数据','','link'));
+       }
+     }
    }finally{
      if(D.job===j){D.job=null;buttons.forEach(b=>b.disabled=false);if($('c-send-text'))$('c-send-text').readOnly=false}
    }

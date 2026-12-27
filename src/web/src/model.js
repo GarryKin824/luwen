@@ -42,7 +42,7 @@ const modelSession=(()=>{
    personal:el=>accounts.length?toggle(el):settings(null),
    changed:()=>{generation++;update()}
  }):null;
- const shared=()=>!!trial&&!current&&!phoneLink.guest()&&trial.enabled();
+ const shared=()=>!!trial&&!current&&!phoneLink.guest();
  const active=()=>!!current||phoneLink.guest()||shared();
  const secretFree=(v,c=current)=>typeof v==='string'&&(!c||!v.includes(c.key))&&accounts.every(a=>!v.includes(a.key));
  const campusName=model=>campusModels.find(row=>row[0]===model)?.[1];

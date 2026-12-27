@@ -8,7 +8,11 @@ function createSharedTrial(hooks) {
  function put(key,value){try{localStorage.setItem('luwen.trial.'+key,value)}catch{}}
  let client=get('id');
  if(!/^[a-f0-9]{32}$/.test(client||'')){client=random();put('id',client)}
- let mode=get('mode')==='local'?'local':'shared';
+ // A visitor who disabled AI must confirm again before sending anything.
+ if(get('mode')==='local'){
+   try{sessionStorage.removeItem('luwen.trial.consented')}catch{}
+ }
+ try{localStorage.removeItem('luwen.trial.mode')}catch{}
  let level=Object.hasOwn(names,get('level'))?get('level'):'off';
  let status=null,session='',stamp=0,loading=null,seq=0,menu,trigger,consent=false,resetTimer;
  const groups=new WeakMap();
@@ -63,7 +67,7 @@ function createSharedTrial(hooks) {
    clearTimeout(resetTimer);
    const next=[s.dayReset,s.retryAt].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
    if(next)resetTimer=setTimeout(()=>{
-     if(mode==='shared'&&!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
+     if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
    },(next-s.now+1)*1000);
  }
  function policy(signal,data){
@@ -93,17 +97,17 @@ function createSharedTrial(hooks) {
    return loading;
  }
  function badge(){
-   const text=mode==='local'?'本页数据':'共享 · '+names[level];
+   const text='共享 · '+names[level];
    return `<button type="button" class="trial-button" data-trial-button aria-label="共享试用、思考程度和个人模型" aria-expanded="false" aria-haspopup="dialog">
-   <span class="trial-light" data-state="${mode==='local'?'local':state()}"></span><span data-trial-name>${text}</span><small data-trial-balance>${mode==='local'?'':brief()}</small>${icon('down',14)}</button>`;
+   <span class="trial-light" data-state="${state()}"></span><span data-trial-name>${text}</span><small data-trial-balance>${brief()}</small>${icon('down',14)}</button>`;
  }
  function paint(){
    document.querySelectorAll('[data-trial-button]').forEach(el=>{
-    const s=mode==='local'?'local':state(),short=brief();
+    const s=state(),short=brief();
     el.querySelector('.trial-light').dataset.state=s;
-    el.querySelector('[data-trial-balance]').textContent=mode==='local'?'':short;
-    el.querySelector('[data-trial-name]').textContent=mode==='local'?'本页数据':'共享 · '+names[level];
-    el.title=mode==='local'?'选择模型':'共享试用 · '+full[level]+' · '+short;
+    el.querySelector('[data-trial-balance]').textContent=short;
+    el.querySelector('[data-trial-name]').textContent='共享 · '+names[level];
+    el.title='共享试用 · '+full[level]+' · '+short;
     el.setAttribute('aria-label',el.title+'，查看额度和切换模型');
    });
    if(menu)render();
@@ -129,24 +133,21 @@ function createSharedTrial(hooks) {
    const block=!['ready','checking','daily'].includes(note);
    const focus=menu.contains(document.activeElement)?document.activeElement.dataset.choice:null;
    menu.innerHTML=`<div class="trial-head"><strong>共享试用</strong><button type="button" data-choice="refresh">${icon('restore',15)}刷新</button></div>
-    <p class="trial-muted">DeepSeek V4.1 Flash · OpenDesign</p>
-    ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${mode==='shared'&&k===level}">
-      <span>${full[k]}</span><span>${k==='off'?'不设每日次数':status?.daily?'剩 '+status.daily[k]+' / '+status.limits[k]+' 次':'—'}</span>${mode==='shared'&&k===level?icon('check',15):'<i></i>'}</button>`).join('')}
+    <p class="trial-muted trial-model"><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer" aria-label="DeepSeek V4.1 Flash 1214 官方模型说明">DeepSeek V4.1 Flash 1214</a></p>
+    ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${k===level}">
+      <span>${full[k]}</span><span>${k==='off'?'不设每日次数':status?.daily?'剩 '+status.daily[k]+' / '+status.limits[k]+' 次':'—'}</span>${k===level?icon('check',15):'<i></i>'}</button>`).join('')}
     <p class="trial-muted">按本浏览器计次，每天北京时间 0 点重置。</p>
     ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,status?.retryAt)}</p>`:''}
-    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 Key ${icon('right',14)}</button>
-    <button type="button" data-choice="local" aria-pressed="${mode==='local'}">仅用本页数据</button></div>`;
+    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button></div>`;
    if(focus)menu.querySelector('[data-choice="'+focus+'"]')?.focus({preventScroll:true});
    position();
  }
  function choose(value){
-   if(!Object.hasOwn(names,value)&&value!=='local')return;
+   if(!Object.hasOwn(names,value))return;
    if(hooks.locked()){toast('请先完成或停止当前研究。');return}
-   mode=value==='local'?'local':'shared';
-   if(mode==='shared'){level=value;put('level',level)}
-   put('mode',mode);
+   level=value;put('level',level);
    close();hooks.changed();paint();
-   if(mode==='shared')refresh();
+   refresh();
  }
  function open(el){
    if(el===trigger){close(true);return}
@@ -176,10 +177,10 @@ function createSharedTrial(hooks) {
  window.addEventListener('resize',position);
  window.addEventListener('scroll',position,{passive:true});
  window.visualViewport?.addEventListener('resize',position);
- window.addEventListener('pageshow',()=>{if(mode==='shared'&&document.querySelector('[data-trial-button]'))refresh()});
+ window.addEventListener('pageshow',()=>{if(document.querySelector('[data-trial-button]'))refresh()});
  window.addEventListener('pagehide',()=>{close();seq++;session=''});
  document.addEventListener('visibilitychange',()=>{
-   if(!document.hidden&&mode==='shared'&&document.querySelector('[data-trial-button]'))refresh();
+   if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh();
  });
  function confirmShared(signal){
   try{if(sessionStorage.getItem('luwen.trial.consented')==='v1')consent=true}catch{}
@@ -319,6 +320,6 @@ function createSharedTrial(hooks) {
    run.bindTrial=s=>groups.set(s,record);
    return run;
  }
- return {badge,close,start,refresh,enabled:()=>mode==='shared',choose,
+ return {badge,close,start,refresh,choose,
          label:()=> '共享试用 · OpenDesign · DeepSeek V4.1 Flash · '+names[level]};
 }
