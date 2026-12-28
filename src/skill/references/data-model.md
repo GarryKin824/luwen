@@ -1,6 +1,6 @@
 # 鹭问取数指南
 
-解压后将完整的 `research-database-catalog` 文件夹放进客户端的技能目录，或直接进入该文件夹使用 Python 3.12。脚本不依赖第三方包。无需单独安装数据库或后台服务。
+解压后将完整的 `luwen` 文件夹放进客户端的技能目录，或直接进入该文件夹使用 Python 3.12。脚本不依赖第三方包。无需单独安装数据库或后台服务。
 
 ## MCP 配置
 
@@ -11,7 +11,7 @@
   "mcpServers": {
     "luwen": {
       "command": "python",
-      "args": ["-X", "utf8", "/absolute/path/research-database-catalog/scripts/mcp_server.py"]
+      "args": ["-X", "utf8", "/absolute/path/luwen/scripts/mcp_server.py"]
     }
   }
 }
@@ -22,7 +22,7 @@ Codex 的 TOML 配置可写成下面两行参数加一个表名。
 ```toml
 [mcp_servers.luwen]
 command = "python"
-args = ["-X", "utf8", "/absolute/path/research-database-catalog/scripts/mcp_server.py"]
+args = ["-X", "utf8", "/absolute/path/luwen/scripts/mcp_server.py"]
 ```
 
 | 工具 | 用法 |

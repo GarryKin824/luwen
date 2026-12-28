@@ -1,4 +1,4 @@
-name: 公开报告技术问题
+name: 报告鹭问技术问题
 description: 只提交可以公开的内容。私下反馈和领取奖励请使用鹭问网页。
 body:
   - type: markdown
@@ -8,6 +8,18 @@ body:
     id: steps
     attributes:
       label: 遇到了什么问题？
-      placeholder: 简述操作步骤、实际结果和预期结果。
+      placeholder: 请说明使用的版本、操作步骤和预期结果。附图前请遮挡个人信息。
+    validations:
+      required: true
+  - type: dropdown
+    id: edition
+    attributes:
+      label: 使用方式
+      options:
+        - 网页版
+        - 浏览器扩展
+        - AI 工具插件
+        - Windows 免安装版
+        - 其他
     validations:
       required: true

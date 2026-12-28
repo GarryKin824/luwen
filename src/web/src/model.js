@@ -1,4 +1,4 @@
-const repository='https://github.com/GarryKin824/research-database-catalog';
+const repository='https://github.com/GarryKin824/luwen';
 const courseLocalPreview=()=>document.querySelector('meta[name="course-preview"]');
 function downloadBundle(kind,title){
  const zip={windows:'luwen-windows.zip',extension:'luwen-extension.zip',agent:'luwen-agent.zip',skill:'luwen-skill.zip'}[kind];

@@ -563,7 +563,7 @@ function studyMarkdown(){
  else body.push('','鹭问 · '+DB.date);
  return body.join('\n');
 }
-const installGuide='https://raw.githubusercontent.com/GarryKin824/research-database-catalog/main/INSTALL.md';
+const installGuide='https://raw.githubusercontent.com/GarryKin824/luwen/main/INSTALL.md';
 const installPrompt=`请阅读 ${installGuide} ，在当前环境安装鹭问并完成试用验证。`;
 function handoff(){
  const prompt='请使用鹭问研究插件复核随附的研究方案。先用 luwen_study 验证候选来源和试取范围，核对各变量的口径、指定来源与候选来源，检查已授权工具的实际可用性。核对数据后给出可复现的结果。如无法取数，请具体说明缺口并调整方案。';
@@ -598,7 +598,7 @@ function agentInstall(){
    steps=`<p class="muted">需要 Python 3.12。解压后，在对应系统的文件夹内运行命令。Windows 选 windows，macOS 和 Linux 选 posix。</p>${snippets(command[i],i===1?'打开新会话，选择 luwen:research，写下研究问题。':'打开新会话，输入 /luwen:research 和研究问题。')}`;
   }else{
    steps=`<p class="muted">解压后，按你的客户端支持的方式接入。运行取数工具需要 Python 3.12。</p>
-   <details><summary>导入技能（Skill）</summary><p>在客户端的技能设置中导入 research-database-catalog 文件夹，保留其中的 SKILL.md 和全部子目录。</p></details>
+   <details><summary>导入技能（Skill）</summary><p>在客户端的技能设置中导入 luwen 文件夹，保留其中的 SKILL.md 和全部子目录。</p></details>
    <details><summary>连接工具（MCP）</summary><p>在客户端添加本地 stdio 服务。将下面的路径替换为解压后 mcp_server.py 的完整路径。</p>
    ${select('installOS',[['windows','Windows'],['posix','macOS / Linux']],/Win/.test(navigator.platform)?'windows':'posix','操作系统')}
    <pre id="setupCode"></pre>${btn('copySetup','复制配置','','secondary')}</details>`;
@@ -615,7 +615,7 @@ function agentInstall(){
   if($('installOS')){
    const refresh=()=>{
     const windows=$('installOS').value==='windows';
-    const script=(windows?'C:/':'/')+'path/to/research-database-catalog/scripts/mcp_server.py';
+    const script=(windows?'C:/':'/')+'path/to/luwen/scripts/mcp_server.py';
     const luwen={command:windows?'py':'python3',args:[...(windows?['-3.12']:[]),'-X','utf8',script]};
     $('setupCode').textContent=JSON.stringify({mcpServers:{luwen}},null,2);
    };

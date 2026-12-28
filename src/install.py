@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install one verified LuWen package. Standard library only. No model/API credentials."""
+"""Install one verified Luwen package. Standard library only. No model/API credentials."""
 from __future__ import annotations
 
 import argparse
@@ -17,13 +17,13 @@ from http.client import HTTPException
 from urllib.request import urlopen
 import zipfile
 
-VERSION = "3.0.2"
-ORIGIN = "https://github.com/GarryKin824/research-database-catalog"
+VERSION = "3.1.0"
+ORIGIN = "https://github.com/GarryKin824/luwen"
 PACKAGES = {
-    "agent": "c3f602892a30436a4b2d1a01a40b884bfbe7b1b6a6f27cf16b9329c53c55bf93",
-    "skill": "3b54cac0b1ee68d9352f878689f70fc6d2854259e5309f95923ee82f2630e66b",
+    "agent": "239cd57b7211ceb87c64c710633c59a62dff1bc109c65e5f451e85f221ac3ed0",
+    "skill": "9afe0601c211a14d83466f2df6ea5489595e396bc1951cba78bd49b6e49f0aab",
 }
-SKILL = "research-database-catalog"
+SKILL = "luwen"
 MARKET = "luwen-research"
 PLUGIN = "luwen@" + MARKET
 SYSTEM = "windows" if os.name == "nt" else "posix"

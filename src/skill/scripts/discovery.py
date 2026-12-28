@@ -1,4 +1,4 @@
-"""Local retrieval, question interpretation and batch access for the LuWen skill."""
+"""Local retrieval, question interpretation and batch access for the Luwen skill."""
 from __future__ import annotations
 
 import csv

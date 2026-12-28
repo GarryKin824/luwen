@@ -56,7 +56,7 @@ def package(windows=False):
         copy(HERE/'skill/SKILL.md',skill/'SKILL.md')
         copy(HERE/'skill/agents/openai.yaml',skill/'agents/openai.yaml')
         copy(ROOT/'LICENSE',skill/'LICENSE')
-        archive(DIST/'luwen-skill.zip',files(skill,'research-database-catalog/'))
+        archive(DIST/'luwen-skill.zip',files(skill,'luwen/'))
         kinds=['agent','extension','skill','web']
         if windows:
             archive(DIST/'luwen-windows.zip',campus.build(temp/'portable'))

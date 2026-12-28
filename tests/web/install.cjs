@@ -6,6 +6,9 @@ const root=path.resolve(__dirname,'../..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf-8');
 const prompt=read('README.md').split('\n').find(line=>line.includes('/main/INSTALL.md'));
 assert(prompt&&read('docs/plugin.md').includes(prompt));
+assert(prompt.includes('https://raw.githubusercontent.com/GarryKin824/luwen/main/INSTALL.md'));
+assert.match(read('src/skill/SKILL.md'),/^name: luwen$/m);
+assert.match(read('src/skill/agents/openai.yaml'),/\$luwen\b/);
 const url=prompt.match(/https:\/\/\S+\/main\/INSTALL\.md/)[0];
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_FOR_TESTING,headless:true});

@@ -1,16 +1,27 @@
+# Build output
 /dist/
 /build/
 /qa/
 /src/campus/page.gz
 /src/service/prompts.json
+
+# Local environments and caches
+.venv/
 __pycache__/
 *.py[cod]
-*.sqlite3
-*.sqlite3-*
+node_modules/
+.pytest_cache/
+.DS_Store
+Thumbs.db
+
+# Private configuration and local records
 .env
 .env.*
-node_modules/
-private-data/
-.pytest_cache/
 *.key
+*.pem
 /src/service/owner.pub
+private-data/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*

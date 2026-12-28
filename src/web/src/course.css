@@ -1,4 +1,4 @@
-/* The course view uses the existing LuWen palette and native form controls. */
+/* The course view uses the existing Luwen palette and native form controls. */
 body[data-view=course]{background:#fff}
 body[data-view=course] header{border-bottom:1px solid var(--line)}
 body[data-view=course] main{width:min(998px,calc(100% - 72px))}

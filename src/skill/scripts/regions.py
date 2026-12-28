@@ -103,7 +103,7 @@ def local_result(dataset_id,meta,measure,course,feature,start,end,compare=None):
         t=course_data["features"][group]
         meta.update(course=key,subject=course_data["name"],feature=group,n=course_data["n"],
                     note="葡萄牙两所中学。按课程单独统计 G3，0–20 分，零分计入。两门课程有重复学生，不合并人数。描述差异不代表因果。",
-                    source="https://doi.org/10.24432/C5TG7T",credit="Cortez, P. (2008). Student Performance. UCI, CC BY 4.0. Group means calculated by LuWen.")
+                    source="https://doi.org/10.24432/C5TG7T",credit="Cortez, P. (2008). Student Performance. UCI, CC BY 4.0. Group means calculated by Luwen.")
         cols=[t["label"],"末次成绩均值（满分20）","人数"]
         rows=t["rows"]
     else:

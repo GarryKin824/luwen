@@ -2,3 +2,8 @@
 *.png binary
 *.zip binary
 *.bin binary
+*.jpg binary
+*.webp binary
+*.svg text eol=lf
+src/web/vendor/** linguist-vendored
+src/campus/qrcode.js linguist-vendored

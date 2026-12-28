@@ -7,7 +7,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skill"
-VERSION = "3.0.2"
+VERSION = "3.1.0"
 
 
 def emit(path, document):
@@ -29,7 +29,7 @@ def build(target, platform):
             dst=skill / folder / p.name
             dst.parent.mkdir(parents=True,exist_ok=True)
             if p.suffix==".yaml":
-                dst.write_text(p.read_text(encoding="utf-8-sig").replace("$research-database-catalog","$research"),encoding="utf-8",newline="\n")
+                dst.write_text(p.read_text(encoding="utf-8-sig").replace("$luwen","$research"),encoding="utf-8",newline="\n")
             else:
                 shutil.copyfile(p,dst)
     # One set of data, parsing and audit rules, bundled without a JS package manager.
@@ -55,11 +55,11 @@ const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
     for name in ('pdf.min.mjs','pdf.worker.min.mjs','LICENSE'):
         shutil.copyfile(ROOT/'web/vendor/pdfjs'/name,skill/'scripts/pdfjs'/name)
     text=(SKILL/"SKILL.md").read_text(encoding="utf-8-sig")
-    (skill/"SKILL.md").write_text(text.replace("name: research-database-catalog","name: research",1),encoding="utf8",newline="\n")
+    (skill/"SKILL.md").write_text(text.replace("name: luwen","name: research",1),encoding="utf8",newline="\n")
     shutil.copyfile(ROOT.parent/"LICENSE",plugin/"LICENSE")
     shutil.copyfile(ROOT.parent/"docs/plugin.md",plugin/"README.md")
     short="从课程要求或研究问题出发，核对材料与样本，分配任务并复算结果。"
-    common=dict(name="luwen",version=VERSION,description=short,license="MIT",author={"name":"LuWen contributors"})
+    common=dict(name="luwen",version=VERSION,description=short,license="MIT",author={"name":"Luwen contributors"})
     binary="py" if platform=="windows" else "python3"
     flags=(["-3.12"] if platform=="windows" else [])+["-B","-X","utf8"]
     relative="skills/research/scripts/mcp_server.py"
@@ -74,7 +74,7 @@ const norm=s=>String(s??'').normalize('NFKC').toLowerCase().trim();
     emit(plugin/".claude-plugin/plugin.json",dict(**common,network={"hosts":hosts},mcpServers={"luwen":dict(
         command=binary,args=[*flags,"${CLAUDE_PLUGIN_ROOT}/"+relative,"--allow-public-data"])}))
     shutil.copyfile(ROOT/"packaging/luwen.png",plugin/".claude-plugin/icon.png")
-    emit(target/".claude-plugin/marketplace.json",dict(name="luwen-research",description=short,owner={"name":"LuWen contributors"},
+    emit(target/".claude-plugin/marketplace.json",dict(name="luwen-research",description=short,owner={"name":"Luwen contributors"},
         plugins=[dict(name="luwen",source="./plugins/luwen",description=short,version=VERSION)]))
     emit(target/".agents/plugins/marketplace.json",dict(name="luwen-research",interface={"displayName":"鹭问"},
         plugins=[dict(name="luwen",source=dict(source="local",path="./plugins/luwen"),

@@ -1,5 +1,5 @@
 ---
-name: research-database-catalog
+name: luwen
 description: 使用鹭问把研究想法、论文片段、表头或 luwen.research.v1 方案变成可执行的跨学科研究。设计比较或资料采集方法，匹配厦大馆藏和公开来源，试取并核对数据，使用已授权的 MCP、API 与批量工具，复现网页结果。适用于课程作业、大创、竞赛开题、课堂展示、group project、luwen.course.v2 或 luwen.course.v1 小组分工、研究设计、变量寻源、数据收集、复现和 CSV 核验。
 ---
 

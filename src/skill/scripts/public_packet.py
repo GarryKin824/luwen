@@ -114,7 +114,7 @@ def request_public(url):
     start=time.monotonic()
     receipt={'time':datetime.datetime.now(datetime.timezone.utc).isoformat(),'status':None}
     try:
-        req=Request(url,method='GET',headers={'User-Agent':'LuWen-data-check/1.0 (public research preview)','Accept':'*/*','Accept-Encoding':'identity','Connection':'close'})
+        req=Request(url,method='GET',headers={'User-Agent':'Luwen-data-check/1.0 (public research preview)','Accept':'*/*','Accept-Encoding':'identity','Connection':'close'})
         with _open_public(req,u) as r:
             receipt['status']=r.status
             if getattr(r,'url',url)!=url or r.status not in (200,206):
