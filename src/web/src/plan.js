@@ -203,7 +203,7 @@ function studyScreen(r,reportHTML){
    ${fieldPanel(planFields(),S.only?'<small>仅公开来源</small>':'')}
   </div>
   ${state.offline?btn('viewLocalOnly','单独查看 '+esc(state.offline)+icon('right',14),'','link'):''}
-  <div class="actions planActions">${btn('studyDownload',icon('download',16)+'导出方案','','secondary')}${btn('studyHandoff',icon('cube',16)+'交给 Agent','','ghost')}
+  <div class="actions planActions">${btn('studyCourse',icon('calendar',16)+' 按此方案分工','','secondary')}${btn('studyDownload',icon('download',16)+'导出方案','','secondary')}${btn('studyHandoff',icon('cube',16)+'交给 Agent','','ghost')}
    ${btn('checkSample',icon('grid',16)+'核对我的表','','ghost')}
    ${btn('studyTemplate',icon('grid',16)+'采集表','','ghost')}</div>
  </section>`;

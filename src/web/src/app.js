@@ -500,6 +500,7 @@ function act(name,v,b){
   case 'studyNext':changeVersion(S.thread.index+1);break;
   case 'showVersion':changeVersion(+v);break;
   case 'jumpDiscussion':focusDiscussion();break;
+  case 'studyCourse':course.importStudy();break;
   case 'studyHandoff':handoff();break;
   case 'studyJSON':downloadFile('鹭问-研究方案.json',JSON.stringify(studyPacket(),null,2),'application/json;charset=utf-8');d.close();break;
   case 'home':
@@ -546,6 +547,7 @@ function act(name,v,b){
   case 'copyUrl':copyText(v,b);break;
   case 'dataMenu':dataMenu();break;
   case 'viewMaterial':observedData.openTable(v);break;
+  case 'courseCSV':courseBridge.csv(v);break;
   case 'openSet':{
    if(!samplesById[v])break;
    if(S.study||S.active||S.input||S.thread||S.file||S.view==='course'){

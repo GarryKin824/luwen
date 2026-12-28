@@ -256,10 +256,10 @@ const observedData=(()=>{
     preview(r,'样本数据','仅预览来源样本，未替换当前研究。');
    }catch{toast('暂时读不到样本，请查看原始来源。')}
  }
- function listing(q,allowed){
+ function listing(q,allowed,omit=new Set()){
    if(!q)return '';
-   const hits=materialIndex.lookup(q).filter(v=>allowed.has(v.id)).slice(0,3);
-   const fields=hits.length?[]:materialIndex.specificFields(q).filter(f=>allowed.has(f.source)).slice(0,3);
+   const hits=materialIndex.lookup(q).filter(v=>allowed.has(v.id)&&!omit.has(v.measure)).slice(0,3);
+   const fields=hits.length||omit.size?[]:materialIndex.specificFields(q).filter(f=>allowed.has(f.source)).slice(0,3);
    if(fields.length)return '<div class="source-matches">'+fields.map(f=>{
      const src=sourceMap.get(f.source);
      return `<div>${btn('source',esc(f.table||src.name)+icon('right',14),f.source,'evidence-open')}<small>字段目录 · ${esc(f.code)} · ${esc(f.label)}</small></div>`;

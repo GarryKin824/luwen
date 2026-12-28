@@ -1,10 +1,10 @@
-/* Standalone course path. Drafts and source tables live in memory and stay out of the research thread. */
+/* In-memory course session. Only an explicit handoff imports a research outline. */
 const course=(()=>{
  const {topics,modes,fields}=DB.course, intake=courseIntake;
  const choose=(op,label,v='',cls='')=>`<button type="button" class="${cls}" data-course="${op}" data-value="${esc(v)}">${label}</button>`;
- const ninput=(id,label,v,placeholder='')=>{
+ const ninput=(id,label,v,placeholder='',prefix='c-')=>{
    const [lo,hi]=courseCore.bounds[id];
-   return `<label class="c-num"><span>${label}</span><input type="number" inputmode="numeric" min="${lo}" max="${hi}" step="1" id="c-${id}" data-num="${id}" value="${esc(v??'')}" placeholder="${esc(placeholder)}"></label>`;
+   return `<label class="c-num"><span>${label}</span><input type="number" inputmode="numeric" min="${lo}" max="${hi}" step="1" id="${prefix}${id}" data-num="${id}" value="${esc(v??'')}" placeholder="${esc(placeholder)}"></label>`;
  };
  const moPairs=Object.entries(modes).map(([k,m])=>[k,m.name]);
  const modePicker=()=>`<label class="c-mode">作业类型 ${select('c-mode',moPairs,D.mode,'作业类型')}</label>`;
@@ -38,10 +38,45 @@ const course=(()=>{
    start(screen,tab);
  }
  let beforeEdit=null;
+ function importStudy(){
+   const resume=S.view==='course'&&D.research===S.study&&D.brief===S.input;
+   if((S.view!=='result'&&!resume)||!S.study?.plan||D.job)return;
+   const data=courseBridge.snapshot();
+   if(!data.draft||!modelSession.secretFree(data.draft)){toast('请先移除方案中的密钥。');return}
+   const hint=intake.analyze(S.input||data.question);
+   const values=resume?params():{members:hint.groupCheck?'':hint.members,days:hint.days,minutes:hint.timeCheck?'':hint.minutes};
+   const fields=ninput('members','人数',values.members,'','cb-')+ninput('days','剩余天数',values.days,'','cb-')+ninput('minutes','汇报分钟',values.minutes,'选填','cb-');
+   modal('按研究方案分工',`<h3>${esc(data.question)}</h3><div class="c-strip">${fields}</div>
+     <details class="c-note"><summary>查看沿用的方案</summary><pre>${esc(data.draft)}</pre></details>
+     ${plus('将方案和时间安排发给当前模型，不发送原文件。')}
+     ${!resume&&(D.session||D.plan||D.brief||D.title)?plus('将切换到这份方案，原作业可通过「切换版本」找回。'):''}`,
+     '<button id="cb-start" type="button" class="primary">生成分工</button>');
+   $('cb-start').onclick=async()=>{
+     try{
+       const selected={};
+       for(const key of ['members','days','minutes']){
+         const el=$('cb-'+key);
+         if(!el.value&&key!=='minutes')throw Error('请填写人数和剩余天数。');
+         if(!el.checkValidity())throw Error('请检查人数、天数和汇报时长。');
+         selected[key]=el.value===''?null:el.valueAsNumber;
+       }
+       const args=rv.parameters({mode:'auto',...selected});
+       const backup=resume?null:(D.session||D.plan||D.brief||D.title?D:null);
+       const req=rv.question(data.question,args);
+       const session={brief:req,sourceBrief:data.question,direction:'',chosen:new Set(),params:args,draft:data.draft,outline:data.outline,imported:data.items,personal:[],tab:'raw',phase:'draft',feedback:'',plan:null,reports:{},notes:{},error:'',open:[0],table:null,canRestore:!!backup};
+       beforeEdit=backup;previousWork=null;
+       D=no();D.brief=data.question;D.hint=intake.analyze(D.brief);D.modelInfo=modelLog();
+       for(const key of Object.keys(selected)){D.values[key]=selected[key]??'';D.manual[key]=true}
+       D.session=session;$('modal').close();view.show(session);
+       await resultClick('retry','',null);
+     }catch(e){displayError(e)}
+   };
+ }
  function fromResearch(question='',file=false){
    if(!D.session&&!D.plan&&!D.brief&&!D.title&&!D.query&&question&&!S.file){
      // Transfer only the text the student sees. A table upload or chat log is never copied.
      D.brief=String(question).slice(0,30000);
+     if(S.view==='result'&&S.study?.plan)D.research=S.study;
      D.hint=intake.analyze(D.brief);D.screen='';D.tab='ai';
    }
    start();
@@ -102,6 +137,7 @@ const course=(()=>{
        </section>
        <div id="c-extract" role="status" ${own?'hidden':''}>${esc(D.note)}</div>
        <div id="c-suggest"></div>
+       ${D.research&&D.research===S.study&&!own&&D.brief===S.input?choose('reuseStudy','按已有研究方案分工','','c-link'):''}
        <section id="c-setup" ${open?'':'hidden'}>
          ${own?`<div class="c-control">${heading}${modePicker()}</div>${numbers}`:`${numbers}<div class="c-control">${heading}</div>`}
          <div id="c-hints"></div><div id="c-criteria">${requireBar()}</div>
@@ -352,9 +388,11 @@ const course=(()=>{
    if($('rv-progress'))view.preserve(s);else view.show(s);
    try{
      const organized=s.trace?.answer||s.draft;
-     const review=await run(rv.system,rv.request(s.sourceBrief,s.params,organized,s.direction,s.feedback));
+     const evidence=courseBridge.handoffFacts(s.trace?.result);
+     const instructions=[s.direction,evidence?'已核对的数据（直接分配使用任务，缺列或口径问题单独核对）：'+evidence:''].filter(Boolean).join('\n');
+     const review=await run(rv.system,rv.request(s.sourceBrief,s.params,organized,instructions,s.feedback));
      if(!live(j,id)||D.session!==s)return;
-     s.plan=rv.assess({...s,draft:organized,review});s.phase='ready';s.tab='work';
+     s.plan=rv.assess({...s,draft:organized,review});s.organizedText=organized;s.phase='ready';s.tab='work';
    }catch(err){
      if(D.job!==j||D.session!==s||j.signal.aborted)return;
      s.phase='draft';s.error=err.message||'核对未完成，首稿已保留。';
@@ -549,7 +587,7 @@ const course=(()=>{
    if(t.busy||D.job)return;
    if(op==='restore'&&t.corrections){
      t.usingChecked=!t.usingChecked;
-     t.answer=t.usingChecked?t.corrections.answer:t.unchecked;
+     t.answer=t.usingChecked?t.corrections.answer:t.unchecked;courseBridge.switchVersion(s);
      draw(false);return;
    }
    if(op==='check'&&t.answer&&t.checkInput&&!t.corrections){
@@ -563,7 +601,7 @@ const course=(()=>{
        if(!modelSession.secretFree(raw))throw Error('请检查内容中是否含有密钥。');
        const result=proofCheck.apply(t.answer,raw,spec);
        if(!modelSession.secretFree(result.answer))throw Error('校对结果含疑似密钥，已保留原文。');
-       t.unchecked=t.answer;t.corrections=result;t.usingChecked=true;t.answer=result.answer;
+       t.unchecked=t.answer;t.corrections=result;t.usingChecked=true;t.answer=result.answer;courseBridge.switchVersion(s);
      }catch(err){if(D.job===job&&!job.signal.aborted)t.error=err.message||'复查未完成，保留原方案。'}
      finally{if(D.job===job){D.job=null;t.busy='';draw(false)}}
      return;
@@ -599,6 +637,7 @@ const course=(()=>{
    if(op==='local'||op==='file'){
      const c=t.current?.plan.checks.find(o=>o.id===v);if(!c||t.pending)return;
      if(op==='local'){
+       if(!s.traceOpen){s.traceOpen=true;draw(false);jump(v)}
        modal('用本机文件核对',`<p>${esc(c.source)}</p>${view.small('文件留在本机，不进公开核验记录。XLSX 限 24 MB。其他表格限 8 MB，支持 CSV、TSV、JSON、ODS 和压缩文本。')}<input id="pv-file" type="file" accept=".csv,.tsv,.json,.xlsx,.geojson,.zip,.txt,.ods,.gz"><div id="pv-sheet-picker" aria-live="polite"></div>`,proofView.button('file','核对',v,'primary'));
        $('pv-file').onchange=()=>{fileSeq++;$('pv-sheet-picker').replaceChildren();$('c-modal-error').textContent=''};return;
      }
@@ -658,6 +697,8 @@ const course=(()=>{
        const result=await proofRun.run(t.pending,addresses,spec,{signal:j.signal,reader:wantReader?modelSession.pageReader(j.signal):null,progress:(n,m)=>{if(valid()&&$('pv-progress'))$('pv-progress').textContent=`已核对 ${n} / ${m} 个地址`},
             });
        if(!valid())return;
+       await courseBridge.includeTables(t.pending,result,spec);
+       if(!valid())return;
        t.previous=t.result;t.current=t.pending;t.pending=null;t.result=result.report;
        // Discard row data after computing aggregate evidence and common-key counts.
        t.parts=result.parts.map(p=>({receipt:p.receipt}));t.round++;
@@ -669,8 +710,13 @@ const course=(()=>{
      if(s.lookupFacts.facts.length||s.lookupFacts.catalog.length){
        const context=JSON.parse(req.input);
        context.reference_tables=s.lookupFacts.facts;
+       const bundled=t.result?.receipts?.filter(r=>r.bundled)||[];
+       if(bundled.length){
+         context.bundled_tables=bundled.map(r=>({id:r.id,table:r.bundled,columns:r.names,rows:r.rows,eligible:r.complete}));
+       }
        context.catalog_fields=s.lookupFacts.catalog;
        context.reference_rule='先核对表名、地理、统计对象、时间粒度与年份。目录是字段线索，只有实际读取的记录才能支持样本结论。不能把年合计拆成月值。资料不足时指出缺少的原列或样本，不把暂未找到说成不存在。';
+       if(bundled.length)context.reference_rule+=' bundled_tables 为本页实际读取的随页原表，仅确认核对到的列和行，不代表本轮访问过网站。已有的列直接指向方案旁的「看原表」与「下载 CSV」，不要重复要求学生先去网站寻找。其余列与跨表可比性仍按核对记录说明。';
        req.input=JSON.stringify(context);
      }
      if(sampleCounts){
@@ -685,11 +731,20 @@ const course=(()=>{
      if(op==='final'){
        t.answer=rv.safeCopy(answer);if(!t.answer)throw Error('未生成修订稿。');
        // Local sample counts were authorized for that call alone.
-       t.checkInput=sampleCounts?'':req.input;t.tab='answer';
+       t.checkInput=sampleCounts?'':req.input;t.tab='answer';courseBridge.switchVersion(s);
      }else{
        const work=evidencePreview(answer);
+       courseBridge.attach(s,work);
        if(op==='repair'&&t.current&&proofRun.unchanged(work,t.current,t.result)){
          t.round=2;t.error='复查没有找到新的可读地址，已保留上次核对结果。';
+       }else if(work.tables.size&&!work.requests.length&&!s.sourcesOnly){
+         // A packaged table requires no network grant. Apply the same column,
+         // time and key checks as a permitted read, without asking twice.
+         const result={parts:[]};
+         await courseBridge.includeTables(work,result,spec);
+         if(!valid())return;
+         t.previous=t.result;t.current=work;t.pending=null;t.result=result.report;
+         t.parts=result.parts.map(p=>({receipt:p.receipt}));t.round++;
        }else t.pending=work;
      }
    }catch(err){if(valid())t.error=err.message||'请核对本轮输入，之前的结果仍在。'}
@@ -776,6 +831,16 @@ const course=(()=>{
    if(s.sourcesOnly&&op!=='brief')return;
    if(op.startsWith('v-'))return verifyAction(s,op.slice(2),v);
    switch(op){
+    case 'jump':{
+      if(v!=='cb-plan'&&v!=='cb-data')return;
+      const section=$(v);if(section){section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView({block:'start'})}
+      return;
+    }
+    case 'openMaterial':{
+      if(!s.plan?.materials[i])return;
+      s.open=[i];s.tab='materials';view.show(s,false);
+      $('rv-m-'+i)?.scrollIntoView({block:'start'});return;
+    }
     case 'older':{
       if(beforeEdit&&!D.job){
         const old=beforeEdit;beforeEdit=D;D=old;
@@ -1342,6 +1407,7 @@ const course=(()=>{
  }
 
  function newBrief(text,note=''){
+   D.research=null;document.querySelector('[data-course=reuseStudy]')?.remove();
    // Replacing a document deliberately starts a new checklist. Typing in
    // the same task must never erase requirements entered by the student.
    if(note)D.requirements=[];
@@ -1398,6 +1464,7 @@ const course=(()=>{
      }
      case 'topic':prepare(v);return;
      case 'own':prepare(null);return;
+     case 'reuseStudy':importStudy();return;
      case 'review':
        if($('c-setup').querySelector(':invalid')){$('c-setup').hidden=false;optionsLabel()}
        review();
@@ -1472,9 +1539,11 @@ const course=(()=>{
    if(S.view==='course'&&b.id==='c-campus-query'){searchCampus(b.value);return}
    if(S.view!=='course'||$('modal').open||D.plan)return;
    if(b.closest('.c-entry'))previousWork=null;
-   if(b.id==='c-brief'){$('c-error').textContent='';newBrief(b.value)}
+   if(b.id==='c-brief'){
+     $('c-error').textContent='';newBrief(b.value)}
    if(b.id==='c-title'){D.title=b.value;invalidate();optionsLabel()}
    if(b.id==='c-send-text'){
+     D.research=null;document.querySelector('[data-course=reuseStudy]')?.remove();
      // A deletion on the confirmation screen must survive a trip through
      // settings, back/forward, and the main text box. Keep a single draft.
      D.draft=D.brief=b.value;D.query=null;D.note='';D.revision++;
@@ -1559,6 +1628,5 @@ const course=(()=>{
    });
  });
  window.addEventListener('pagehide',()=>{stop();previousWork=null;beforeEdit=null;D=no()});
- return {start,stop,restore,fromResearch,running:()=>!!D.job};
+ return {start,stop,restore,fromResearch,importStudy,running:()=>!!D.job};
 })();
-

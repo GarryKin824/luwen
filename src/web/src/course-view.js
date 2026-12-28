@@ -30,7 +30,7 @@ const courseView=(()=>{
    return blocks.join('');
  }
  const original=s=>`<div class="c-between r-paper-tools"><h2>方案原文</h2><div class="c-bar">${act('copyDraft','复制')}${act('saveDraft','下载原文')}</div></div>
-   <article class="r-prose" id="rv-raw">${prose(s.draft)}</article>${proofView.referenceList(s,"first")}`;
+   <article class="r-prose" id="rv-raw">${prose(s.outline||s.draft)}</article>${proofView.referenceList(s,"first")}`;
  function header(s){
    return `<div class="r-head c-between">${act('back',icon('back',15)+' 修改作业','','c-muted')}
     <div class="c-bar">${s.canRestore?act('older','切换版本','','c-muted'):''}${act('amend','按新要求调整','','c-link')}${act('brief','查看题面','','c-muted')}<button type="button" data-course="disclose" class="c-muted">AI 使用记录</button></div></div>
@@ -44,7 +44,7 @@ const courseView=(()=>{
    if(done)return `<div class="r-load c-between" id="rv-progress"><span>已整理</span>${act('tab','查看小组计划','work','primary')}</div>`;
    const buttons=s.feedback?`<div class="r-tabs r-pre-tabs">${[['raw','原方案'],['feedback','复查意见']].map(([key,l])=>`<button type="button" data-course="rv-focus" data-value="${key}" aria-pressed="${s.tab===key}">${l}</button>`).join('')}
        <span class="r-pad-actions">${act(s.tab==='feedback'?'copyFeedback':'copyDraft','复制')}${act(s.tab==='feedback'?'saveFeedback':'saveDraft','下载')}</span></div>`:'';
-   const options=`<div class="c-bar r-next"><div data-model-slot>${modelSession.badge()}</div>${proofView.button('begin',s.trace?.answer?'查看可行方案':s.trace?.current||s.trace?.pending?'继续核对数据':'核实数据','','primary')}${s.feedback?'':act('followup','复查方案','','secondary')}${act('retry',s.params.members===1?'整理个人安排':s.params.members?'安排小组分工':'安排进度','','secondary')}${act('quickFile','核对已有表格','','c-link')}${sourceView.btn('begin',s.findings?'手动核查结果':'用 AI 列出核对项')}</div>`;
+   const options=`<div class="c-bar r-next"><div data-model-slot>${modelSession.badge()}</div>${proofView.button('begin',s.trace?.answer?'查看可行方案':s.trace?.current||s.trace?.pending?'继续核对数据':'核实数据','','primary')}${s.feedback?'':act('followup','复查方案','','secondary')}${act('retry',s.params.members===1?'整理个人安排':s.params.members?'安排小组分工':'安排进度','',s.imported?'primary':'secondary')}${act('quickFile','核对已有表格','','c-link')}${sourceView.btn('begin',s.findings?'手动核查结果':'用 AI 列出核对项')}</div>`;
    return `<div class="r-prep" id="rv-progress">
      ${s.error?`<p role="alert" class="c-amber">${esc(s.error)}</p>`:''}
      ${active?`<div class="c-between r-load"><span role="status">${pending}</span>${act('cancel','停止')}</div>`:options+small(s.findings?'可返回已有核查结果。':'已有表格可在本机核对，不调用 AI。')}
@@ -120,7 +120,7 @@ const courseView=(()=>{
    const count=p.requirements.filter(r=>r.fix).length+o.cautions(p).length;
    const tabs=[['raw','原方案'],['checks',s.feedback?'复查意见':'逐项核对'+(count?' · '+count:'')],['materials','材料与字段'],['work',p.params.members===1?'个人安排':'小组分工']];
    return `<div class="r-tabs">${tabs.map(([k,l])=>`<button type="button" data-course="rv-tab" data-value="${k}" aria-pressed="${s.tab===k}">${l}</button>`).join('')}</div>
-    <section id="rv-panel">${({work,checks,materials,raw:original})[s.tab](s)}</section>`;
+    <section id="rv-panel">${s.tab==='raw'?courseBridge.original(s,original(s)):s.tab==='work'?courseBridge.original(s,work(s),p.params.members===1?'个人安排':'小组分工'):({checks,materials})[s.tab](s)}</section>`;
  }
  function beforeRevision(s){
    if(!s.trace?.answer||s.traceOpen||s.plan||s.phase!=='draft')return '';
@@ -128,7 +128,7 @@ const courseView=(()=>{
  }
  function show(s,top=true){
    if(s.traceOpen){
-     setPage('course',`<div class="cw r-view pv-view">${proofView.panel(s)}${s.trace?.answer?luwenFeedback.rating('course'):''}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
+     setPage('course',`<div class="cw r-view pv-view ${!s.sourcesOnly&&(!s.trace?.answer||s.trace.tab==='answer')?'cb-wide':''}">${proofView.panel(s)}${s.trace?.answer?luwenFeedback.rating('course'):''}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
      const index=$('pv-sections');
      if(index){
        const headings=[...document.querySelectorAll('#pv-answer h3')];
@@ -146,9 +146,11 @@ const courseView=(()=>{
    }
    if(s.verifying){setPage('course',`<div class="cw r-view lv-view">${sourceView.panel(s)}<div id="c-error" role="alert"></div></div>`,top);return}
    const bar=s.plan?`<div class="c-bar r-exports">${proofView.button('begin',s.trace?.answer?'查看可行方案':'核实数据','','primary')}${act('quickFile','核对已有表格','','c-link')}${sourceView.btn('begin',s.findings?'手动核查结果':'用 AI 列出核对项')}${act('share',icon('copy',16)+(s.params.members===1?' 预览安排':' 预览分工'),'','secondary')}${act('export','导出与交接')}</div>`:'';
-   setPage('course',`<div class="cw r-view"><div id="rv-title">${header(s)}${bar}</div>
+   const data=!s.plan&&!s.feedback?courseBridge.reference(s):'';
+   const initial=s.plan||s.feedback?'':data?courseBridge.jump()+courseBridge.paired(original(s),data):original(s);
+   setPage('course',`<div class="cw r-view ${data||s.plan&&['raw','work'].includes(s.tab)?'cb-wide':''} ${s.trace?.current?'cb-verified':''}"><div id="rv-title">${header(s)}${bar}</div>
      ${beforeRevision(s)}
-     ${s.plan?body(s):waiting(s)+(s.feedback?`<article class="r-prose" id="${s.tab==='feedback'?'rv-feedback':'rv-raw'}">${prose(s.tab==='feedback'?s.feedback:s.draft)}</article>`:original(s))}${luwenFeedback.rating('course')}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
+     ${s.plan?body(s):waiting(s)+(s.feedback?`<article class="r-prose" id="${s.tab==='feedback'?'rv-feedback':'rv-raw'}">${prose(s.tab==='feedback'?s.feedback:s.draft)}</article>`:initial)}${luwenFeedback.rating('course')}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
    modelSession.update();
  }
  function preserve(s){

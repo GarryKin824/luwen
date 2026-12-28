@@ -31,7 +31,7 @@ def build(extension=None,site=None):
     html=read(SRC/"index.html").replace("@@STYLE@@",read(SRC/"style.css")+"\n"+read(SRC/"course.css")+"\n"+read(SRC/"range.css"))
     html=html.replace("@@PDFJS@@",binary("pdf.min.mjs")).replace("@@PDFWORKER@@",binary("pdf.worker.min.mjs"))
     html=html.replace("@@PDFLICENSE@@",escape(read(vendor/"LICENSE")))
-    script="\n".join(read(SRC/(p+".js")) for p in ("icons","paths","engine","sourcing","probe","retrieval","registry","local","guide","analytics","files","charts","tools","remember","effort","evidence","sample","phone","model","thread","research","plan","course-core","course-io","course-intake","course-sheet","course-review","course-columns","source-check","source-data","source-view","proof-plan","proof-json","proof-distributions","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue","proof-check","course-output","course-view","proof-view","course","frame","app"))
+    script="\n".join(read(SRC/(p+".js")) for p in ("icons","paths","engine","sourcing","probe","retrieval","registry","local","guide","analytics","files","charts","tools","remember","effort","evidence","sample","phone","model","thread","research","plan","course-core","course-io","course-intake","course-sheet","course-review","course-columns","source-check","source-data","source-view","proof-plan","proof-json","proof-distributions","proof-html","proof-pdf","proof-files","proof-audit","proof-discover","proof-run","proof-dialogue","proof-check","course-output","course-bridge","course-view","proof-view","course","frame","app"))
     shared=SRC
     if (shared/"trial.js").is_file():
         script=read(shared/"trial.js")+"\n"+read(SRC/"feedback.js")+"\n"+script
