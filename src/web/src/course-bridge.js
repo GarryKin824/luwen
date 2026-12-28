@@ -64,10 +64,18 @@ const courseBridge=(()=>{
        if(c.page&&r.url){try{if(new URL(c.page).hostname!==new URL(r.url).hostname)return false}catch{return false}}
        if(c.url&&c.url===r.url&&r.code&&hits.filter(x=>x.url===c.url).length===1)return true;
        if(!r.code||!named.includes(clean(r.title)))return false;
-       const marker=named.match(/表([0-9]+(?:[-.][0-9]+)*)/);
-       const agency=materialIndex.tableName(r).split(' · ')[0];
-       const publisher=clean(sourceMap.get(r.id)?.name||'').replace(/[0-9]+年?版?$/,'');
-       const same=named.includes(clean(agency))||!!publisher&&named.includes(publisher);
+       // Match publication aliases registered on this source only. A location
+       // or a subject tag on its own is not publisher evidence.
+       const src=sourceMap.get(r.id);
+       const edition=clean(src?.name||'').match(/(?:19|20)\d{2}/)?.[0];
+       const specified=named.match(/(?:19|20)\d{2}(?=年?版|[)）])/i)?.[0];
+       if(edition&&specified&&edition!==specified)return false;
+       const labels=[materialIndex.tableName(r).split(' · ')[0],
+         clean(src?.name||'').replace(/[(（]?(?:19|20)\d{2}年?版?[)）]?$/,''),
+         ...(src?.tags||[]).filter(v=>/(?:年鉴|公报|统计局|数据库|yearbook|statistics)$/i.test(v)),
+         ...(DB.routing.aliases[r.id]||[])].map(clean);
+       const same=labels.some(v=>v.length>=4&&named.includes(v));
+       const marker=named.match(/表(?:格|号)?[.:：·-]?(\d+(?:[-.]\d+)*)/);
        return same&&marker?.[1]===r.code&&c.values.some(field=>r.t.columns.includes(field));
      });
      if(matches.length===1)work.tables.set(c.id,matches[0]);

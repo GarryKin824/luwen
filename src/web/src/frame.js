@@ -20,4 +20,17 @@
   }
  },{threshold:Array.from({length:201},(_,i)=>i/200)});
  observer.observe(probe);
+ // A host can pan horizontally to reveal a focused control while the
+ // intersection ratio stays constant. Recheck its offset after navigation.
+ let refresh=0;
+ function remeasure(){
+  if(refresh||!doc.classList.contains('fit-frame'))return;
+  refresh=requestAnimationFrame(()=>{
+   refresh=0;
+   observer.unobserve(probe);
+   observer.observe(probe);
+  });
+ }
+ document.addEventListener('click',remeasure,true);
+ document.addEventListener('focusin',remeasure,true);
 })();

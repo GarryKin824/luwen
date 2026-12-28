@@ -16,7 +16,8 @@ const {open}=require('../chrome.cjs');
     const job=proofRun.preview(JSON.stringify({checks:[{...fixture,...changes}]}),spec);
     courseBridge.attach(session,job);return job;
    };
-   const counts=[preview({}).tables.size,preview({frequency:'month'}).tables.size,
+   const alias=sourceMap.get(table.id).tags.find(v=>v.endsWith('年鉴'));
+   const counts=[preview({}).tables.size,preview({source:alias+' 表 '+table.code+' '+table.title}).tables.size,preview({frequency:'month'}).tables.size,
      preview({source:title.replace(table.code,'000')}).tables.size,
      preview({asOf:'1900-01-01'}).tables.size,preview({source:'其他地区年度报告'}).tables.size];
    const verify=async changes=>{
@@ -35,7 +36,7 @@ const {open}=require('../chrome.cjs');
    courseView.show(view);
    return {counts,detached,restored,source:present.bundled,title,rows:present.rows,expected:table.t.rows.length,missing:missing.fields.some(f=>f.required&&!f.actual),cols:present.names.length};
   });
-  assert.deepEqual(result.counts,[1,0,0,0,0]);
+  assert.deepEqual(result.counts,[1,1,0,0,0,0]);
   assert.equal(result.source,result.title);
   assert.equal(result.rows,result.expected);
   assert(result.missing&&result.detached&&result.restored);
@@ -56,6 +57,11 @@ const {open}=require('../chrome.cjs');
    assert(width>=900?a.x+a.width<=b.x:a.y+a.height<=b.y+1);
    assert.equal(await p.innerText('#pv-answer'),'New outline');
   }
+  // A narrow embedded application can have a desktop viewport.
+  await p.setViewportSize({width:1280,height:830});
+  await p.evaluate(()=>document.querySelector('.cb-wide').style.width='354px');
+  assert.equal(await p.locator('.cb-grid').evaluate(el=>getComputedStyle(el).flexDirection),'column');
+  assert(await p.evaluate(()=>document.getElementById('cb-data').getBoundingClientRect().top>=document.getElementById('cb-plan').getBoundingClientRect().bottom));
   assert.deepEqual(logs,[]);assert.deepEqual(http,[]);
   console.log('Course bridge, source binding, CSV parity, revision isolation and responsive layout OK');
  }finally{await browser.close()}
