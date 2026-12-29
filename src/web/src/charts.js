@@ -83,6 +83,9 @@ function chartSVG(r,width){
 }
 function paint(){
  const el=$('plot'),r=S.report;if(!el||!r||r.empty||!r.points?.length)return;
+ paintChart(el,r);
+}
+function paintChart(el,r){
  const result=chartSVG(r,el.clientWidth);
  el.innerHTML=result.svg+'<i class="guide"></i><div class="tooltip" hidden></div>';
  const tip=el.querySelector('.tooltip'),guide=el.querySelector('.guide');

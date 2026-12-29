@@ -46,7 +46,7 @@ const courseBridge=(()=>{
    const draft=[...steps,
       '变量与数据来源',...items.map(v=>[v.name,v.measure,v.columns.join('、'),v.links.map(l=>(l.chosen?'已选 ':'')+l.name).join('、')||(v.own?'自行采集':'来源待核对')].filter(Boolean).join(' · ')),
       p.limitation,p.fallback].filter(Boolean).join('\n');
-   return {items,draft:courseIntake.privateText(draft),question:courseIntake.privateText(p.question),outline:courseIntake.privateText([...steps,p.limitation,p.fallback].filter(Boolean).join('\n'))};
+   return {items,chart:!S.file&&S.report?.points?.length&&S.report?.rows?.length&&!S.report.empty?S.report:null,steps:p.steps.map(v=>courseIntake.privateText(v)),draft:courseIntake.privateText(draft),question:courseIntake.privateText(p.question),outline:courseIntake.privateText([...steps,p.limitation,p.fallback].filter(Boolean).join('\n'))};
  }
 
  // A title match can offer a table. Only an unambiguous publisher reference

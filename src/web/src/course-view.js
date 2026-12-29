@@ -56,10 +56,9 @@ const courseView=(()=>{
      <div><h3>${esc(t.name)}</h3><p>${esc(t.work)}</p><p class="r-give">交付　${esc(t.output)}</p></div></li>`).join('');
    const notes=o.cautions(p);
    const reminder=notes.length?`<section class="r-cautions"><div class="c-between"><strong>安排前请核对</strong>${notes.length>1?act('tab','查看全部 '+notes.length+' 项','checks'):''}</div>${warn(notes.slice(0,1))}</section>`:'';
-   return `${reminder}
-    <section class="r-start"><div><h2>建议先试</h2><p>${esc(p.first||'请先对照作业要求。')}</p></div><div><h3>继续条件</h3><p>${esc(p.pass||'待确认。')}</p></div></section>
-    <div class="c-between"><h2>${p.params.members===1?'个人安排草稿':'分工草稿'}</h2>${act('edit','调整分工与日期')}</div>
+   return `<div class="c-between"><h2>${p.params.members===1?'个人安排':'分工草稿'}</h2>${act('edit','调整分工与日期')}</div>
     <ol class="r-jobs">${tasks}</ol>${!tasks?small('暂未排出任务。请参照首稿添加。'):''}
+    ${reminder}<section class="r-start"><div><h2>建议先试</h2><p>${esc(p.first||'请先对照作业要求。')}</p></div><div><h3>继续条件</h3><p>${esc(p.pass||'待确认。')}</p></div></section>
     ${p.fallback?`<div class="r-alt"><h3>遇到阻碍时</h3><p>${esc(p.fallback)}</p></div>`:''}`;
  }
  function checks(s){
@@ -128,7 +127,7 @@ const courseView=(()=>{
  }
  function show(s,top=true){
    if(s.traceOpen){
-     setPage('course',`<div class="cw r-view pv-view ${!s.sourcesOnly&&(!s.trace?.answer||s.trace.tab==='answer')?'cb-wide':''}">${proofView.panel(s)}${s.trace?.answer?luwenFeedback.rating('course'):''}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
+     setPage('course',`<div class="cw r-view pv-view ${!s.sourcesOnly?'researchView cr-view':''} ${!s.sourcesOnly&&(!s.trace?.answer||s.trace.tab==='answer')?'cb-wide':''}">${proofView.panel(s)}${s.trace?.answer?luwenFeedback.rating('course'):''}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
      const index=$('pv-sections');
      if(index){
        const headings=[...document.querySelectorAll('#pv-answer h3')];
@@ -142,7 +141,15 @@ const courseView=(()=>{
          };
        }
      }
-     modelSession.update();return;
+     courseResult.mount(s);modelSession.update();return;
+   }
+   if(!s.verifying&&s.plan&&s.tab==='work'){
+     const tools=`<div class="cr-line cr-group-actions"><div class="c-bar">
+       ${act('tab','逐项核对','checks') }${act('tab','材料与字段','materials')}
+       ${act('quickFile','核对已有表格')}${proofView.button('begin',s.trace?.answer?'查看核验结果':'核实数据')}</div>
+       <div class="c-bar">${act('export','导出与交接')}${act('share',icon('copy',16)+(s.params.members===1?' 预览安排':' 预览分工'),'','primary')}</div></div>`;
+     setPage('course',`<div class="cw r-view researchView cb-wide cr-view">${courseResult.organized(s,work,original,tools)}${luwenFeedback.rating('course')}<div id="c-error" role="alert" class="c-live"></div></div>`,top);
+     courseResult.mount(s);modelSession.update();return;
    }
    if(s.verifying){setPage('course',`<div class="cw r-view lv-view">${sourceView.panel(s)}<div id="c-error" role="alert"></div></div>`,top);return}
    const bar=s.plan?`<div class="c-bar r-exports">${proofView.button('begin',s.trace?.answer?'查看可行方案':'核实数据','','primary')}${act('quickFile','核对已有表格','','c-link')}${sourceView.btn('begin',s.findings?'手动核查结果':'用 AI 列出核对项')}${act('share',icon('copy',16)+(s.params.members===1?' 预览安排':' 预览分工'),'','secondary')}${act('export','导出与交接')}</div>`:'';

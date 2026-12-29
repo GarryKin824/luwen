@@ -55,13 +55,33 @@ const {open}=require('../chrome.cjs');
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    const [a,b]=await Promise.all(['#cb-plan','#cb-data'].map(id=>p.locator(id).boundingBox()));
    assert(width>=900?a.x+a.width<=b.x:a.y+a.height<=b.y+1);
-   assert.equal(await p.innerText('#pv-answer'),'New outline');
+   assert.equal(await p.locator('#pv-answer:visible').count(),0);
+   assert(await p.locator('[data-course=rv-result-full]').isVisible());
+   assert(await p.locator('#cb-plan .stepLine').count()>1);
   }
   // A narrow embedded application can have a desktop viewport.
   await p.setViewportSize({width:1280,height:830});
   await p.evaluate(()=>document.querySelector('.cb-wide').style.width='354px');
   assert.equal(await p.locator('.cb-grid').evaluate(el=>getComputedStyle(el).flexDirection),'column');
   assert(await p.evaluate(()=>document.getElementById('cb-data').getBoundingClientRect().top>=document.getElementById('cb-plan').getBoundingClientRect().bottom));
+  await p.evaluate(()=>{
+    const s={draft:'Original outline',sourceBrief:'Research topic',params:{mode:'auto'},traceOpen:true,resultPage:'full',
+      trace:{current:{plan:{checks:[],needs:[]},requests:[],index:[]},parts:[],result:{plan:{checks:[],needs:[]},receipts:[],joins:[],index:[],conflicts:[]},answer:'New outline',tab:'answer',refs:{}}};
+    courseView.show(s);
+  });
+  assert.equal(await p.innerText('#pv-answer'),'New outline');
+  const outcomes=await p.evaluate(()=>{
+    const mk=(r,sourceBrief='')=>({sourceBrief,trace:{current:{plan:{checks:[{id:'S1',source:'Public indicator',values:['count'],keys:['region'],covers:['Regional counts']}]},tables:new Map()},result:{},parts:[{receipt:r}]}});
+    const base={kind:'rows',id:'S1',role:'source',complete:3,scoped:3,rows:3,fields:[{required:true,actual:'count',filled:3}]};
+    const readiness=[base,{...base,partial:true},{...base,late:true},{...base,role:'sample'},
+      {...base,role:'local'},{...base,kind:'dictionary'},{...base,fields:[]},{...base,complete:1}].map(r=>courseResult.entries(mk(r))[0].ready);
+    const s=mk({...base,partial:true});
+    const unsafe=courseResult.sourceRow({source:'<img src=x>',covers:['<iframe>'],values:[],keys:[]},null,null,'','',null,'','');
+    return {readiness,unsafe,action:courseResult.finding(s,courseResult.entries(s))};
+  });
+  assert.deepEqual(outcomes.readiness,[true,false,false,false,false,false,false,false]);
+  assert.doesNotMatch(outcomes.unsafe,/<img|<iframe/);
+  assert.match(outcomes.action,/查看待核项/);
   assert.deepEqual(logs,[]);assert.deepEqual(http,[]);
   console.log('Course bridge, source binding, CSV parity, revision isolation and responsive layout OK');
  }finally{await browser.close()}

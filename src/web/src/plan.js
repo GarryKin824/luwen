@@ -173,7 +173,11 @@ function fieldPanel(rows,only=''){
   <div class="measures" id="byField">${rows.map(fieldRow).join('')}</div>
   ${group?'<div id="bySource" hidden>'+groupedSources(rows)+'</div>':''}</section>`;
 }
-function stepPanel(steps,method='',unit='',limitation='',fallback=''){
+function stepPanel(steps,method='',unit='',limitation='',fallback='',actions=null){
+ if(actions){
+   return `<section class="stepPanel walk cr-steps"><div class="stepHeader"><strong>${icon('grid',16)}研究步骤</strong></div>
+    ${steps.map((text,i)=>courseView.act(actions[i].op,`<span class="stepNo">${i+1}</span><span>${esc(text)}</span>`,actions[i].value,'stepLine'+(i?'':' firstStep'))).join('')}</section>`;
+ }
  const desktop=matchMedia('(min-width:900px)').matches;
  const header=steps.length>1?'全部 '+steps.length+' 步':'方案详情';
  return `<section class="stepPanel"><details class="walk" ${desktop?'open':''}>

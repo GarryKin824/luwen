@@ -63,7 +63,7 @@ const course=(()=>{
        const args=rv.parameters({mode:'auto',...selected});
        const backup=resume?null:(D.session||D.plan||D.brief||D.title?D:null);
        const req=rv.question(data.question,args);
-       const session={brief:req,sourceBrief:data.question,direction:'',chosen:new Set(),params:args,draft:data.draft,outline:data.outline,imported:data.items,personal:[],tab:'raw',phase:'draft',feedback:'',plan:null,reports:{},notes:{},error:'',open:[0],table:null,canRestore:!!backup};
+       const session={brief:req,sourceBrief:data.question,direction:'',chosen:new Set(),params:args,draft:data.draft,outline:data.outline,importChart:data.chart,importSteps:data.steps,imported:data.items,personal:[],tab:'raw',phase:'draft',feedback:'',plan:null,reports:{},notes:{},error:'',open:[0],table:null,canRestore:!!backup};
        beforeEdit=backup;previousWork=null;
        D=no();D.brief=data.question;D.hint=intake.analyze(D.brief);D.modelInfo=modelLog();
        for(const key of Object.keys(selected)){D.values[key]=selected[key]??'';D.manual[key]=true}
@@ -392,7 +392,7 @@ const course=(()=>{
      const instructions=[s.direction,evidence?'已核对的数据（直接分配使用任务，缺列或口径问题单独核对）：'+evidence:''].filter(Boolean).join('\n');
      const review=await run(rv.system,rv.request(s.sourceBrief,s.params,organized,instructions,s.feedback));
      if(!live(j,id)||D.session!==s)return;
-     s.plan=rv.assess({...s,draft:organized,review});s.organizedText=organized;s.phase='ready';s.tab='work';
+     s.plan=rv.assess({...s,draft:organized,review});s.organizedText=organized;s.phase='ready';s.tab='work';s.resultPage='team';
    }catch(err){
      if(D.job!==j||D.session!==s||j.signal.aborted)return;
      s.phase='draft';s.error=err.message||'核对未完成，首稿已保留。';
@@ -607,14 +607,15 @@ const course=(()=>{
      return;
    }
    if(op==='begin'||op==='retry'){
-     s.traceOpen=true;
+     s.resultPage='plan';s.traceOpen=true;
+     if(t.answer)t.tab='answer';
      if(t.pending||t.result){draw();return}
      op='plan';
    }
    if(op==='tab'||op==='goto'){
      const next=op==='goto'?'sources':v;
      if(!['sources','answer','draft'].includes(next))return;
-     t.tab=next;draw();
+     t.tab=next;s.resultPage=next==='answer'?'plan':'full';draw();
      if(op==='goto')jump(v);return;
    }
    if(op==='pair'&&t.pending){
@@ -731,7 +732,7 @@ const course=(()=>{
      if(op==='final'){
        t.answer=rv.safeCopy(answer);if(!t.answer)throw Error('未生成修订稿。');
        // Local sample counts were authorized for that call alone.
-       t.checkInput=sampleCounts?'':req.input;t.tab='answer';courseBridge.switchVersion(s);
+       t.checkInput=sampleCounts?'':req.input;t.tab='answer';s.resultPage='plan';courseBridge.switchVersion(s);
      }else{
        const work=evidencePreview(answer);
        courseBridge.attach(s,work);
@@ -826,6 +827,47 @@ const course=(()=>{
    const s=D.session;if(!s)return;
    const i=Number(v);
    if($('c-modal-error'))$('c-modal-error').textContent='';
+   if(op.startsWith('result-')){
+     const cmd=op.slice(7);
+     if(D.job&&s.trace?.busy){toast('正在核对，请稍候或先停止。');return}
+     if($('cr-members')){
+       s.pendingSchedule=Object.fromEntries(['members','days','minutes'].map(k=>[k,$('cr-'+k).value]));
+     }
+     if(s.trace?.pending&&$('pv-count')){
+       const urls=proofPlan.unique(s.trace.pending.requests.map(r=>r.url));
+       s.trace.pending.selected=Array.from(document.querySelectorAll('[data-pv-check]:checked'),box=>urls[Number(box.dataset.pvCheck)]);
+     }
+     if(cmd==='brief')return resultClick('brief','',b);
+     if(cmd==='svg'){courseResult.exportChart(s);return}
+     if(cmd==='original'&&s.importChart){observedData.preview(s.importChart);return}
+     if(cmd==='csv'&&s.importChart){csvDownload(s.importChart.name,s.importChart.keys,s.importChart.rows);return}
+     if(cmd==='materials')return resultClick('tab','materials',b);
+     if(cmd==='evidence'){
+       s.resultPage='data';view.show(s);
+       const records=document.querySelector('.cr-records');
+       if(records){records.open=true;records.scrollIntoView({block:'start'})}
+       return;
+     }
+     if(cmd==='chart'&&['share','raw'].includes(v)){s.chartMode=v;view.show(s,false);return}
+     const page=cmd==='page'?v:cmd==='field'?'plan':cmd;
+     if(!['plan','team','data','full'].includes(page))return;
+     if(page==='team'&&s.plan){
+       s.traceOpen=false;s.tab='work';s.resultPage='team';
+     }else{
+       s.resultPage=page;
+       if(s.trace&&!s.sourcesOnly){
+         s.traceOpen=true;
+         if(s.trace.answer)s.trace.tab='answer';
+       }else if(s.plan)s.tab='work';
+     }
+     if(page==='data'&&v&&s.trace?.current?.tables?.has(v)){s.chartTable=s.trace.current.tables.get(v).measure;s.chartMode='share'}
+     view.show(s,cmd!=='field');
+     if(cmd==='field'){
+       const node=$('pv-'+v);
+       if(node){node.open=true;node.scrollIntoView({block:'start'});node.querySelector('summary')?.focus({preventScroll:true})}
+     }
+     return;
+   }
    if(op==='quickFile'){quickFile();return}
    if(op.startsWith('p-'))return proofAction(s,op.slice(2),v,b);
    if(s.sourcesOnly&&op!=='brief')return;
@@ -851,8 +893,17 @@ const course=(()=>{
     }
     case 'arrange':
       if(D.job)return;
-      s.traceOpen=false;
-      if(s.plan){s.tab='work';view.show(s);return}
+      s.resultPage='plan';s.traceOpen=false;
+      if(s.plan){s.tab='work';s.resultPage='team';view.show(s);return}
+      if($('cr-members')){
+        const values={};
+        for(const key of ['members','days','minutes']){
+          const item=$('cr-'+key);if(!item.reportValidity()){s.traceOpen=true;s.resultPage='team';return}
+          values[key]=item.value===''?null:item.valueAsNumber;
+        }
+        s.params=rv.parameters({...s.params,...values});s.pendingSchedule=null;
+        for(const k of Object.keys(values)){D.manual[k]=true;D.values[k]=values[k]??''}
+      }
       view.show(s);
       return resultClick('retry','',b);
     case 'back':
@@ -893,7 +944,7 @@ const course=(()=>{
     }
     case 'tab':{
       if(!s.plan||!['work','materials','checks','raw'].includes(v))return;
-      rememberOpen(s);s.tab=v;
+      rememberOpen(s);s.tab=v;if(v==='work')s.resultPage='team';
       const from=$('rv-progress')||document.querySelector('.r-tabs'),anchor=from?.getBoundingClientRect().top;
       view.show(s,false);const t=document.querySelector('.r-tabs');
       if(anchor!=null&&t)scrollBy(0,t.getBoundingClientRect().top-Math.max(16,Math.min(anchor,window.innerHeight*0.4)));

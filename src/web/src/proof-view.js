@@ -199,7 +199,9 @@ const proofView=(()=>{
     return `<div class="c-bar pv-recover"><a class="pv-url" href="${esc(url)}" target="_blank" rel="noreferrer noopener" referrerpolicy="no-referrer">打开原始资料 ↗</a>
        ${button(shortcut?'fixlocal':'local','导入文件核对',c.id,'secondary')}</div>`;
   }
-  function cards(t,work,completed,paired=false){
+  const measured=best=>best?.kind==='rows'&&!best.late&&best.role==='source'&&!best.partial&&!best.aggregated&&!(best.summaryRows>0)&&
+        best.complete>0&&best.complete===best.scoped&&!rowIssue(best)&&arr(best.fields).some(v=>v.required&&v.actual);
+  function cards(t,work,completed,paired=false,compact=false){
     const p=work.plan;
     const unmapped=p.needs.filter((n,i)=>n&&!p.checks.some(c=>c.for.includes(i+1)));
     const fromIncludes=(c,code)=>c.terms.includes(code)||c.values.includes(code)||c.url.includes('/'+code+'?')||c.url.endsWith('/'+code);
@@ -210,19 +212,13 @@ const proofView=(()=>{
       const fallback=completed&&!t.busy?recovery(c,records):'';
       const hit=work.tables?.get(c.id);
       const tag=best?(best.late?'发布晚于拟用时点 · ':'')+observation(best,records):hit?'可查原表':completed?'未读取':canRead?'待核对':campus.length?'查馆藏权限':book.length?'有目录线索':'需另取材料';
-      const measured=best?.kind==='rows'&&!best.late&&best.role==='source'&&!best.partial&&!best.aggregated&&!(best.summaryRows>0)&&
-        best.complete>0&&best.complete===best.scoped&&!rowIssue(best);
-      const tone=measured?'pv-hit':best&&['rows','empty','failed','unread'].includes(best.kind)?'pv-caution':'';
+      const tone=measured(best)?'pv-hit':best&&['rows','empty','failed','unread'].includes(best.kind)?'pv-caution':'';
       const precise=unique(records.filter(o=>o.kind==='index').flatMap(o=>arr(o.entries)).map(d=>d.code).filter(code=>code&&fromIncludes(c,code)));
       const info=facts(best)||(precise.length?`<span class="pv-fields"><span>目录代码</span> <code>${esc(precise.join('　'))}</code></span>`:'');
       const title=paired&&sel?sel:c.source;
       const subtitle=paired&&sel?c.source:sel;
       const proposed=paired&&!info?unique([...c.values,...c.keys,c.time].filter(Boolean)).join('、'):'';
-      return `<details class="pv-source" id="pv-${c.id}">
-        <summary><span class="pv-code">${c.id}</span><span class="pv-name"><b>${esc(title)}</b>${subtitle&&subtitle.trim()!==title?`<small>${esc(subtitle)}</small>`:''}${proposed?`<small>拟用字段　${esc(proposed)}</small>`:''}</span>
-          <span class="pv-outcome ${tone}">${esc(tag)}</span>
-          ${info?`<span class="pv-facts">${info}</span>`:''}<span class="pv-caret" aria-hidden="true"></span></summary>
-        <div class="pv-more">
+      const contents=`        <div class="pv-more">
           ${fallback}${records.map(detail).join('')}
           ${item(c.sheet,'指定工作表')}${item(c.asOf,'拟用资料截至')}
           ${c.binding==='indexed'?item(c.for.map(n=>p.needs[n-1]).filter(Boolean).join('、'),'按旧编号关联，待核实'):''}
@@ -235,7 +231,13 @@ const proofView=(()=>{
           ${campus.map(x=>`<p>厦大馆藏　${out(x.url,x.name)}${small([x.status,x.access,x.asof].filter(Boolean).join(' · '))}</p>`).join('')}
           ${book.length?`<details><summary>目录记录 · ${book.length}</summary>${book.map(v=>`<p>${esc(v.kind==='schema'?'表头快照':DB.verifySpec.labels[v.kind]||'目录')}　${official(v.url,v.code+' '+v.title)}${small([v.asof,...arr(v.columns)].join(' · '))}</p>`).join('')}</details>`:''}
           ${completed&&!t.busy&&!fallback?button('local','用本机文件核对',c.id,'secondary'):''}
-        </div></details>${hit?courseBridge.tableLink(hit):paired?courseBridge.tools(c):''}`;
+        </div>`;
+      if(compact)return courseResult.sourceRow(c,hit,best,tone,tag,info,contents,proposed);
+      return `<details class="pv-source" id="pv-${c.id}">
+        <summary><span class="pv-code">${c.id}</span><span class="pv-name"><b>${esc(title)}</b>${subtitle&&subtitle.trim()!==title?`<small>${esc(subtitle)}</small>`:''}${proposed?`<small>拟用字段　${esc(proposed)}</small>`:''}</span>
+          <span class="pv-outcome ${tone}">${esc(tag)}</span>
+          ${info?`<span class="pv-facts">${info}</span>`:''}<span class="pv-caret" aria-hidden="true"></span></summary>
+        ${contents}</details>${hit?courseBridge.tableLink(hit):paired?courseBridge.tools(c):''}`;
     }).join('');
     const joins=completed?t.result?.joins||[]:[];
     return `<div class="pv-sources">${cards}</div>${unmapped.map(q=>small('尚无来源 · '+q)).join('')}
@@ -372,22 +374,25 @@ const proofView=(()=>{
       answer?`<div class="c-bar pv-actions">${t.tab==='sources'?button('export','下载核对记录','','secondary'):t.tab==='answer'?button('copy','复制方案')+button('save',icon('download',15)+'下载方案','','secondary'):''}</div>`:
       `<div class="c-bar">${modelSession.shared()?'<div data-model-slot>'+modelSession.badge()+'</div>':''}${button('retry','重新查找','','primary')}${s.sourcesOnly?'':button('close','返回原方案')}</div>`;
 
-    if(!s.sourcesOnly&&s.draft&&typeof courseBridge!=='undefined'&&(!answer||t.tab==='answer')){
-      const title=answer?'研究方案':'方案初稿';
-      const individual=s.params?.members===1;
-      const arrange=individual?(s.plan?'查看个人安排':'安排进度'):(s.plan?'查看分工':answer?'整理分工':'按初稿分工');
-      const content=answer?narrative(t):`<article class="r-prose" id="cb-draft">${courseView.prose(s.outline||s.draft)}</article>${referenceList(t,'first')}`;
-      const data=`${matched}${t.pending&&!t.busy&&paths?addresses(w):''}${!answer||t.busy?run:''}
-        ${!answer&&w?.plan.stop?`<details class="pv-decision"><summary>先确认什么</summary><div class="pv-risk">${esc(w.plan.stop)}</div></details>`:''}
-        ${w?cards(t,w,complete,true):''}
-        ${t.previous?`<details class="pv-history"><summary>上一次核验</summary>${t.previous.receipts.filter(r=>r.role!=='local').map(r=>small(r.id+' · '+status(r))).join('')}</details>`:''}`;
-      return `<div class="r-head c-between">${button('close',icon('back',15)+(s.plan?' 返回分工':' 返回原方案'),'','c-muted')}<div class="c-bar">
-        ${s.canRestore?courseView.act('older','切换版本','','c-muted'):''}${courseView.act('amend','修改要求')}${courseView.act('brief','作业要求','','c-muted')}</div></div>
-        <div class="c-between pv-heading"><h1>${title}</h1><div class="c-bar cb-actions">
-          ${answer&&!t.busy?run:''}${!t.busy?courseView.act('arrange',arrange,'',answer?'primary':'secondary'):''}</div></div>
-        ${answer?tab:courseBridge.jump()}
-        ${t.error?`<p role="alert" class="c-amber">${esc(t.error)}</p>`:''}
-        ${courseBridge.paired(content,data)}`;
+    if(!s.sourcesOnly&&s.draft&&typeof courseResult!=='undefined'&&(!answer||t.tab==='answer')){
+      const section=s.resultPage||'plan';
+      const record=section!=='full'?'':answer?narrative(t):`<article class="r-prose" id="cb-draft">${courseView.prose(s.outline||s.draft)}</article>${referenceList(t,'first')}`;
+      const operations=answer?`<div class="c-bar">${run}${button('tab','对照初稿','draft')}${button('export','下载核对记录')}</div>`:
+        `<div class="c-bar">${courseView.act('copyDraft','复制初稿')}${courseView.act('saveDraft','下载初稿')}</div>`;
+      const heading=courseResult.header(s,section);
+      const problem=t.error?`<p role="alert" class="c-amber">${esc(t.error)}</p>`:'';
+      const before=t.previous?`<details class="pv-history"><summary>上一次核验</summary>${t.previous.receipts.filter(r=>r.role!=='local').map(r=>small(r.id+' · '+status(r))).join('')}</details>`:'';
+      const sources=['plan','data'].includes(section)?matched+(w?cards(t,w,complete,true,section==='plan'):''):'';
+      const approvals=t.pending&&!t.busy&&paths?addresses(w):'';
+      const notice=!answer&&w?.plan.stop?`<details class="pv-decision"><summary>先确认什么</summary><div class="pv-risk">${esc(w.plan.stop)}</div></details>`:'';
+      const progress=t.busy||!answer?`<div class="cr-decision">${approvals}${run}${notice}</div>`:'';
+      const top=heading+problem+progress;
+      if(section==='full')return top+`<div class="cr-paper">${operations}${record}${before}</div>`;
+      if(section==='data')return top+courseResult.dataView(s,sources)+before;
+      if(section==='team')return heading+problem+(t.busy?progress:courseResult.assign(s));
+      const items=courseResult.entries(s);
+      const finding=answer&&!t.busy?courseResult.finding(s,items):'';
+      return top+courseResult.layout(s,items,sources,finding);
     }
     return `<div class="r-head c-between">${button('close',icon('back',15)+(s.sourcesOnly?' 修改查询':' 返回课程方案'),'','c-muted')}${courseView.act('brief',s.sourcesOnly?'查看查询':'作业要求','','c-muted')}</div>
       <div class="c-between pv-heading"><h1>${heading}</h1>${answer&&!t.busy?run:''}</div>${tab}
@@ -445,10 +450,10 @@ const proofView=(()=>{
     }
     return lines.filter((v,i)=>v||!lines[i+1]?.startsWith('[')&&lines[i-1]).join('\n').trim();
   }
-  function dataColumn(s){
+  function dataColumn(s,compact=false){
     const t=s.trace,w=t.current;
     const omit=new Set([...(w.tables?.values()||[])].map(h=>h.measure));
-    return courseBridge.resources(s,omit)+cards(t,w,true,true);
+    return courseBridge.resources(s,omit)+cards(t,w,true,true,compact);
   }
-  return {button,panel,dataColumn,download,status,scope,gaps,referenceList,localCounts};
+  return {button,panel,measured,dataColumn,download,status,scope,gaps,referenceList,localCounts};
 })();
