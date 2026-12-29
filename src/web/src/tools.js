@@ -1,7 +1,33 @@
 const toolSet=new Map(Object.entries(DB.tools));
+function toolLabel(id){
+ if(id==='geo-ghcn')return '日值与年表';
+ if(id==='xm-tour')return '游客量年表';
+ return samplesById[id]||id==='ext-world-bank-wdi'?'选表下载':'取数方法';
+}
 function toolButton(s,compact=false){
  if(!toolSet.has(s?.id))return '';
- return btn('tools',compact?'取数工具':'批量取数',s.id,compact?'small tools':'link tools','查看 '+s.name+' 的取数工具');
+ const label=toolLabel(s.id);
+ return btn('tools',label,s.id,compact?'small tools':'link tools',s.name+' · '+label);
+}
+function sampleTopic(){
+ return S.view==='course'?'':S.study?.plan?.question||S.q||S.input||S.qdb||'';
+}
+async function stationSample(){
+ if(S.view==='result'&&S.report?.kind==='weather')return S.report;
+ const q=sampleTopic(),a=infer(q);
+ const mode=a.mode||(/气温|温度|TAVG|TMAX/i.test(q)?(/最高|TMAX/i.test(q)?'hot':'avg'):'mm');
+ const data=await dataFor('weather');
+ return climateReport({...a,kind:'weather',mode,threshold:a.threshold??(mode==='hot'?35:1)},{},data);
+}
+async function stationCoverage(el){
+ try{
+  const r=await stationSample();
+  if(!el?.isConnected)return;
+  const field={mm:'PRCP',wet:'PRCP',avg:'TAVG',warm:'TAVG',hot:'TMAX'}[r.mode];
+  const coverage=r.rows.length<=5?r.rows.map(([y,,n,d])=>y+' 年 '+n+'/'+d+' 天').join('、'):'各年有效日数见年度汇总样本';
+  el.textContent='厦门站 CHM00059134 · '+field+' 原值 ÷ 10 换算为'+(field==='PRCP'?'毫米':'℃')+'。'+
+    (coverage?'内置记录的有效日数为 '+coverage+'。缺测不补零，日数不足的年度值留空。':'内置年表未覆盖所选年份。');
+ }catch{if(el?.isConnected)el.textContent='厦门站 CHM00059134 · 未能载入内置记录的有效日数。'}
 }
 function toolDialog(id){
  const s=sourceMap.get(id),set=toolSet.get(id);
@@ -9,16 +35,20 @@ function toolDialog(id){
  const tested=set.options.some(c=>c.candidate_status==='公开样本已取回');
  const list=[...set.options].sort((a,b)=>Number(a.types.includes('仅供对照'))-Number(b.types.includes('仅供对照')));
  const cards=list.map((c,i)=>`<details class="option" ${!i?'open':''}><summary>${esc(c.name)}<small>${esc(c.kind)}</small></summary>
- <dl>${[['获取内容',c.operations],['适用范围',c.scope===c.operations?'':c.scope],['批量方式',c.batch],['授权',c.auth],['格式',c.output],['核验',c.candidate_status]].filter(([l,v])=>v).map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+ <dl>${[['获取内容',c.operations],['来源范围',c.scope===c.operations?'':c.scope],['批量方式',c.batch],['授权',c.auth],['格式',c.output],['核验',c.candidate_status]].filter(([l,v])=>v).map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
  <div class="actions">${out(c.url,'打开说明','secondary')}${btn('copyUrl',icon('copy',15)+'复制链接',c.url,'ghost')}</div>
  </details>`).join('');
- showDialog('批量取数',`<section class="toolPage"><h3>${esc(s.name)}</h3>
- <p class="muted">${esc(set.checked)} · ${tested?'已取得公开样本':'依据工具文档整理，接口权限需单独确认'}</p>
+ const q=sampleTopic(),local=['xm-tour','xm-book'].includes(id);
+ const unmatched=local&&S.view==='result'&&q&&!S.report?.sourceIds?.includes(id)&&!materialIndex.lookup(q).some(r=>r.id===id&&!r.conflict);
+ showDialog(toolLabel(id),`<section class="toolPage"><h3>${esc(s.name)}</h3>
+ <p class="muted">${esc(set.checked)} · ${tested?'已取得公开样本':'以下提供外部工具说明，使用前请核对账号、授权和安装要求。'}</p>
+ ${unmatched?'<p>内置样表未匹配本题的指标或范围。</p>'+out(s.url,id==='xm-tour'?'查公报原文':'查年鉴目录','primary batchOpen'):''}
  ${id==='ext-world-bank-wdi'?btn('batch',icon('download',16)+'选指标并下载 CSV','','primary batchOpen'):''}
- ${id==='geo-ghcn'?out('https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/CHM00059134.csv','下载厦门站逐日记录','primary batchOpen'):''}
- ${samplesById[id]?btn('openSet',icon('grid',16)+'选表并下载',id,'primary batchOpen'):''}
- ${recipeIds[id]?btn('recipe',icon('copy',16)+(S.view==='result'&&S.report?.sourceIds?.[0]===id&&recipe(S.report)?'复制当前取数参数':'查看批量调用示例'),id,'secondary batchOpen'):''}
+ ${id==='geo-ghcn'?'<p id="station-coverage">厦门站 CHM00059134 · 正在核对有效日数</p>'+out('https://www.ncei.noaa.gov/data/global-historical-climatology-network-daily/access/CHM00059134.csv','逐日原始 CSV（全部年份）','primary batchOpen'):''}
+ ${!unmatched&&samplesById[id]?btn('openSet',icon('grid',16)+(id==='geo-ghcn'?'年度汇总样本':id==='xm-tour'?'下载游客量年表':'选表下载'),id,'primary batchOpen'):''}
+ ${!unmatched&&recipeIds[id]?btn('recipe',icon('copy',16)+(S.view==='result'&&S.report?.sourceIds?.[0]===id&&recipe(S.report)?'复制当前取数参数':'查看批量调用示例'),id,'secondary batchOpen'):''}
  ${cards}</section>`,$('modal').open);
+ if(id==='geo-ghcn')stationCoverage($('station-coverage'));
 }
 function toolMatch(id,type){
  return !type||toolSet.get(id)?.options.some(c=>type==='any'?!c.types.includes('仅供对照'):c.types.includes(type));
@@ -128,14 +158,14 @@ const samplesById={
  'xm-book':['厦门统计年鉴','厦门六区人口变化','分区人口、经济、教育等'],
  'xm-tour':['厦门游客接待量','厦门近几年的游客量','历年公报 · 2019–2025'],
  'student-study':['中学生学习与成绩','中学生每周学习越久，数学成绩就越好吗？','两门课 · 五种分组'],
- 'geo-ghcn':['厦门气温与降水','厦门历年的降水量','日均气温、降水量和达标天数'],
+ 'geo-ghcn':['厦门气温与降水','厦门历年的降水量','年度汇总样本 · 气温、降水和达标天数'],
  'geo-psmsl':['厦门相对海平面','厦门海平面从 1954 到 2003 年如何变化','年均水位 · 1954–2003'],
  'tech-nasa':['系外行星','1992 至 2025 年每年发现多少颗系外行星','按年份和发现方法统计'],
  'archive-art':['MoMA 馆藏','1929 至 2025 年 MoMA 每年新入藏多少作品','按入藏年份和类别统计']
 };
 function dataMenu(){
  const entry=(act,id,label,desc)=>btn(act,'<span>'+esc(label)+'<small>'+esc(desc)+'</small></span>'+icon('right'),id,'alt-row');
- showDialog('批量取数',`<div class="choice-list">
+ showDialog('选表下载',`<div class="choice-list">
  ${entry('batch','','世界发展指标','按地区、指标和年份批量选择')}
  ${Object.entries(samplesById).map(([id,[label,q,desc]])=>entry('openSet',id,label,desc)).join('')}</div>`,$('modal').open);
 }

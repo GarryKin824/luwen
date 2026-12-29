@@ -52,6 +52,19 @@ def clean_plan(raw):
     variables = raw.get("variables")
     if not isinstance(variables, list) or not 1 <= len(variables) <= 8:
         raise ValueError("请提供 1 到 8 个变量及其度量方法。")
+    # Handoff carries only bounded, non-executable restrictions. They can narrow a
+    # query but never override public_only, explicitly excluded IDs, or permissions.
+    constraints=raw.get("constraints")
+    if isinstance(constraints,dict):
+        safe={}
+        for k in ("include","exclude"):
+            if isinstance(constraints.get(k),list):
+                safe[k]=[sid for sid in constraints[k][:30] if isinstance(sid,str) and sid in index()]
+        if isinstance(constraints.get("outside"),list):
+            safe["outside"]=sourcing.safe_names([s for s in constraints["outside"][:3] if isinstance(s,str) and len(s)<=64])
+        safe.update({k:True for k in ("publicOnly","campus","daily","region","nav","historicStation","existingOnly") if constraints.get(k) is True})
+        if safe:
+            result["constraints"]=safe
     result["variables"] = []
     for item in variables:
         if not isinstance(item, dict):
@@ -66,6 +79,11 @@ def clean_plan(raw):
                  terms=[short(t, 80) for t in terms])
         if isinstance(item.get("role"),str) and item["role"] in ROLES:
             v["role"]=item["role"]
+        if sourcing.descriptive(result["question"]):
+            if v.get("role")=="id" or re.fullmatch("(?:统计|调查|固定|报告|观察|交易|样本|观测)?(?:年|年份|年度|日期|月份|时间|年度代码)",label):
+                v["role"]="id"
+            elif v.get("role")!="group":
+                v["role"]="indicator"
         if item.get("mode") in ("lookup","calculate","collect","manual"):
             v["mode"]=item["mode"]
         for attr,group in (("level","levels"),("frequency","frequencies")):
@@ -166,10 +184,12 @@ def connector_hints(sid, connected):
 
 def candidates(v, access, excluded, tools, text, ctx):
     topics = sourcing.topical_hits(v,text)
+    limits=ctx.get("limits",{})
+    field=dict(v,frequency="day") if limits.get("daily") and v.get("frequency")!="hour" else v
     def allowed(sid):
         s = index().get(sid)
-        return (s and sid not in excluded and accept(s,access) and field_check.allowed(sid,ctx)
-                and sourcing.source_allowed(sid,v,text) and registry.allowed(sid,v,text,ctx["years"])
+        return (s and sid not in excluded and accept(s,access) and sourcing.permitted(sid,limits) and field_check.allowed(sid,ctx)
+                and sourcing.source_allowed(sid,v,text) and registry.allowed(sid,field,text,ctx["years"])
                 and (not s.get("until") or s["until"]>=date.today().isoformat()))
 
     if sourcing.is_primary(v,topics):
@@ -180,6 +200,13 @@ def candidates(v, access, excluded, tools, text, ctx):
                     field_check={"status":"unchecked","note":"按方案自行采集，不替换为统计汇总。"})
     if v.get("mode")=="collect":
         v["mode"]="lookup"
+    if limits.get("outside") and limits.get("include")==[]:
+        names=sourcing.safe_names(limits["outside"])[:3]
+        v.pop("source",None)
+        v["databases"]=names
+        return dict(name=v["name"],candidates=[],status="unverified",
+                    field_check=dict(status="unchecked",note="按指定资料的原版字典核对字段，未用其他来源代验。"),
+                    **({"pending_public_names":names} if access=="public" else {"unverified_names":names}))
     check=field_check.verify(v,ctx)
     prior=sourcing.evidence(v,topics,text,ctx["years"]) if not check else []
     if prior:
@@ -192,25 +219,42 @@ def candidates(v, access, excluded, tools, text, ctx):
     else:
         records=[]
     proofs={p["source"]:p for p in records if allowed(p["source"])}
-    proposals = sourcing.safe_names(v.pop("databases",[]))
+    proposals = sourcing.safe_names([*limits.get("outside",[]),*v.pop("databases",[])])
+    if "include" in limits:
+        proposals=[name for name in proposals if name in limits.get("outside",[]) or set(sourcing.parent_sources(name)).intersection(limits["include"])]
     if not check or check.get("alternatives"):
         names = [name for name in proposals if (
-            any(allowed(sid) for sid in sourcing.resolve(name)) if sourcing.resolve(name)
+            any(allowed(sid) for sid in sourcing.parent_sources(name)) if sourcing.parent_sources(name)
             else access=="all" and not excluded and not check and not any(q["status"]!="unchecked" for q in proofs.values()))]
         if names:
             v["databases"] = names
     choices, why = sourcing.score(v,topics,text,allowed)
     if check:
         sid=check.get("source")
+        if sid and check["status"]=="gap" and not allowed(sid):
+            check={"status":"gap","note":check["note"]}
+            sid=None
         if not check.get("alternatives") or check["status"]=="gap":
             choices=[]
         if sid and allowed(sid) and check["status"]!="gap":
             choices=[sid]+[k for k in choices if k!=sid][:3]
         elif sid and check["status"]!="gap":
-            check=None if choices else dict(status="filtered",note="来源不在允许范围内。")
+            check=None if choices or not sourcing.permitted(sid,limits) else dict(status="filtered",note="来源不在允许范围内。")
     elif records:
         choices=registry.ordering(v,proofs,choices)
-        check=proofs.get(choices[0]) if choices else dict(status="filtered",note="来源不在允许范围内。")
+        check=proofs.get(choices[0]) if choices else (dict(status="filtered",note="来源不在允许范围内。") if any(sourcing.permitted(p["source"],limits) for p in records) else None)
+    if "xm-book" in choices and sourcing.match(sourcing.policy()["library"],v["name"]+" "+v["measure"]):
+        other=list(dict.fromkeys(re.findall(dataset()["terms"]["other"],text)))
+        if other or re.search("纸质|电子书|纸本|电子图书",v["name"]+" "+v["measure"]):
+            table=local_data()["city"]["books"]
+            proof={"source":"xm-book","table":"厦门年鉴 · 表 "+table["tid"]+" · "+table["name"],"status":"incomplete",
+                   "note":"仅覆盖厦门市"+("，未覆盖"+"、".join(other) if other else "")+"。需另核纸质与电子图书口径。",
+                   "proof":local_data()["base"]+table["tid"]+".html"}
+            proofs["xm-book"]=proof
+            if choices[0]=="xm-book":
+                check=proof
+    if limits.get("campus") and not proofs:
+        choices.sort(key=lambda sid:index()[sid]["kind"]!="馆藏")
     options=[]
     for sid in choices:
         proof=check if check and check.get("source")==sid else proofs.get(sid)
@@ -227,7 +271,7 @@ def candidates(v, access, excluded, tools, text, ctx):
     if context_fields:
         row["dictionary"]=context_fields
     if access=="public" and not excluded and not choices:
-        pending=[n for n in proposals if not sourcing.resolve(n)]
+        pending=[n for n in proposals if not sourcing.parent_sources(n)]
         if pending:
             row["pending_public_names"]=pending[:2]
     if (not check or check.get("status")=="unchecked") and access=="all" and not excluded and sourcing.leads(v):
@@ -302,12 +346,29 @@ def assess(plan, public_only=False, connected_tools=(), exclude=(), sample=None)
     text = norm(clean["question"]+" "+clean["unit"])
     if type(public_only) is not bool:
         raise ValueError("public_only 必须是布尔值。")
+    limits=sourcing.restrictions(text)
+    from_user=clean.get("constraints",{})
+    if "include" in limits and "include" in from_user:
+        limits["include"]=[sid for sid in limits["include"] if sid in from_user["include"]]
+    for k,value in from_user.items():
+        if k=="exclude":
+            limits[k]=list(dict.fromkeys([*limits.get(k,[]),*value]))
+        elif k!="include" or k not in limits:
+            limits[k]=value
+    public_only=public_only or bool(limits.get("publicOnly"))
     access = "public" if public_only else "all"
+    if limits.get("region"):text+=" 州级"
+    if limits.get("daily"):
+        text+=" 逐日"
+        for v in clean["variables"]:
+            if v.get("frequency") in ("month","year"):
+                v["frequency"]="day"
     tools = [short(t, 140) for t in connected_tools[:50]]
     if any(re.search(r"[:=/\\\s@]", t) for t in tools):
         raise ValueError("只传入当前宿主工具名，请勿传入配置、URL 或凭证。")
     excluded = set(exclude)
     ctx=field_check.context(clean)
+    ctx["limits"]=limits
     ctx["cohort"]=registry.cohort(clean["variables"])
     routes = [candidates(v, access, excluded, tools, text, ctx) for v in clean["variables"]]
     checked=[row["field_check"] for row in routes if "years" in row["field_check"] and not row["field_check"].get("transform")]
@@ -316,7 +377,7 @@ def assess(plan, public_only=False, connected_tools=(), exclude=(), sample=None)
         for e in checked:
             e["joint_years"]=common
     for v,row in zip(clean["variables"],routes):
-        if row["field_check"]["status"] in ("proxy","choose") or v.get("source") not in {s["id"] for s in row["candidates"]}:
+        if row["field_check"]["status"] in ("proxy","choose","incomplete","gap","filtered") or v.get("source") not in {s["id"] for s in row["candidates"]}:
             v.pop("source",None)
     out = dict(format=specification()["format"], snapshot=dataset()["date"],
                public_only=public_only, plan=clean, routes=routes,
@@ -332,7 +393,9 @@ def assess(plan, public_only=False, connected_tools=(), exclude=(), sample=None)
         try:
             req = verified_request(plan["request"], text+" "+" ".join(v["name"] for v in clean["variables"]))
             ids = source_ids(req)
-            if excluded.intersection(ids):
+            if limits.get("daily") and req["dataset"] in ("weather","world","xiamen","sea","museum","planet"):
+                raise ValueError("此表未提供所需逐日原值。")
+            if excluded.intersection(ids) or any(not sourcing.permitted(sid,limits) for sid in ids):
                 raise ValueError("取数请求使用了已排除的来源。")
             table = query_data(**req)
             out["evidence"] = profile(table, clean["question"]+" "+clean["method"])
@@ -432,6 +495,9 @@ def markdown(report):
     lines.extend([*evidence.get("issues",[])])
     if evidence["status"] not in ("observed","partial"):lines.extend(["",report["next_action"]])
     lines.extend(["",f'鹭问 · {report["snapshot"]}'])
+    if report.get("user_sources"):
+        lines.extend(["","## 自行提供的出处与原值（待核对）","",
+                      *("    "+x for x in report["user_sources"].splitlines())])
     return "\n".join(lines)+"\n"
 
 
@@ -448,6 +514,10 @@ def main():
         raise ValueError("请使用鹭问导出的研究方案。")
     report,table=assess(data.get("plan"),data.get("public_only",False),
                         sample=sample_check.read_table(args.sample) if args.sample else None)
+    if "user_sources" in data:
+        from course_review import author_note
+        if note:=author_note(data["user_sources"]):
+            report["user_sources"]=note
     if args.out:
         args.out.mkdir(exist_ok=False)
         (args.out/"evidence.json").write_text(json.dumps(report,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")

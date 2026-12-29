@@ -35,7 +35,7 @@ function attachment(){
  if(!$('attachments'))return;
  $('attachments').innerHTML= S.file?icon('grid')+`<span class="fileinfo">${S.file.rows.length.toLocaleString()} 行 · ${S.file.cols.length} 列</span>`+btn('detach',icon('close',16),'','square','移除这份表格'):
  btn('attach',icon('attach',18)+'添加资料','','ghost')+
- `<div class="attach-menu" id="attachMenu" hidden>${btn('choose',icon('grid')+'选择 CSV 或 TSV 表格')}${btn('courseFile',icon('paper')+'导入课程文档或表格')}${btn('paste',icon('paper')+'粘贴论文或表头')}</div><input id="file" type="file" hidden accept=".csv,.tsv,text/csv,text/tab-separated-values">`;
+ `<div class="attach-menu" id="attachMenu" hidden>${btn('choose',icon('grid')+'选择 CSV 或 TSV 表格')}${btn('courseFile',icon('paper')+'导入课程资料或进度')}${btn('paste',icon('paper')+'粘贴论文或表头')}</div><input id="file" type="file" hidden accept=".csv,.tsv,text/csv,text/tab-separated-values">`;
  const slot=document.querySelector('.bar [data-model-slot]');
  if(slot){slot.hidden=!!S.file;slot.closest('.bar').classList.toggle('withFile',!!S.file)}
  if($('file'))$('file').onchange=()=>readFile($('file').files[0]);
@@ -97,18 +97,22 @@ function setPage(name,html,top=true){
  if(name==='result')S.editing=false;
  const label=document.querySelector('footer [data-act=getAgent]');
  if(label)label.innerHTML=icon('cube',15)+'安装鹭问插件';
- S.view=name;nav();$('app').innerHTML=html;document.body.dataset.view=name;
+ S.view=name;nav();
+ const first=$('opening-question');
+ if(first?.mountOpening)first.mountOpening(html);
+ else $('app').innerHTML=html;
+ document.body.dataset.view=name;
  rememberView();
  if(top)scrollTo(0,0);
 }
-function home(edit=false){
+function home(edit=false,focus=edit){
  S.editing=edit;
  cancelModel();S.pending=null;S.version++;
  if(!edit){S.thread=null;S.study=null;S.guide=null;S.input='';S.q='';S.active=null;S.file=null;S.report=null;S.history=[];S.backup=null;S.selection={};S.exclude.clear();S.only=false}
  setPage('home',`<div class="landing"><div class="scene">${$('campus').innerHTML}</div><h1>你想研究什么？</h1>${composer()}
  <section class="suggest" id="suggest" ${S.file?'hidden':''}><div class="strip"><h2>试试这些问题</h2>${btn('shuffle',icon('refresh',14)+'换一组','','small')}</div><div class="suggestions" id="samples"></div></section></div>`);
  bindComposer();samples();
- if(edit){$('q').focus();$('q').setSelectionRange($('q').value.length,$('q').value.length)}
+ if(focus){$('q').focus();$('q').setSelectionRange($('q').value.length,$('q').value.length)}
 }
 
 
@@ -165,7 +169,7 @@ function finder(stars=false,keep=false){
  const fields=[['','全部学科'],...[...new Set(DB.concepts.map(t=>t.subject))].map(k=>[k,k])];
  setPage(stars?'saved':'finder',`<div class="catalog">
  ${from==='course'?btn('course',icon('back',15)+'返回课程','','small'):S.active?btn('resume',icon('back',15)+'返回研究','','small'):S.input?btn('home',icon('back',15)+'返回提问','','small'):''}
- <div class="split"><h1>${stars?'收藏':'数据库导航'}</h1>${stars?'':btn('dataMenu',icon('download',16)+'批量取数','','secondary')}</div>
+ <div class="split"><h1>${stars?'收藏':'数据库导航'}</h1>${stars?'':btn('dataMenu',icon('download',16)+'选表下载','','secondary')}</div>
  <div class="db-tools"><label class="field-search">${icon('search',20)}<input id="searchDB" aria-label="查找数据库" type="search" value="${esc(S.qdb)}" placeholder="${stars?'搜索收藏':'搜索厦大馆藏和外部来源'}" autocomplete="off" maxlength="140"></label>
  ${select('filterDB',[['','访问方式'],['campus','仅厦大馆藏'],['public','公开入口'],['apply','需注册或申请'],['trial','试用中']],S.filter,'访问方式')}
  ${select('subjectDB',fields,S.subject,'学科')}
@@ -294,9 +298,10 @@ function guided(a){
 function headerLine(){
  let title=S.q.replace(/\s*\n\s*/g,' ').trim();
  const question=S.study?.plan.question;
- if(question&&question.length<=64&&(title.length>30||S.q.includes('\n'))&&question.length<title.length)title=question;
- else if(S.q.length>240||S.q.includes('\n'))title='所选材料';
- else if(title.length>94)title=title.slice(0,91)+'…';
+ if(!S.study&&S.report&&!S.file&&Object.keys(S.opts||{}).length){
+  const r=S.report;
+  title=[r.name,r.group&&!['total','type'].includes(r.group)?r.group:'',Number.isInteger(r.left)&&Number.isInteger(r.right)?spanText(r.left,r.right)+' 年':''].filter(Boolean).join(' · ');
+ }else title=questionHeading(S.q,question);
  return `<div class="question"><h1>${esc(title||'分析表格')}</h1>${btn('edit',icon('pen',17),'','square','修改问题')}</div>`;
 }
 function directlyNamed(q,a){
@@ -307,7 +312,7 @@ function directlyNamed(q,a){
  const s=list[0];
  return [s.name,s.id,...s.tags].some(n=>star(n)===star(term))||a.named.some(t=>t.id===s.id)&&star(term).length<=20?list:[];
 }
-async function ask(value,fromExt=false,offline=false){
+async function ask(value,fromExt=false,offline=false,tableBase=null){
  let q=value.trim().slice(0,12000);
  if(!modelSession.secretFree(q)){notice('请从问题中删除密钥。');return}
  const intent=!S.file&&toolRequest(q);
@@ -335,7 +340,7 @@ async function ask(value,fromExt=false,offline=false){
  S.q=q;S.input=q;S.opts={};S.selection={};S.exclude.clear();S.guide=null;S.report=null;
  const my=++S.version;
  const a=infer(q);S.only=a.publicOnly;
- if(S.file)a.kind='table';
+ if(S.file){a.kind='table';a.tableBase=tableBase}
  const named=directlyNamed(q,a);a.direct=named;
  S.active=a;
  if(named.length){a.kind='';S.report=null;renderAnswer(true);return}
@@ -375,6 +380,10 @@ function renderAnswer(top=false){
  if($('onlyPublic'))$('onlyPublic').onchange=e=>{S.only=e.target.checked;renderAnswer()};
  $('follow').onsubmit=e=>{e.preventDefault();follow($('followQ').value.trim())};
  for(const el of document.querySelectorAll('.controls select'))el.onchange=()=>adjust(el.id,el.value);
+ if(r?.kind==='table')for(const el of document.querySelectorAll('.file-settings input')){
+  el.oninput=()=>document.querySelector('.computed').classList.add('file-edited');
+  el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();adjust('confirmed',true)}};
+ }
  paint();
 }
 async function refreshReport(){
@@ -382,14 +391,19 @@ async function refreshReport(){
  try{
   const a=S.active,d=await dataFor(a.kind);
   if(my!==S.version||S.view!=='result')return;
-  S.report=compute(a,S.opts,d);renderAnswer();
+  const report=compute(a,S.opts,d);
+  S.report=a.kind==='table'?observedData.display(report,S.q):report;renderAnswer();
  }catch{toast('无法计算这一组合，请更换范围。')}
 }
 function adjust(id,value){
  const a=S.active,r=S.report,o=S.opts;
- if(['year','start','end','cut','cx','cy'].includes(id)){
-  o[id]=Number(value);if(id==='cx'&&r.style==='corr')delete o.cy;
- }else if(id==='calc'){S.opts={calc:value}}
+ if(r?.kind==='table'){
+  const next={...r.settings,[id]:['cx','cy'].includes(id)?Number(value):value};
+  if(id==='filter'){next.level='';next.exclude='no'}
+  if(id==='calc')next.cx=undefined;
+  for(const field of ['lower','code'])if($(field))next[field]=$(field).value.trim();
+  S.opts=next;
+ }else if(['year','start','end','cut'].includes(id))o[id]=Number(value);
  else if(id==='compare'){o.compare=value;delete o.cityView}
  else if(id==='cityKey'){S.opts={cityKey:value,compare:''}}
  else if(id==='mode'){o.mode=value;delete o.cut}
@@ -405,9 +419,10 @@ function adjust(id,value){
 }
 function follow(text){
  if(!text||S.researchJob)return;
+ if(S.file)return ask(text,false,false,S.report?.settings);
  if(!S.file&&S.thread&&(S.study||S.thread.turns.length||S.thread.mode!=='auto'||modelSession.active())){
   if(!modelSession.secretFree(text)){notice('请先从问题中删除密钥。');return}
-  if(!modelSession.active()){modelSession.toggle(document.querySelector('#follow [data-act=model]'));return}
+  if(!modelSession.active()){if(modelSession.browsing?.())modelSession.selectForTask();else modelSession.toggle(document.querySelector('#follow [data-act=model]'));return}
   requestDesign(text,true);return;
  }
  if(S.thread)S.thread.draft='';
@@ -438,18 +453,51 @@ function follow(text){
  if(/^(限制在|只想|再加|只考虑|研究对象|样本是|限定|补充|考虑|数据来自|只研究|只用|用的是)/.test(text)&&!S.file)ask(S.q+'，'+text);else ask(text);
 }
 function replaceModal(html,title){showDialog(title,html)}
-function dialogData(){
- const r=S.report;
+function dataSlice(report){
+ if(!['planet','museum'].includes(report.kind)||!report.group||['total','type'].includes(report.group))return report;
+ const index=report.keys.indexOf(report.group);
+ if(index<1)return report;
+ return {...report,name:report.name+' · '+report.group,keys:[report.keys[0],report.keys[index]],
+   rows:report.rows.map(row=>[row[0],row[index]])};
+}
+function dialogData(all=false){
+ const selected=dataSlice(S.report),r=all?S.report:selected;
+ const switcher=selected!==S.report?btn(all?'data':'fullData',all?'当前分类':'全部分类','','link'):'';
  const title='数据表 · '+r.rows.length.toLocaleString()+' 行';
  const body=`<div class="table-wrap"><table><thead><tr>${r.keys.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>
  ${r.rows.slice(0,300).map(row=>'<tr>'+row.map((v,i)=>'<td>'+esc(observedData.cell(r,v,i))+'</td>').join('')+'</tr>').join('')}
- </tbody></table></div>${r.rows.length>300?'<p class="muted">预览前 300 行，下载包含所有行。</p>':''}<div class="dialog-tail">${btn('csv',icon('download',16)+'下载 CSV','','primary')}</div>`;
+ </tbody></table></div>${r.rows.length>300?'<p class="muted">预览前 300 行，下载包含所有行。</p>':''}<div class="dialog-tail">${switcher}${btn(all?'csvAll':'csv',icon('download',16)+'下载 CSV','','primary')}</div>`;
  showDialog(title,body);
 }
 function cleanName(x){return String(x??'').replace(/[\\/:*?"<>|\r\n\0]/g,' ').trim().slice(0,65)}
+function fileDates(){
+ const d=new Date(),part=x=>String(x).padStart(2,'0');
+ return '鹭问 · 导出于 '+d.getFullYear()+'-'+part(d.getMonth()+1)+'-'+part(d.getDate())+' · 目录快照 '+DB.date;
+}
+function withSelectedReplies(raw){
+ if(!S.thread||S.file)return raw;
+ // Only explicit selections on this branch are exported. Never copy the whole conversation.
+ const current=S.thread.index+1;
+ const kept=S.thread.turns.filter(t=>t.include&&(!t.version?t.base===current:t.version===current));
+ if(!kept.length)return raw;
+ const safe=v=>String(v).replace(/[\\\x60*_{}\[\]()<>!|#]/g,'\\$&').replace(/^(?:-|\d+[.])\s/gm,'');
+ return raw+'\n\n## 选中的讨论\n\n'+kept.map(t=>safe(t.answer)).join('\n\n');
+}
+function collectionHeadings(vars){
+ const cols=[],seen=new Set();
+ for(const raw of ['匿名编号','观测时间',...vars.map(v=>v.name)]){
+  const name=columnTitle(raw);
+  const normalized=keyTitle(name);
+  if(!normalized||seen.has(normalized))continue;
+  if(/^(?:组内|项目|研究|小组|团队|调查组)?(?:组员|成员)?(?:分工安排|人员分工|分工表?|项目排班|交付日期)$/.test(name)&&
+     !/(?:分工|排班|交付日期).{0,8}(?:关系|影响|效率|相关)|(?:观察|研究|比较|调查).{0,7}(?:分工|排班|交付日期)/.test(S.study?.plan?.question||''))continue;
+  seen.add(normalized);cols.push(name);
+ }
+ return cols;
+}
 function markdown(){
  const r=S.report;
- if(r)return ['# '+r.name,'',r.head,r.message,'',...r.note,r.foot,'',r.url?'[来源 · '+r.owner+']('+r.url+')':r.owner,...r.refs.filter(([,url])=>url!==r.url).map(([s,u])=>'['+s+']('+u+')'),'','鹭问 · '+DB.date].join('\n');
+ if(r)return ['# '+r.name,'',r.head,r.message,'',...r.note,r.foot,'',r.url?'[来源 · '+r.owner+']('+r.url+')':r.owner,...r.refs.filter(([,url])=>url!==r.url).map(([s,u])=>'['+s+']('+u+')'),'',fileDates()].join('\n');
  const g=S.guide;
  return ['# 研究提纲','',g.title,g.next,g.warning||'','',...planFields(g).map(r=>{
   const links=shownSources(r).map(s=>{
@@ -457,7 +505,7 @@ function markdown(){
    return (r.picked&&s===r.selected?'已选':'候选')+' ['+a.name+']('+a.url+')';
   });
   return '- '+[roleTitle(r.role),r.name,r.measure,links.join('　')||'自行采集'].filter(Boolean).join('　');
- }),'',...g.questions,'',...g.localTables.map(t=>'['+t.title+']('+t.url+')'),...g.refs.slice(0,5).map(s=>'['+s.name+']('+s.url+')'),'','鹭问 · '+DB.date].join('\n');
+ }),'',...g.questions,'',...g.localTables.map(t=>'['+t.title+']('+t.url+')'),...g.refs.slice(0,5).map(s=>'['+s.name+']('+s.url+')'),'',fileDates()].join('\n');
 }
 async function copyText(s,b){
  try{await navigator.clipboard.writeText(s);if(b){const old=b.innerHTML;b.textContent='已复制';setTimeout(()=>b.innerHTML=old,1600)}else toast('已复制')}
@@ -489,9 +537,35 @@ function act(name,v,b){
   case 'offlineOnce':if(S.pending)ask(S.pending.text,false,true);break;
   case 'retryModel':if(S.pending){if(modelSession.active())requestDesign(S.pending.text,S.pending.follow);else modelSession.settings()}break;
   case 'studyTab':S.study.tab=v;renderAnswer(true);break;
-  case 'studyDownload':downloadFile('鹭问-研究方案.md',studyMarkdown(),'text/markdown;charset=utf-8');break;
+  case 'copyGiven':{
+   const data=S.study?.plan?.given;
+   if(data)copyText(['按题给原值计算',data.summary,...data.lines].join('\n'),b);break;
+  }
+  case 'studyRefs':userSources.review(S.study,()=>renderAnswer());break;
+  case 'studyDownload':userSources.review(S.study,()=>{
+   downloadFile('鹭问-研究方案.md',withSelectedReplies(studyMarkdown()),'text/markdown;charset=utf-8');renderAnswer();
+  },true);break;
+  case 'copyReply':if(S.thread?.turns[+v])copyText(S.thread.turns[+v].answer,b);break;
+  case 'attachReply':{
+   const turn=S.thread?.turns[+v];if(!turn)return;
+   const idx=turn.version||turn.base;
+   if(idx&&idx!==S.thread.index+1){toast('这是第 '+idx+' 版的回复，请切回该版再添加。');return}
+   turn.include=!turn.include;
+   b.textContent=turn.include?'已加入导出':'加入导出';b.setAttribute('aria-pressed',String(turn.include));
+   toast(turn.include?'已加入本版 Markdown 导出':'已从导出移除');break;
+  }
+  case 'retryReview':resumeReview();break;
+  case 'ignorePending':if(S.thread){S.thread.unfinished=null;S.thread.error='';renderAnswer();focusDiscussion(true)}break;
+  case 'readPending':if(S.thread?.unfinished){
+   const item=S.thread.unfinished;S.thread.unfinished=null;
+   keepFirstDraft(item,'',true);
+  }break;
   case 'checkSample':checkSample();break;
-  case 'studyTemplate':csvDownload('鹭问-采集表',['匿名编号','观测时间',...new Set(S.study.plan.variables.map(v=>v.name))],[]);break;
+  case 'verifyHeaders':{
+    const turn=S.thread?.turns?.[+v];if(turn?.needsHeaders&&turn.base===S.thread.index+1)checkSample(turn.text);
+    break;
+  }
+  case 'studyTemplate':csvDownload('鹭问-采集表',collectionHeadings(S.study.plan.variables),[]);break;
   case 'groupFields':switchFieldView(b);break;
   case 'fieldProbe':fieldSample.refresh(v,b);break;
   case 'chooseStudySource':chooseFieldSource(v);break;
@@ -500,8 +574,8 @@ function act(name,v,b){
   case 'studyNext':changeVersion(S.thread.index+1);break;
   case 'showVersion':changeVersion(+v);break;
   case 'jumpDiscussion':focusDiscussion();break;
-  case 'studyCourse':course.importStudy();break;
-  case 'studyHandoff':handoff();break;
+  case 'studyCourse':userSources.review(S.study,()=>course.importStudy(),true);break;
+  case 'studyHandoff':userSources.review(S.study,handoff,true);break;
   case 'studyJSON':downloadFile('鹭问-研究方案.json',JSON.stringify(studyPacket(),null,2),'application/json;charset=utf-8');d.close();break;
   case 'home':
    if(inNav&&S.view==='course'&&S.editing){home(true);break}
@@ -550,8 +624,9 @@ function act(name,v,b){
   case 'courseCSV':courseBridge.csv(v);break;
   case 'openSet':{
    if(!samplesById[v])break;
-   if(S.study||S.active||S.input||S.thread||S.file||S.view==='course'){
-    observedData.sample(v);break
+   const catalog=!!b?.closest?.('.choice-list');
+   if(S.study||S.active||S.input||S.thread||S.file||S.view==='course'||v==='geo-ghcn'&&!catalog){
+    observedData.sample(v,catalog);break
    }
    d.close();ask(samplesById[v][1],false,true);break;
   }
@@ -579,18 +654,24 @@ function act(name,v,b){
   case 'addMetric':
    showDialog('添加指标',`<div class="choice-list">${DB.measures.filter(m=>m.id!==r.keyX).map(m=>btn('pickMetric','<span>'+esc(m.label)+'<small>'+esc(m.note)+'</small></span>'+icon('add'),m.id,'alt-row')).join('')}</div>`);break;
   case 'pickMetric':d.close();S.opts.metrics=[r.keyX,v];S.opts.view='dual';refreshReport();break;
+  case 'applyTable':adjust('confirmed',true);break;
   case 'data':dialogData();break;
+  case 'fullData':dialogData(true);break;
   case 'download':
-   showDialog('导出',`<div class="choice-list">${btn('csv',icon('grid')+'数据表 CSV','','alt-row')}${recipe(r)?btn('json',icon('grid')+'数据与出处 JSON','','alt-row'):''}${btn('svg',icon('trend')+'图表 SVG','','alt-row')}${btn('plan',icon('paper')+'结果与出处 Markdown','','alt-row')}${recipe(r)?btn('recipe',icon('copy')+'复制批量调用参数','','alt-row'):''}${r.kind==='world'?btn('batch',icon('download')+'批量下载其他指标','','alt-row'):''}</div>`);break;
+   showDialog('导出',`<div class="choice-list">${dataSlice(r)!==r?btn('csv',icon('grid')+esc(r.group)+' CSV','','alt-row')+btn('csvAll',icon('grid')+'全部分类 CSV','','alt-row'):btn('csv',icon('grid')+'数据表 CSV','','alt-row')}${recipe(r)?btn('json',icon('grid')+(dataSlice(r)!==r?'全部分类与出处 JSON':'数据与出处 JSON'),'','alt-row'):''}${btn('svg',icon('trend')+'图表 SVG','','alt-row')}${btn('plan',icon('paper')+'结果与出处 Markdown','','alt-row')}${recipe(r)?btn('recipe',icon('copy')+'复制批量调用参数','','alt-row'):''}${r.kind==='world'?btn('batch',icon('download')+'批量下载其他指标','','alt-row'):''}</div>`);break;
   case 'json':{
    const selected=recipe(r);
    if(selected)downloadFile('鹭问-'+cleanName(r.name)+'.json',JSON.stringify({request:selected,source:r.url,links:r.refs,columns:r.keys,notes:[r.foot,...r.note],rows:r.rows},null,2),'application/json;charset=utf-8');
    d.close();break;
   }
-  case 'csv':csvDownload('鹭问-'+cleanName(r.name),r.keys,r.rows);d.close();break;
+  case 'csvAll':
+  case 'csv':{
+   const table=name==='csvAll'?r:dataSlice(r);
+   csvDownload('鹭问-'+cleanName(table.name),table.keys,table.rows);d.close();break;
+  }
   case 'svg':downloadFile('鹭问-'+cleanName(r.name)+'.svg',plotExport(r),'image/svg+xml;charset=utf-8');d.close();break;
-  case 'plan':downloadFile('鹭问-'+(r?'结果':'研究提纲')+'.md',markdown(),'text/markdown;charset=utf-8');d.close();break;
-  case 'template':csvDownload('鹭问-记录表',S.guide.cols,[]);break;
+  case 'plan':downloadFile('鹭问-'+(r?'结果':'研究提纲')+'.md',withSelectedReplies(markdown()),'text/markdown;charset=utf-8');d.close();break;
+  case 'template':csvDownload('鹭问-记录表',templateHeadings(S.guide.cols),[]);break;
   case 'questions':showDialog('匿名调查 · 参考问题',`<ol class="qs">${S.guide.questions.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p class="muted">参与者自愿回答，不收集姓名、学号和联系方式。</p>${btn('copyQuestions','复制问题','','secondary')}`);break;
   case 'copyQuestions':copyText(S.guide.questions.join('\n'),b);break;
   case 'privacy':showDialog('隐私',`<section class="info-block">${typeof createSharedTrial==='function'&&location.origin==='https://garrykin-luwen.ms.show'?'<p>共享试用会经魔搭创空间把确认发送的材料转给 OpenDesign，使用 DeepSeek 处理。鹭问的试用后端不保存正文或模型回复。为限次和防刷，浏览器保存随机编号，后端会将编号和网络地址转成代号，连同操作类型、时间和用量保留约七天。服务平台按各自政策处理请求。</p>':''}<p>反馈只提交选中的评价、问题类型、入口、所指的公开数据库名称、手填意见和你主动添加的图片。不会自动附上研究题目、方案或其他文件。反馈和奖励使用本浏览器的随机标识关联，清除网站数据或换浏览器后无法找回。</p><p>已有数据可在浏览器内直接查询和计算，无需调用模型。使用模型时，提问、当前方案、近期对话和公开资料摘要会发往所选服务。使用手机配对时，仅加密的连接信息经过鹭问网站，两分钟后失效。问题和回复通过两台设备之间的加密连接传输，模型密钥留在电脑一侧。${campusHost?'使用南强智枢时，'+(campusHost.personal?'本机':'此站点')+'会转发 API 密钥和请求，转发程序不保存密钥、提问和回复。':''}导入表格只在本页分析，不随请求上传。请勿在提问中填写敏感信息。</p><p>默认密钥只用于本页，可反复提问。选择「记住此设备」后，本浏览器加密保存这把密钥和对应的模型、思考档位。能使用这个浏览器配置的人也能调用账户。在模型列表的「管理」中可逐个移除模型或断开整条连接。问题、对话、各版方案和导入的表格仅在本页保留，收藏只保存来源编号。模型服务的数据保留方式由其条款决定。</p><p>打开外部数据库会前往对应网站。表格、提纲和图表导出到你的设备，分享前请检查其中的字段和内容。</p>${S.saved.size?btn('forget','清除所有收藏','','secondary'):''}</section>`);break;
@@ -619,7 +700,25 @@ document.addEventListener('click',e=>{
  }else if($('afterDownload'))$('afterDownload').hidden=false;
 });
 luwenFeedback.mount(modelSession.perks);
-if(location.hash==='#course'||(document.querySelector('meta[name="course-preview"]')&&(!location.hash||location.hash==='#installed')))course.start();else home();
+function openApp(){
+ const first=$('opening-question');
+ if(first?.waitForInput?.(openApp))return;
+ const text=first?.value||'';
+ const isCourse=location.hash==='#course'||(document.querySelector('meta[name="course-preview"]')&&(!location.hash||location.hash==='#installed'));
+ if(isCourse){if(text)course.fromResearch(text);else course.start()}
+ else{S.input=text;home(!!text,false)}
+}
+openApp();
+// Tab must reveal controls that sit under the bottom of a long conversation.
+document.addEventListener('focusin',event=>{
+ const el=event.target,form=$('follow');
+ if(!form||form.contains(el)||!el.closest('.answer')||!el.matches(':focus-visible'))return;
+ requestAnimationFrame(()=>{
+  if(!el.isConnected||!form.isConnected||document.activeElement!==el)return;
+  const bounds=el.getBoundingClientRect(),top=form.getBoundingClientRect().top;
+  if(bounds.bottom>top-8&&top>40)window.scrollBy({top:bounds.bottom-top+18,behavior:'instant'});
+ });
+});
 phoneLink.join();
 
 // Use a separate dialog so an open model form keeps its unsaved values.

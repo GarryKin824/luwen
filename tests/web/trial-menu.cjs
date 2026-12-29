@@ -7,7 +7,7 @@ const origin='https://garrykin-luwen.ms.show',base=path.resolve(__dirname,'../..
   const page=await browser.newPage({viewport:{width:360,height:780}}),calls=[],errors=[];
   page.setDefaultTimeout(5500);
   page.on('pageerror',e=>errors.push(e.message));
-  let state='ready';
+  let state='ready',limited=false;
   await page.route('**/*',r=>{
     const req=r.request(),u=new URL(req.url()),file={'/':'index.html','/course/':'course/index.html','/series.bin':'series.bin'}[u.pathname];
     if(u.origin===origin&&file)return r.fulfill({path:path.join(base,file)});
@@ -16,7 +16,8 @@ const origin='https://garrykin-luwen.ms.show',base=path.resolve(__dirname,'../..
      if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
      if(u.pathname==='/trial/status'){
       const now=Math.floor(Date.now()/1000);
-      return r.fulfill({headers,json:{session:'a'.repeat(40),status:{now,state,daily:{low:10,high:3},limits:{low:10,high:3},dayReset:now+5400,retryAt:0}}});
+      return r.fulfill({headers,json:{session:'a'.repeat(40),status:{now,state,daily:{low:10,high:3},limits:{low:10,high:3},dayReset:now+5400,retryAt:0,
+        ...(limited?{tight:true,levelRetry:{low:now+600,high:now+1200}}:{})}}});
      }
      calls.push(u.pathname);return r.fulfill({headers,status:503,json:{error:'busy'}});
     }
@@ -64,6 +65,16 @@ const origin='https://garrykin-luwen.ms.show',base=path.resolve(__dirname,'../..
   await page.click('#nav [data-act=course]');
   assert.match(await page.inputValue('#c-send-text'),/校园步行/);
   await open();assert.equal(await page.getAttribute('[data-choice=low]','aria-pressed'),'true');
+  state='ready';limited=true;
+  await page.click('[data-choice=refresh]');
+  await page.waitForFunction(()=>document.querySelector('[data-choice=high]').textContent.includes('后再试'));
+  assert.match(await page.innerText('.trial-alert'),/快速回答/);
+  await page.click('[data-choice=off]');
+  assert.match(await page.locator('[data-trial-balance]:visible').first().innerText(),/余量少/);
+  assert.doesNotMatch(await page.innerText('#c-model-error'),/共享试用暂停/);
+  await open();limited=false;await page.click('[data-choice=refresh]');
+  await page.waitForFunction(()=>document.querySelector('[data-choice=high]').textContent.includes('3 / 3'));
+  assert.doesNotMatch(await page.innerText('.trial-panel'),/后再试|余量较少/);
   assert.deepEqual(calls,['/trial/run']);assert.deepEqual(errors,[]);
   console.log('Shared menu, legacy consent, fallback, automatic lookup and course draft passed.');
  }finally{await browser.close()}

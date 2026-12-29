@@ -75,3 +75,23 @@ test('Values, credentials, personal IDs and mixed examples in drafts are blocked
  a.throws(()=>c.request(input,'api_key=YOUR_API_KEY',spec));
  a.ok(!proofPlan.publicURL('https://example.org/pub?api_key=YOUR_KEY',spec).url);
 });
+test('Existing rows can pass while a complete measurement grid is missing slots',async()=>{
+ const parts=['site,week,slot,amount'];
+ for(const site of ['north-private','south-private'])for(const week of [1,2,3])for(const slot of ['am','pm']){
+   if(week===2&&slot==='pm')continue;
+   parts.push([site,week,slot,site==='north-private'&&week===2?-1:0].join(','));
+ }
+ const file=await load(parts.join('\n'));
+ let shown;
+ const options={keys:[1,2,3],numeric:[4]};
+ const x=r.localSummary(file,options,spec,out=>{shown=out});
+ a.equal(x.complete,10);
+ a.deepEqual(x.observedGrid,{levels:[2,3,2],expected:12,observed:10,unseen:2});
+ a.deepEqual(x.signs,[{position:4,negative:1,zero:9,count:10}]);
+ a.equal(shown.examples.length,3);a.equal(shown.examples.filter(row=>row[0]==='未出现').length,2);
+ a.doesNotMatch(JSON.stringify(x),/private|north|south|examples/);
+ const sample=r.localSummary({table:{...file.table,sampled:true}},options,spec);
+ a.ok(!sample.observedGrid);
+ const sparse=r.localSummary(await load('a,b,n\n1,1,1\n2,2,2\n3,3,3\n4,4,4'),{keys:[1,2],numeric:[3]},spec);
+ a.ok(!sparse.observedGrid);
+});

@@ -62,7 +62,9 @@ def dimensions(v,context):
     def detect(name,text):
         return next((k for k,p in conf[name+"Words"].items() if match(p,text)),'')
     raw=' '.join([v["name"],*v.get("terms",[])])
-    return (v.get("level") or detect("unit",raw) or detect("unit",v["measure"]),
+    local=detect("unit",raw) or detect("unit",v["measure"])
+    region=match(conf["unitWords"]["region"],context)
+    return ("region" if local=="region" or region and v.get("level") in (None,"","country") else v.get("level") or local,
             v.get("frequency") or detect("frequency",raw) or detect("frequency",v["measure"]))
 
 

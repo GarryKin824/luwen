@@ -35,3 +35,13 @@ dialog.trial-disclosure{padding:22px;width:min(425px,calc(100vw - 28px));backgro
 .trial-batches>div{display:flex;justify-content:space-between;gap:8px;margin:4px 0}
 .trial-batches[open]{max-height:150px;overflow:auto}
 @media(max-width:340px){.trial-panel .trial-credit{font-size:12px;padding:6px}}
+.trial-panel .trial-browse{display:flex;align-items:center;gap:7px;padding:10px 9px;width:100%;font:inherit;font-size:14px;color:var(--ink,#173852);margin:4px 0 0;border-radius:8px;text-align:left}
+.trial-panel .trial-browse[aria-pressed=true],.trial-panel .trial-browse:hover{background:#edf5f5;color:#14675a}
+.trial-panel .trial-browse svg:last-child:not(:first-child){margin-inline-start:auto}
+
+.trial-button[data-tight] .trial-light{background:#c1801e}
+.trial-button[data-tight] small[data-trial-balance]{color:#885115}
+@media(max-width:980px){
+ .trial-button[data-tight] [data-trial-name]{display:none}
+ .trial-button[data-tight] small[data-trial-balance]{display:inline}
+}

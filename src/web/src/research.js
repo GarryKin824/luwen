@@ -56,7 +56,7 @@ function cleanDesign(raw){
 }
 function matchingCandidates(v,question,only,ctx,check){
  if(check?.status==='gap'||check&&!check.source)return [];
- const allowed=s=>s&&!expired(s)&&(!only||isPublic(s))&&fieldAllowed(s,ctx)&&sourcing.allowedSource(s.id,v,question)&&fieldRegistry.allowed(s.id,v,question,ctx.time);
+ const allowed=s=>sourceEligible(s,v,ctx,only);
  const proven=check&&sourceMap.get(check.source);
  if(check&&!check.alternatives)return allowed(proven)?[proven]:[];
  if(!check&&ctx.pisa&&/性别|国家|权重|学校标识|家庭背景/.test(v.name))return [];
@@ -64,29 +64,33 @@ function matchingCandidates(v,question,only,ctx,check){
  if(sourcing.primary(v,topics))return [];
  const ranked=sourcing.score(v,topics,question,allowed);
  const sources=sourceRecords(check).filter(p=>allowed(sourceMap.get(p.source)));
- return fieldRegistry.ordering(v,sources,ranked.map(s=>s.id)).map(id=>sourceMap.get(id));
+ const choices=fieldRegistry.ordering(v,sources,ranked.map(s=>s.id)).map(id=>sourceMap.get(id));
+ if(ctx.limits?.campus&&!sources.length)choices.sort((a,b)=>Number(b.kind==='馆藏')-Number(a.kind==='馆藏'));
+ return choices;
 }
 // The model may propose names in either turn. Only an approved catalog entry
 // can become an actionable source. An unsupported suggestion stays plain text.
 function constrainSources(plan,ctx,checks,only,extra){
  plan.variables.forEach((v,i)=>{
   const proposed=Array.isArray(extra)&&extra.length===plan.variables.length?extra[i]:[];
-  const proposals=[...new Set([...sourcing.names(proposed),...sourcing.names(v.databases)])];
+  const limits=ctx.limits||{};
+  const proposals=[...new Set([...(limits.outside||[]),...sourcing.names(proposed),...sourcing.names(v.databases)])]
+   .filter(name=>!limits.include||limits.outside?.includes(name)||sourcing.parentSources(name).some(id=>limits.include.includes(id)));
   if(only&&v.mode!=='collect'&&v.mode!=='manual'){
-   const pending=proposals.filter(name=>!sourcing.resolve(name).length);
+   const pending=proposals.filter(name=>!sourcing.parentSources(name).length);
    if(pending.length)v.pendingPublicNames=pending.slice(0,2);
   }
   const names=proposals.filter(name=>{
    if(v.mode==='collect'||v.mode==='manual'||checks[i]&&!checks[i].alternatives)return false;
-   const ids=sourcing.resolve(name);
-   return ids.length?ids.some(id=>{
-    const s=sourceMap.get(id);
-    return s&&!expired(s)&&(!only||isPublic(s))&&fieldAllowed(s,ctx)&&sourcing.allowedSource(id,v,ctx.subject||'');
-   }):!only&&(!checks[i]||checks[i].status==='unchecked');
+   const ids=sourcing.parentSources(name);
+   return ids.length?ids.some(id=>sourceEligible(sourceMap.get(id),v,ctx,only)):!only&&(!checks[i]||checks[i].status==='unchecked');
   }).slice(0,3);
   if(names.length)v.databases=names;
   else delete v.databases;
   const f=checks[i];
+  if(f?.source&&!f.alternatives&&f.status!=='gap'&&!sourceEligible(sourceMap.get(f.source),v,ctx,only)){
+   checks[i]={status:'filtered',note:'来源不在允许范围内。'};
+  }
   if(f?.alternatives){
    const list=matchingCandidates(v,ctx.subject,only,ctx,f);
    const bySource=sourceRecords(f).filter(p=>list.some(s=>s.id===p.source));
@@ -127,7 +131,7 @@ function checkRequest(req,text){
  if(x.start>x.end)throw new Error('起止年顺序有误。');
  if(kind==='world'){
   if(!x.countries||!x.indicators)throw new Error('请明确经济体和指标。');
-  if(new RegExp(designRules.regional).test(text)||new RegExp(DB.terms.xm,'i').test(text)||localPattern.test(text))throw new Error('经济体年度数据无法代表所需的地区、个体或时间频率。');
+  if(new RegExp(designRules.regional).test(text)||new RegExp(DB.terms.xm,'i').test(text)||localPattern.test(wdiRegionText(text)))throw new Error('经济体年度数据无法代表所需的地区、个体或时间频率。');
   if(x.countries.length>1&&x.indicators.length>1)throw new Error('需要同时比较多地多指标，请改用批量取数。');
   if(x.countries[0]==='ALL'&&x.start&&x.end&&x.start!==x.end)throw new Error('多年跨国面板请用批量取数，不能用单年截面替代。');
  }
@@ -183,8 +187,21 @@ function scopeRequest(req,a){
  const mismatch=materialIndex.conflict(req,a);
  if(mismatch)throw new Error(mismatch);
  if(req.dataset==='student'&&(start||end))throw new Error('这份分组样本没有年份，无法研究指定时期。');
- if(req.dataset==='world'&&a.loc?.length&&a.loc.some(code=>!req.countries.includes(code))&&!(req.countries[0]==='ALL'&&a.loc[0]==='WLD')){
+ if(req.dataset==='world'&&a.loc?.length&&a.loc.some(code=>!req.countries.includes(code))&&!(req.countries[0]==='ALL'&&a.loc.length===1&&a.loc[0]==='WLD')){
   throw new Error('所选经济体与提问不符。');
+ }
+ if(req.dataset==='world'){
+  const gap=wdiGap(a.query);
+  if(gap)throw new Error(gap);
+  if(a.kind==='world'&&a.metrics?.length){
+   if(req.indicators.length!==a.metrics.length||a.metrics.some(k=>!req.indicators.includes(k)))
+    throw new Error('试取指标与提问不符，请核对指标、单位和分母。');
+   req.indicators=[...a.metrics];
+   if(a.loc.length&&req.countries[0]!=='ALL'){
+    if(req.countries.length!==a.loc.length)throw new Error('所选经济体与提问不符。');
+    req.countries=[...a.loc];
+   }
+  }
  }
  if(req.dataset==='xiamen'&&a.cityKey?.startsWith('island_')&&req.measure!==a.cityKey){
   throw new Error('应比较岛内和岛外的合计值。');
@@ -202,7 +219,12 @@ async function tryRequest(raw,a,plan,only){
   const detail=detailForRequest(req,a),data=await dataFor(detail.kind);
   const report=observedData.display(compute(detail,{},data),a.query);
   if(!report||report.empty)return {gap:[report?.head,report?.message].filter(Boolean).join(' ')||trialError};
-  if(only&&!isPublic(sourceMap.get(report.sourceIds[0])))return {gap:'已按要求排除非公开来源。'};
+  if(report.kind==='world'&&report.view==='time'&&report.where.length===2&&!report.comparison)
+   return {gap:report.head+' '+report.message};
+  const limits=plan.constraints||a.limits||sourcing.restrictions(a.query);
+  if(report.sourceIds.some(id=>S.exclude.has(id)||!sourcing.permitted(id,limits)||only&&!isPublic(sourceMap.get(id))))
+   return {gap:'试取表不在允许使用的来源范围内。'};
+  if(limits.daily&&['xiamen','weather','world','sea','museum','planet'].includes(req.dataset))return {gap:'此表未提供所需逐日原值。'};
   return {detail,report,selected:recipe(report),summary:publicEvidence(report)};
  }catch(e){return {gap:e.name==='Error'?e.message:'选定的统计表无法读取。'}}
 }
@@ -318,6 +340,35 @@ function reviewFields(raw,plan,checks,routes,only,query,world){
  function deduplicateNames(a,b){return [...new Set([...a,...b])].slice(0,3)}
 }
 
+// For a simple, fully observed comparison the export itself determines the
+// column order and sign. Never infer coverage from a model's selection alone.
+function alignWorldComparison(result,trial,checks){
+ const r=trial.report;
+ if(!r?.comparison||r.rows.length!==1||trial.cautions?.length)return result;
+ const q=trial.query;
+ if(q){
+  const asked=infer(q);
+  if(asked.kind!=='world'||asked.metrics.length!==1||asked.metrics[0]!==r.keyX||asked.named.some(s=>s.id!=='ext-world-bank-wdi')||
+     asked.loc.join()!==r.where.join()||!asked.range.every(y=>y===r.comparison.year)||
+     !/差|比较|对比|哪国|谁|高于|低于|减|分别/.test(q)||
+     /影响|相关|关系|因果|原因|回归|控制|机制|预测|增长率|推算|分组|检验|调查|样本|为什么/.test(q))return result;
+ }
+ if(!result.ok&&(!q||!checks.some(p=>p?.source==='ext-world-bank-wdi'&&p.code===r.keyX&&p.status==='observed')))return result;
+ const {year,unit}=r.comparison,[a,b]=r.labels;
+ const plan=result.plan;
+ plan.request=trial.selected||recipe(r);
+ plan.unit=`${year} 年的${r.name}（${r.unit}）。导出表每年一行，三列依次为年份、${a}、${b}。`;
+ plan.method=`用同年原值计算${a}减${b}的差，以${unit}表示。正值表示${a}较高，负值表示${b}较高。`;
+ plan.steps=[`从世界银行 WDI 取 ${year} 年${a}和${b}的${r.name}（${r.keyX}）。`,
+  '核对两个经济体、年份和单位。任一值缺失时不作差。',
+  '在导出表中用第二列减第三列，取绝对值即为两地相差的幅度。'];
+ if(!result.ok||/缺|未取|未获|尚未|无法|仅取|只有|未能|仅有/.test(plan.limitation)){
+  plan.limitation='单年差值只描述当年的高低，不能据此判断变化趋势。';
+  plan.fallback='若原值更新，按同一指标代码重新下载两地同年的数值并复算。';
+ }
+ return {plan,ok:true};
+}
+
 function applyReview(raw,plan,routes,trial,checks){
  if(typeof raw.use_data!=='boolean'||!Array.isArray(raw.sources)||raw.sources.length!==routes.length)throw new Error(formatError);
  const ok=!!(trial.report&&raw.use_data);
@@ -326,15 +377,17 @@ function applyReview(raw,plan,routes,trial,checks){
    limitation:shortText(raw.limitation,800),fallback:shortText(raw.fallback,800)};
  revised.variables=plan.variables.map((v,i)=>{
   const checked=checks[i];
-  const trusted=checked&&['columns','schema','partial','observed','derived','documented','extract'].includes(checked.status)&&routes[i].find(s=>s.id===checked.source);
-  const source=v.intervalGap?null:v.mode==='collect'||v.mode==='manual'||['proxy','choose','incomplete'].includes(checked?.status)?null:trusted||routes[i].find(s=>s.id===String(raw.sources[i]));
-  const value=verifiedMeasure(v,checked);
+  const picked=routes[i].find(s=>s.id===String(raw.sources[i]));
+  const proof=picked?sourceRecords(checked).find(p=>p.source===picked.id):checked;
+  const confirmed=checked?.status==='observed'&&ok&&trial.report.sourceIds?.includes(checked.source)&&routes[i].find(s=>s.id===checked.source);
+  const source=v.mode==='collect'||v.mode==='manual'||['proxy','choose','incomplete','gap','filtered'].includes(proof?.status)?null:picked||confirmed;
+  const value=verifiedMeasure(v,proof);
    const measured={...v,measure:ok?alignMeasure(value,trial.report,v.name):value};
   return source?{...measured,source:source.id}:measured;
  });
  revised.request=ok?trial.selected:null;
  reconcileDescriptions(revised,plan,checks);
- return {plan:revised,ok};
+ return alignWorldComparison({plan:revised,ok},trial,checks);
 }
 
 function checkRevisionPeriod(plan){
@@ -357,21 +410,99 @@ function finishPending(){
  const pending=S.pending;
  S.pending=null;cancelModel();
  if(!pending)return;
+ if(pending.resuming){renderAnswer(true);return}
+ if(pending.partial){
+  keepFirstDraft(pending.partial,'已停止复核。');
+  return;
+ }
  if(pending.follow&&S.thread)returnToFollow(pending.text);
  else {S.input=pending.text;home(true)}
+}
+function questionHeading(raw,proposal=''){
+ const text=String(raw||'').trim();
+ const concise=String(proposal||'').trim();
+ if(concise&&concise.length<=80&&(text.includes('\n')||text.length>36)&&concise.length<text.length)return concise;
+ if(sensitiveText(text)||/(?:https?:\/\/|www\.)/i.test(text))return concise&&!sensitiveText(concise)?concise.slice(0,80):'研究方案';
+ const lines=text.split(/[\n。；]+/).map(v=>v.replace(/^(?:#{1,6}\s*|[-*]\s*|研究问题[：:]\s*)/,'').trim()).filter(v=>v.length>3);
+ const head=lines.find(v=>/[?？]/.test(v))||lines.find(v=>/比较|分析|研究|调查|统计|哪些|如何/.test(v))||lines[0]||text;
+ const label=text.includes('\n')||text.length>108?head:text;
+ return label.length>98?label.slice(0,96)+'…':label;
+}
+function draftNotice(ready){
+ const node=$('modelProgress');
+ if(!node||!ready)return;
+ node.textContent='正在核对来源和计算口径';
+ const stop=node.parentElement?.querySelector('[data-act="stopModel"]');
+ if(stop)stop.textContent='停止复核';
+ if(!ready.follow){
+   const p=ready.pending.plan;
+   node.parentElement.insertAdjacentHTML('afterend',`<section class="reviewHold" aria-live="polite">
+    <h2>${esc(p.question)}</h2><p>${esc(p.steps[0])}</p>
+    <details><summary>查看初稿</summary><p>${esc(p.method)}</p><ol>${p.steps.map(s=>'<li>'+esc(s)+'</li>').join('')}</ol></details></section>`);
+ }
+}
+function keepFirstDraft(ready,reason,open=false){
+ const {pending,follow,text}=ready;
+ const warning=(reason?reason+' ':'')+'已保留初稿，数据来源还需核对。';
+ if(follow&&!open&&S.thread){
+  S.thread.unfinished=ready;
+  returnToFollow(text,warning);
+  return;
+ }
+ presentStudy(pending,{plan:pending.plan,ok:false,warning},follow,text,'已保存本次调整的初稿，尚未完成核对。');
+ S.study.unfinished=ready;
+ saveVersion();renderAnswer(true);
+}
+async function resumeReview(){
+ const ready=S.thread?.unfinished||S.study?.unfinished;
+ if(!ready||S.researchJob)return;
+ if(ready.identity!==modelSession.identity()||!modelSession.active()){
+   toast('回答方式已变化。请检查当前模型后重新提交。');return;
+ }
+ const {pending,text,follow,input,scope}=ready;
+ const job=new AbortController(),version=++S.version;
+ const fromPrevious=!!S.thread?.unfinished;
+ const abandon=()=>job.signal.aborted||S.version!==version||S.researchJob!==job;
+ S.researchJob=job;S.pending={text,follow,partial:ready,resuming:true};
+ requestProgress(text,false);$('modelProgress').textContent='正在重新核对这份初稿';
+ try{
+   const send=modelSession.start(job.signal,{trialGroup:scope});
+   const raw=parseDesign(await send(researchSystem,input));
+   if(abandon())return;
+   const {routes,trial,only,checks,query}=pending;
+   const draft={...pending.plan,variables:pending.plan.variables.map(v=>({...v})),request:trial.selected||null};
+   const world=evidenceContext(query,draft).wdi?(await loadSeries()).world:null;
+   if(abandon())return;
+   reviewFields(raw,draft,checks,routes,only,query,world);
+   trial.cautions=observedData.support(query,draft,checks,routes,only);
+   const result=applyReview(raw,draft,routes,trial,checks);
+   if(follow&&result.ok)checkRevisionPeriod(result.plan);
+   if(fromPrevious)presentStudy(pending,result,true,text,'本轮复核完成，已更新步骤和来源。');
+   else{
+    const prior=S.thread;
+    presentStudy(pending,result,false,text,'');
+    S.thread=prior;prior.unfinished=null;saveVersion();renderAnswer(true);
+   }
+ }catch(e){
+   if(abandon())return;
+   S.pending=null;
+   const reason=e instanceof Error&&modelSession.secretFree(e.message)?e.message:'核对未完成。';
+   if(fromPrevious)returnToFollow(text,reason+' 初稿仍在。');
+   else{S.study.warning=reason+' 初稿仍在。';renderAnswer(true)}
+ }finally{if(S.researchJob===job)S.researchJob=null}
 }
 function requestProgress(text,follow){
  const title=follow?'正在调整研究方案':'正在设计研究方案';
  setPage('working',`<article class="answer waitDesign" aria-busy="true">
    ${btn('stopModel',icon('back',15)+'返回修改','','small')}
-   <h1>${esc(text.length>100||text.includes('\n')?'研究所选材料':text)}</h1>
+   <h1>${esc(questionHeading(text))}</h1>
    <div class="progressRow" role="status"><i></i><span id="modelProgress">${title}</span>
    ${btn('stopModel','停止','','secondary')}</div></article>`);
 }
 function failModel(reason){
  setPage('modelError',`<article class="answer waitDesign">
   ${btn('stopModel',icon('back',15)+'返回修改','','small')}
-  <h1>模型未能完成这次研究</h1><p class="warn" role="alert">${esc(reason)}${campusHelpLink(reason)}</p>
+  <h1>${esc(questionHeading(S.pending?.text)||'研究方案')}</h1><p class="warn" role="alert">${esc(reason)}${campusHelpLink(reason)}</p>
   <div data-model-slot>${modelSession.badge()}</div>
   <div class="actions">${btn('model','检查设置','','ghost')}${btn('offlineOnce','继续查找已有数据','','secondary')}${btn('retryModel','重试','','primary')}${luwenFeedback.entry('research','反馈问题')}</div>
  </article>`);
@@ -385,16 +516,24 @@ function requestDesign(q,follow=false,approved=false){
  if(!modelSession.secretFree(q)||/(?:sk-|Bearer\s+|AIza)[\w.-]{16,}/i.test(q)){
   notice('请先从问题中删除凭证或密钥。');return;
  }
+ if(userSources.inspect(q).rejected.length){
+   showDialog('核对网址',`<p>网址中含有参数或私人路径，已从待发送内容中移除。可以保留公开表名、字段和原值。</p>
+    <textarea class="pastetext" id="safeRequest" maxlength="12000" aria-label="待发送的文字">${esc(userSources.inspect(q).text)}</textarea>
+    <div class="dialog-tail">${btn('dismiss','取消','','ghost')}<button type="button" id="useSafe" class="primary">继续</button></div>`);
+   $('useSafe').onclick=()=>{const next=$('safeRequest').value.trim();if(!next)return;$('modal').close();requestDesign(next,follow)};
+   return;
+ }
  const switched=follow&&S.thread.recipient!==modelSession.identity();
  if(!approved&&(switched||q.length>240||q.includes('\n')||sensitiveText(q))){
   showDialog('发送前核对材料',`<div class="info-block"><p>以下文字${follow?'、当前研究和近期对话':''}将发送给 ${esc(modelSession.label())}。请先移除身份信息和未获准外发的内容。</p>
-   ${switched?`<details class="contextPreview"><summary>查看将一并发送的内容</summary>${contextPreview()}</details>`:''}
+   ${modelSession.needsConsent?.()?'<p class="consent-summary">共享试用由鹭问经魔搭转发至 OpenDesign。首次生成失败不扣次，自动复核不重复计次。</p>':''}
+   ${switched?`<details class="contextPreview"><summary>查看将一并发送的内容</summary>${contextPreview(q)}</details>`:''}
    <textarea class="pastetext" id="sendReview" maxlength="12000" autocomplete="off" spellcheck="false" aria-label="待发送文字">${esc(q)}</textarea>
    <div class="dialog-tail">${btn('dismiss','取消','','ghost')}${btn('approveDesign',follow?'确认发送':'发送并研究','','primary')}</div></div>`);
   const button=$('detailBody').querySelector('[data-act=approveDesign]');
   button.onclick=()=>{
    const text=$('sendReview').value.trim();if(!text)return;
-   $('modal').close();requestDesign(text,follow,true);
+   $('modal').close();modelSession.approveShared?.();requestDesign(text,follow,true);
   };
   return;
  }
@@ -403,37 +542,88 @@ function requestDesign(q,follow=false,approved=false){
 async function startDesign(text,follow){
  if(!modelSession.active())return;
  cancelModel();
- const context=follow?priorContext():null;
+ const context=follow?priorContext(text):null;
  const previous=context?.previous||null;
- const mode=follow?S.thread.mode:'revise';
+ const mode=follow?preferDiscussion(text,S.thread.mode):'revise';
+ if(follow&&mode!=='revise'&&!S.file){
+   if(mode==='discuss'&&missingHeaders(text)){
+    const name=previous.constraints.outside[0];
+    const answer='相近的列名可能对应不同的单位、参考基准或统计口径。还没读到'+name+'的原始表头，不能从方案里的拟用名判断。请带上两列的完整名称和单位，核清定义前先别合并或换算。';
+    saveVersion();recordTurn(text,answer,false,'需要原表');
+    S.thread.turns.at(-1).needsHeaders=true;saveVersion();renderAnswer();focusDiscussion();return;
+   }
+  const computed=countAnswer(S.report,text);
+  if(computed){
+   saveVersion();recordTurn(text,computed,false,'按当前数据计算');saveVersion();
+   renderAnswer();focusDiscussion();return;
+  }
+ }
  if(follow)saveVersion();
  const oldOnly=follow&&S.only;
  const job=new AbortController(),version=++S.version;
  S.researchJob=job;S.pending={text,follow};
- const send=modelSession.start(job.signal);
+ const scope={};
+ const send=modelSession.start(job.signal,{trialGroup:scope});
  const stopped=()=>job.signal.aborted||S.version!==version||S.researchJob!==job;
- if(follow)waitForFollow(text);
- else requestProgress(text,false);
- let pendingPlan,summary='';
+ let pendingPlan,summary='',review;
  try{
+  if(modelSession.needsConsent?.()){
+   try{await modelSession.consent(job.signal)}
+   catch(err){
+    if(!stopped()){
+     S.pending=null;
+     if(follow)returnToFollow(text);
+     else{S.input=text;home(true)}
+    }
+    return;
+   }
+  }
+  if(stopped())return;
+  if(follow){S.thread.unfinished=null;waitForFollow(text)}
+  else requestProgress(text,false);
   const hint=infer(text);
-  const only=!!(hint.publicOnly||oldOnly&&!/也可用馆藏|取消公开限制|不限公开|允许校内|可以用馆藏/.test(text));
-  const suggested=mode==='discuss'?null:await localCandidate(hint);
+  const limits=sourcing.restrictions(text,follow?(previous?.constraints||sourcing.restrictions(S.q||'')):{});
+  const outside=!!limits.outside?.length&&limits.include?.length===0;
+  const only=!!(limits.publicOnly??oldOnly);
+  const given=mode==='discuss'||typeof givenData==='undefined'?null:givenData.read(text,previous?.given);
+  const suggested=mode==='discuss'||given||outside?null:await localCandidate(hint);
   if(stopped())return;
   const base=mode==='discuss'?null:planningInput(text,previous,only,{countries:hint.loc,indicators:hint.metrics,years:hint.range,request:suggested});
   const first=follow?conversationInput(text,mode,context,base):base;
+  if(base)first.task+=designCheck.guide(text,previous?.question);
+  if(base)first.task+='表号、工作表名、单元格地址仅引用题面或可核对的资料。未核实具体位置就给机构、检索词和表头核对方法。';
+  if(given)givenData.guide(first,given);
+  const externalRule='用户已指定资料。只按指定来源的本版记录、字段定义和计量基准回答。不得用同主题其他平台的列名、校验样本、坐标系或单位作证，也不要换到其他平台。没有原件时以待核线索列出必要的原始量、定位词和核对方法，无法确认列名就留空。用户报告有多个相似字段时，分别解释其定义差异；不确定就请对照原始表头，不得无依据否认另一列存在。';
+  if(outside){
+    for(const k of ['source_guide','schema','suggestion','datasets','allowed','world','xiamen'])delete first[k];
+    first.task+=' '+externalRule;
+    first.source_rule='按 constraints.outside 指定的资料检索，未核实的列名不写成事实。';
+    first.source_rule+=' name 用简短中文概念，不写自拟字段代码。用户提供表头时按原标签区分，事件时间与发布或更新时间分开。优先查目标定义对应的直接字段。未给出参考基准、正负方向或校准系数的，不臆测表内还有哪些辅助列，不写假设的换算公式。';
+    if(first.format?.variables?.[0])Object.assign(first.format.variables[0],{name:'中文含义，不写代码',columns:[],databases:limits.outside});
+    first.request_rule='填写 request:null，先核对指定的原件。';
+  }
+  first.public_only=only;
+  if(Object.keys(limits).length){
+   first.constraints=limits;
+    if(limits.existingOnly)first.task+='只使用已有材料，证据不足时收窄结论。备选做法和分工也不能安排新增调查。';
+   first.constraint_rule='遵守用户保留的来源、频率和口径限制。include 是只允许的目录编号，outside 为指定但目录外的来源，exclude 为排除编号。daily 表示必须用逐日记录，不能降频。campus 表示优先查馆藏。nav 表示全样本用每日单位净值。historicStation 表示只查原站历史观测，不能现场补测。';
+  }
   const response=await send(researchSystem,JSON.stringify(first));
   if(stopped())return;
   const turn=follow?readTurn(response,mode):{design:parseDesign(response)};
   if(turn.answer){
-   recordTurn(text,turn.answer);
+   recordTurn(text,constrainedText(turn.answer,limits));
    saveVersion();
    renderAnswer();focusDiscussion();
    return;
   }
   summary=turn.summary||'';
   const raw=turn.design;
-  const plan=cleanDesign(raw);
+  const plan=designCheck.plan(cleanDesign(raw),text,previous);
+  if(given){plan.given=given;givenData.apply(plan)}
+  if(given?.simulated)plan.constraints={...limits,include:[],outside:[]};
+  else if(Object.keys(limits).length)plan.constraints=limits;
+  if(limits.daily)for(const v of plan.variables)if(['year','month'].includes(v.frequency))v.frequency='day';
   $('modelProgress').textContent='正在核对来源与数据覆盖';
   const query=follow?plan.question:text;
   const a=infer(query);
@@ -449,11 +639,11 @@ async function startDesign(text,follow){
    try{world=(await loadSeries()).world}catch{/* Schema evidence still available without bundled values. */}
    if(stopped())return;
   }
-  const {context:ctx,checks}=studyChecks(plan,query,world);
+  const {context:ctx,checks}=given?.simulated?{context:evidenceContext(query,plan),checks:plan.variables.map(()=>null)}:studyChecks(plan,query,world);
   constrainSources(plan,ctx,checks,only);
   const routes=plan.variables.map((v,i)=>matchingCandidates(v,matchContext,only,ctx,checks[i]));
-  let trial=await tryRequest(raw.request,a,plan,only);
-  if(!trial.report){
+  let trial=given?{summary:{basis:'按题给原值复算，未查验外部原表。'}}:outside?{summary:{basis:'本页未核实指定来源的字段或原始数据。'}}:await tryRequest(raw.request,a,plan,only);
+  if(!given&&!outside&&!trial.report){
    const candidate=follow?await localCandidate(a):suggested;
    if(candidate){
     const alternate=await tryRequest(candidate,a,plan,only);
@@ -469,7 +659,7 @@ async function startDesign(text,follow){
    trial.suggested=[];
    if(reference&&(!only||isPublic(reference)))routes.forEach((list,i)=>{
     const v=plan.variables[i];
-    if(!checks[i]&&fieldAllowed(reference,ctx)&&!list.includes(reference)&&v.mode!=='collect'&&
+    if(!checks[i]&&sourceEligible(reference,v,ctx,only)&&!list.includes(reference)&&v.mode!=='collect'&&
        !sourcing.topics(v,matchContext).length&&(!list.length||computedMeasure(v,trial.report))){
      list.unshift(reference);trial.suggested[i]=reference;
     }
@@ -479,7 +669,21 @@ async function startDesign(text,follow){
   pendingPlan={plan:{...plan,request:null},routes,trial,query,only,a,checks};
   $('modelProgress').textContent='正在根据可用证据修订方案';
   const revision=follow?{instruction:text,previous_request:previous.request,last_exchange:context.history.at(-1)}:null;
-  const rawReview=parseDesign(await send(researchSystem,JSON.stringify(reviewInput(plan,routes,trial,only,revision,checks))));
+  const reviewPayload=reviewInput(plan,routes,trial,only,revision,checks);
+  if(limits.existingOnly)reviewPayload.writing+='只在现有材料范围内组织方法、步骤和替代办法，不安排追加调查。';
+  if(outside){
+    reviewPayload.available_tables=[];reviewPayload.dictionary=[];
+    reviewPayload.writing+=' '+externalRule;
+    reviewPayload.scope_rule='仅限指定来源。每一项 sources 填 null。明确哪些原始字段需核准，备选不得擅自换库。提议的英文代码未经核实，在步骤中用中文测量名称，不把拟用字段名当实际列名。未提供的单位、基准和转换关系须先查定义。';
+  }
+  if(given)givenData.guide(reviewPayload,given);
+  reviewPayload.writing+='不要按记忆指定表号或工作表位置。没有原件依据时，说明如何用指标名称和定义定位。按 format 同时返回 use_data 布尔值和 sources 数组，数组与变量一一对应，未确认的位置填 null。';
+  reviewPayload.writing+=designCheck.guide(text,plan.question+' '+plan.unit);
+  if(follow&&context.original_request)reviewPayload.assignment={original:context.original_request,conditions:context.assignment};
+  review={pending:pendingPlan,text,follow,input:JSON.stringify(reviewPayload),scope,identity:modelSession.identity()};
+  S.pending.partial=review;
+  draftNotice(review);
+  const rawReview=parseDesign(await send(researchSystem,review.input));
   if(stopped())return;
   reviewFields(rawReview,plan,checks,routes,only,query,world);
   trial.cautions=observedData.support(query,plan,checks,routes,only);
@@ -490,7 +694,8 @@ async function startDesign(text,follow){
  }catch(e){
   if(stopped())return;
   const reason=e instanceof Error&&e.name==='Error'&&modelSession.secretFree(e.message)?e.message:formatError;
-  if(follow)returnToFollow(text,reason);
+  if(review)keepFirstDraft(review,reason);
+  else if(follow)returnToFollow(text,reason);
   else if(pendingPlan)presentStudy(pendingPlan,{plan:pendingPlan.plan,ok:false,warning:'已保留初稿，资料尚未复核。'+reason},follow);
   else failModel(reason);
  }finally{if(S.researchJob===job)S.researchJob=null}
@@ -498,8 +703,13 @@ async function startDesign(text,follow){
 function presentStudy(pending,result,follow,text,summary){
  const {routes,trial,query,only,a}=pending;
  const {plan,ok,warning}=result;
+ const old=follow?S.study?.plan:null;
+ designCheck.plan(plan,text,old);
+ if(plan.given)givenData.apply(plan);
+ verifyLocators(plan,[(follow?S.thread?.original:''),text].filter(Boolean).join('\n'),pending.checks,ok?trial.report:null);
+ if(old)summary=designCheck.summary(plan,old,summary);
  // A verified interval conflict is stronger than a model-selected candidate.
- const caution=trial.cautions?.[0]||'';
+ const caution=plan.given?'':trial.cautions?.[0]||'';
  if(caution&&!plan.steps.some(step=>step.includes('核实')||step.includes('确认'))){
    plan.steps=['先核实缺失的原始明细，不能从汇总值推回。',...plan.steps.slice(0,5)];
  }
@@ -511,7 +721,14 @@ function presentStudy(pending,result,follow,text,summary){
  const usable=routes.map((list,i)=>list.filter(s=>s!==trial.suggested?.[i]||
    ok&&(plan.variables[i].source===s.id||computedMeasure(plan.variables[i],trial.report))));
  for(const [i,v] of plan.variables.entries())if(v.source&&!usable[i].some(s=>s.id===v.source))delete v.source;
- S.study={plan,routes:usable,checks:pending.checks,warning,caution,offline:!ok&&trial.report?trial.report.name:'',tab:'plan',
+ const references=follow?S.study?.references||'':'';
+ const extra=userSources.propose(text);
+ const offered=userSources.combine(follow?S.study?.offered:'',extra).split('\n')
+   .filter(x=>x&&!references.split('\n').includes(x)).join('\n').slice(0,6000);
+ if(offered&&/(?:保留|纳入|加入|附上|添加|写入|保存|沿用|算出).{0,26}(?:网址|链接|表名|原值|原数|手填|文件名|原始数|你给的)/.test(summary)){
+   summary='方案已调整。你补充的材料可在核对后随本版导出。';
+ }
+ S.study={plan,routes:usable,checks:pending.checks,warning,caution,references,offered,offline:!ok&&trial.report?trial.report.name:'',tab:'plan',
   gap:!ok&&!warning&&trial.gap&&trial.gap!=='目录中尚无直接匹配的可计算数据。'?trial.gap:''};
  S.pending=null;S.q=query;S.input=query;S.only=only;
  const showReport=ok||!!(trial.report&&warning&&!caution&&materialIndex.direct(query,a));
@@ -531,12 +748,15 @@ function studyPacket(){
   name,measure,terms,...(level?{level}:{}),...(frequency?{frequency}:{}),...(columns?.length?{columns}:{}),...(role?{role}:{}),...(source?{source}:{}),...(mode?{mode:manual?'manual':mode}:{}),
   ...(databases?.length&&mode!=='collect'?{databases}:{})
  }));
- return {format:designRules.format,snapshot:DB.date,public_only:!!S.only,plan};
+ return {format:designRules.format,snapshot:DB.date,public_only:!!S.only,plan,
+   ...(S.study.references?{user_sources:userSources.safe(S.study.references)}:{})};
 }
 function studyMarkdown(){
  const p=S.study.plan;
  const escapeMD=s=>String(s).replace(/[\\`*_{}\[\]()<>!|#]/g,'\\$&');
- const body=['# '+escapeMD(p.question),'',escapeMD(p.unit),'',escapeMD(p.method),'','## 变量与数据库',''];
+ const body=['# '+escapeMD(p.question),'',escapeMD(p.unit),'',escapeMD(p.method),''];
+ if(p.given)body.push('## 题给数据复算','',escapeMD(p.given.summary),'',...p.given.lines.map(s=>'- '+escapeMD(s)),'');
+ body.push('## 变量与数据库','');
  const fields=planFields(),joint=commonSample(fields);
  if(joint)body.push(overlapText(joint)+'。'+joint.note,'');
  for(const row of fields){
@@ -545,6 +765,7 @@ function studyMarkdown(){
    const tag=row.selected===s?'已选':row.selected?'备选':'候选';
    return tag+' ['+escapeMD(a.name)+']('+a.url+')'+(a.note?'（'+escapeMD(a.note)+'）':'');
   });
+  if(row.intervalGap)origin.push(escapeMD(row.intervalGap));
   if(row.derived)origin.unshift('由原表计算');
   if(!row.choices.length&&row.pendingPublicNames?.length)origin.push('公开性待核 '+row.pendingPublicNames.map(escapeMD).join('、'));
   if(row.leads?.length)origin.push('目录外线索（未核实） '+row.leads.map(escapeMD).join('、'));
@@ -553,14 +774,16 @@ function studyMarkdown(){
    const sources=[...new Set([row.evidence?.proof,...(row.evidence?.parts||[]).map(r=>r.proof)].filter(Boolean))];
    origin.push(escapeMD(checkNote(row))+sources.map((url,i)=>' [字段依据'+(sources.length>1?i+1:'')+']('+url+')').join(''));
   }
-  if(row.own&&!row.evidence)origin.push('自行采集');
+  if(row.supplied)origin.push('题面模拟数据，按所给数值复算');
+  else if(row.own&&!row.evidence)origin.push('自行采集');
   body.push('- '+[roleTitle(row.role),escapeMD(row.name),escapeMD(row.measure),origin.join('　')||'来源待查证'].filter(Boolean).join('　'));
  }
  body.push('','## 研究步骤','',...p.steps.map((v,i)=>(i+1)+'. '+escapeMD(v)),'',escapeMD(p.limitation),'','## 替代方案','',escapeMD(p.fallback));
  if(S.study.warning)body.push('',escapeMD(S.study.warning));
  if(S.study.gap)body.push('',escapeMD(S.study.gap));
+ if(S.study.references)body.push('','## 自行提供的出处与原值（待核对）','',userSources.render(S.study.references,true));
  if(S.report&&!S.report.empty)body.push('','## 当前数据与出处','',markdown());
- else body.push('','鹭问 · '+DB.date);
+ else body.push('',typeof fileDates==='function'?fileDates():'鹭问 · 目录快照 '+DB.date);
  return body.join('\n');
 }
 const installGuide='https://raw.githubusercontent.com/GarryKin824/luwen/main/INSTALL.md';

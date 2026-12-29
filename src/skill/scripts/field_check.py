@@ -1,8 +1,7 @@
 """Read the same documented field definitions as the browser, without network I/O."""
 import re
 from functools import lru_cache
-import unicodedata
-from atlas_data import dataset, series
+from atlas_data import dataset, series, wdi_text, wdi_gap
 from discovery import parse_query
 
 
@@ -54,7 +53,7 @@ def context(plan):
         years = parse_query(text)
     ctx = dict(text=text, scope=full, countries=countries, years=years,
                 pisa=match(spec["groups"]["pisa"]["scope"],full),
-                region=match(dataset()["research"]["regional"]+"|厦门|省级|地级市|区县|东京|城市层面",text),
+                region=match(dataset()["research"]["regional"]+"|厦门|省级|地级市|区县|东京|城市层面|"+dataset()["routing"]["constraints"]["region"],text),
                 foreign=bool(countries and "CHN" not in countries) or
                     bool(match("海外|跨国|全球|日韩|欧盟|东南亚|东盟|非洲|拉美|大洋洲|欧洲|美洲|中东|南亚|北欧|南美|G20|发达国家|纽约|加州|伦敦|洛杉矶|芝加哥|东京|美国各州",text) and not match("中国|我国|中美",text)))
 
@@ -76,8 +75,10 @@ def allowed(sid, ctx):
 def metric_check(v, ctx):
     if ctx["region"] or ctx["pisa"] or not (ctx["countries"] or match("经济体|国家层面|世界银行|wdi|跨国",ctx["scope"])):
         return
+    if wdi_gap(v["name"]):
+        return
     def norm(s):
-        return re.sub(r"\s","",unicodedata.normalize("NFKC",s).lower())
+        return re.sub(r"\s","",wdi_text(s))
     change = dataset()["fieldEvidence"]["limits"]["annualChange"]
     diff = match(change, v["name"])
     name = re.sub("(?:"+change+")$", "", norm(v["name"]))

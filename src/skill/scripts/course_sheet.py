@@ -27,7 +27,7 @@ EMPTY = '没有数据行，请提供带表头和数据的样本。'
 ENCODING = '请提供合法的 UTF-8 文本表格。'
 JSON_ERR = 'JSON 需为扁平对象数组。各行键名应一致且不重复，值不能嵌套。'
 XLS_ERR = '请使用完整、未加密的普通 XLSX 文件，或转为 UTF-8 CSV。'
-XLS_LIMIT = '工作簿过大，请另存为只含相关列的小表。'
+XLS_LIMIT = '工作簿过大（展开后单个 XML 限 16 MiB，合计 24 MiB）。请在原表筛选目标年份和对象，连表头另存为 CSV 或小工作簿。'
 SHEET_ERR = '请从文件的可见工作表中选择。'
 MISSING = {'', 'na', 'n/a', 'nan', 'null', '#n/a', '缺失', '…', '...', '—', '--', '.'}
 NUMBER = re.compile(r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
@@ -156,7 +156,7 @@ def _integer(value):
 
 def _options(columns, options):
     opts = {} if options is None else options
-    allowed = {'mapping', 'keys', 'numeric', 'year', 'start', 'end', 'minimum'}
+    allowed = {'mapping', 'keys', 'numeric', 'year', 'start', 'end', 'minimum', 'targets', 'groups', 'includeNotes'}
     if not isinstance(opts, dict) or set(opts) - allowed:
         raise ValueError('表格核验选项无效。')
     keys, nums = opts.get('keys', []), opts.get('numeric', [])
@@ -180,6 +180,32 @@ def _options(columns, options):
     return opts.get('mapping', []), keys, nums, year, lo, hi, int(minimum)
 
 
+def _targets(columns, targets, year, lo, hi):
+    if not isinstance(targets, list) or len(targets) > 4:
+        raise ValueError('最多指定 4 个目标列。')
+    axes = targets[:]
+    if targets and year and lo is not None:
+        axes.append(dict(column=year, values=[str(n) for n in range(lo, hi+1)]))
+    names, dimensions, size = [], [], 1
+    for i, axis in enumerate(axes):
+        column = axis.get('column') if isinstance(axis, dict) else None
+        values = axis.get('values') if isinstance(axis, dict) else None
+        if (column not in columns or column in names or not isinstance(values, list)
+                or not 0 < len(values) <= (200 if i < len(targets) else 4096)):
+            raise ValueError('每个目标列仅选一次，每列填写 1 至 200 个目标值。起止年份会自动参与组合。')
+        index = {}
+        for k, v in enumerate(values):
+            if not _text(v, 200) or BAD_HEAD.search(v) or _trim(v) != v or v.lower() in MISSING or v in index:
+                raise ValueError('请逐项填写不重复的目标值，不要使用空白、缺失码或隐藏字符。')
+            index[v] = k
+        size *= len(index)
+        if size > 4096:
+            raise ValueError('目标组合超过 4096 个，请缩小年份或分类范围。')
+        dimensions.append((columns.index(column), index))
+        names.append(column)
+    return names, dimensions, size
+
+
 def inspect(table, fields, options=None):
     """Validate actual headers, counts, years and key uniqueness; no raw row is returned."""
     if not isinstance(table, dict):
@@ -190,6 +216,19 @@ def inspect(table, fields, options=None):
         raise ValueError(EMPTY)
     _check_size(len(rows), len(columns))
     mapping, keys, nums, year, lo, hi, minimum = _options(columns, options)
+    if options and ('groups' in options or 'includeNotes' in options):
+        rest = options.copy()
+        groups, include = rest.pop('groups', []), rest.pop('includeNotes', False)
+        selected = _selected_rows(table, groups, include)
+        if any(columns[int(n)-1] in nums for n in groups):
+            raise ValueError('纵向合并仅可用于分组标识。请取消数值列的合并选项。')
+        report = inspect(selected, fields, rest)
+        count = len(table.get('merges', [])) - len(selected.get('merges', []))
+        if count:
+            report['warnings'].append(f'已按确认的分组标识核对 {count} 个合并区域。')
+        return report
+    names, dimensions, size = _targets(columns, (options or {}).get('targets', []), year, lo, hi)
+    seen = set()
     matched, assigned = _match(columns, fields, mapping)
     for entry in matched:
         entry.update(valid=0, missing=0, numeric=0)
@@ -214,6 +253,19 @@ def inspect(table, fields, options=None):
             if lo is not None and not lo <= y <= hi:
                 outside += 1
                 continue
+        target = 0
+        if dimensions:
+            for j, index in dimensions:
+                n = index.get(_trim(row[j]))
+                if n is None:
+                    target = -1
+                    break
+                target = target * len(index) + n
+            if target < 0:
+                outside += 1
+                continue
+            seen.add(target)
+        if year:
             years.add(y)
         scoped += 1
         good_row = ready
@@ -240,10 +292,10 @@ def inspect(table, fields, options=None):
                 continue
             counts[key] += 1
             if good_row:
-                good[key] = y
+                good[key] = (y, target)
     unique = sum(n == 1 for n in counts.values()) if keys else None
     duplicates = len(counts) - unique if keys else None
-    eligible = [y for k, y in good.items() if counts[k] == 1]
+    eligible = [y for k, (y, _) in good.items() if counts[k] == 1]
     complete = len(eligible) if ready and keys else None
     bounds = (lo, hi) if lo is not None else (min(years), max(years)) if years else None
     window = set(range(bounds[0], bounds[1] + 1)) if bounds else set()
@@ -280,6 +332,21 @@ def inspect(table, fields, options=None):
     elif minimum and complete < minimum:
         issues.append('尚未达到可核实的最低记录数。')
     warnings = [w for w in table.get('warnings', []) if w in _LOAD_WARNINGS] if isinstance(table.get('warnings'), list) else []
+    extra = {}
+    if dimensions:
+        passed = {target for k, (_, target) in good.items() if counts[k] == 1}
+        extra['coverage'] = dict(columns=names, expected=size, observed=len(seen),
+                                complete=len(passed) if complete is not None else None,
+                                missing=sorted(set(range(size)) - seen)[:24],
+                                incomplete=sorted(seen - passed)[:24] if complete is not None else [])
+        if len(seen) < size:
+            issues.append('有目标组合未出现。')
+        if complete is not None and len(passed) < len(seen):
+            issues.append('部分目标组合缺少完整且唯一的记录。')
+    if table.get('notes'):
+        warnings.append(f"已单列 {len(table['notes'])} 行疑似尾注，未计入明细。")
+    if table.get('merges'):
+        warnings.append('有纵向合并区域，未确认分组的续行保持空白。')
     if special:
         warnings.append('已将空白、仅含隐藏字符、NA、N/A、NaN、NULL、#N/A、缺失、…、...、—、-- 和单独的小数点视为空，请核对编码。')
     if any(not required and 0 < item['numeric'] < item['valid'] for _, item, required in checks):
@@ -290,7 +357,7 @@ def inspect(table, fields, options=None):
                 numeric=nums, invalidNumeric=invalid_numeric, year=year, start=lo, end=hi,
                 period=period, missingYears=gaps, completeGaps=complete_gaps,
                 scopedRows=scoped, outside=outside, invalidYears=bad_years, issues=issues,
-                warnings=warnings)
+                warnings=warnings, **extra)
 
 
 
@@ -301,6 +368,7 @@ _LOAD_WARNINGS = (
     '公式、错误值或无效日期按缺失处理，未读取计算结果或访问链接。',
     '按原值读取，纯零占位格式保留补零，识别出的日期转为标准日期文本。请核对日期与百分比口径。',
     '未读取隐藏的工作表。',
+    '已去除表头首尾空格，数据值保持原样。',
 )
 
 
@@ -547,12 +615,104 @@ def _cell(cell, shared, formats, epoch1904, flags):
     return v
 
 
+def _vertical_ranges(worksheet, rows, lines, blocked):
+    group = _child(worksheet, 'mergeCells')
+    if group is None:
+        return []
+    positions = {n: i for i, n in enumerate(lines)}
+    spans, ranges, total = [], [], 0
+    for cell in _children(group, 'mergeCell'):
+        m = re.fullmatch(r'([A-Z]{1,3})([1-9][0-9]{0,6}):\1([1-9][0-9]{0,6})', cell.get('ref', ''))
+        if not m:
+            continue
+        col = 0
+        for letter in m[1]:
+            col = col * 26 + ord(letter) - 64
+        first, last = int(m[2]), int(m[3])
+        if col > MAX_COLS or last <= first or last > 1048576:
+            continue
+        total += last - first
+        if total > MAX_CELLS or len(spans) >= MAX_ROWS:
+            raise ValueError(XLS_LIMIT)
+        spans.append([col - 1, first, last])
+    spans.sort()
+    for k, (j, first, last) in enumerate(spans):
+        if k and spans[k-1][0] == j and spans[k-1][2] >= first:
+            raise ValueError(XLS_ERR)
+        a, b = positions.get(first), positions.get(last)
+        if a is None or b is None or b - a != last - first or len(rows[a]) <= j:
+            continue
+        value = _trim(rows[a][j])
+        if value.lower() in MISSING or BAD_HEAD.search(re.sub(r'[\t\n\r]', '', value)):
+            continue
+        if not any((j < len(rows[i]) and rows[i][j]) or lines[i]*MAX_COLS+j in blocked for i in range(a+1, b+1)):
+            ranges.append([j, first, last])
+    return ranges
+
+
+def _section(table, lines, ranges):
+    rows = table['rows']
+    marker = re.compile(r'^\s*(?:注(?:释)?|说明|备注|notes?|source|资料来源)\s*[:：]', re.I)
+    def note(row):
+        cells = [x.strip() for x in row if x.strip()]
+        return (0 < len(cells) <= 2 and (not row[0].strip() or marker.match(row[0]))
+                and all(not NUMBER.fullmatch(x) for x in cells))
+    for i in range(max(1, len(rows)-100), len(rows)):
+        if lines[i] > lines[i-1]+1 and marker.match(rows[i][0]) and all(note(r) for r in rows[i:]):
+            table['notes'] = [dict(line=lines[n], cells=rows[n]) for n in range(i, len(rows))]
+            table['rows'] = rows[:i]
+            lines = lines[:i]
+            break
+    table['rowNumbers'] = lines
+    valid = [r for r in ranges if r[1] >= lines[0] and r[2] <= lines[-1]]
+    if valid:
+        table['merges'] = valid
+    return table
+
+
+def _selected_rows(table, groups, include):
+    spans = table.get('merges', [])
+    error = '请选择带有纵向合并区域的分组列。'
+    if (not isinstance(groups, list) or len(groups) > 24 or type(include) is not bool
+            or not all(_integer(n) and any(j+1 == n for j, _, _ in spans) for n in groups)
+            or len(set(groups)) != len(groups)):
+        raise ValueError(error)
+    if not groups and not (include and table.get('notes')):
+        return table
+    rows = table['rows']
+    out = rows[:]
+    pos = {n: i for i, n in enumerate(table.get('rowNumbers', []))}
+    units = 0
+    if groups:
+        units = sum(_units(v) for row in rows for v in row)
+        units += sum(_units(v) for note in table.get('notes', []) for v in note['cells'])
+    for j, first, last in spans:
+        if j+1 not in groups:
+            continue
+        a, b = pos.get(first), pos.get(last)
+        if a is None or b is None or not 0 <= a < b < len(rows) or b-a != last-first:
+            raise ValueError(error)
+        value = rows[a][j]
+        units += _units(value) * (b-a)
+        if units > 24 * MB:
+            raise ValueError(XLS_LIMIT)
+        for i in range(a+1, b+1):
+            if out[i] is rows[i]:
+                out[i] = rows[i][:]
+            out[i][j] = value
+    if include:
+        out.extend(x['cells'] for x in table.get('notes', []))
+    return dict(table, rows=out, notes=[] if include else table.get('notes', []),
+                merges=[r for r in spans if r[0]+1 not in groups])
+
+
 def _read_rows(worksheet, shared, formats, epoch1904, flags, *, proof=False):
     container = _child(worksheet, 'sheetData')
     if container is None:
         raise ValueError(XLS_ERR)
     columns, rows, row_id, units = [], [], 0, 0
     row_numbers, cells = [], 0
+    blocked = set() if _child(worksheet, 'mergeCells') is not None else None
     for item in _children(container, 'row'):
         r = _unsigned(item.get('r', str(row_id + 1)))
         if not row_id < r <= 1048576:
@@ -579,6 +739,8 @@ def _read_rows(worksheet, shared, formats, epoch1904, flags, *, proof=False):
                 raise ValueError(XLS_LIMIT)
             if not val and not any(_tag(e) in ('v', 'is', 'f') for e in c):
                 continue  # purely styled empty cells
+            if not val and blocked is not None:
+                blocked.add(r * MAX_COLS + pos - 1)
             if columns and pos > len(columns):
                 raise ValueError(WIDTH)
             row.extend([''] * (pos - len(row) - 1))
@@ -596,17 +758,21 @@ def _read_rows(worksheet, shared, formats, epoch1904, flags, *, proof=False):
             row_numbers.append(r)
             continue
         if not columns:
-            columns = row
-            _headers(columns)
+            _headers(row)
+            columns = [v.strip() for v in row]
+            if columns != row:
+                flags.add(4)
         else:
             _check_size(len(rows) + 1, len(columns))
             row.extend([''] * (len(columns) - len(row)))
             rows.append(row)
+            row_numbers.append(r)
+    merges = _vertical_ranges(worksheet, rows, row_numbers, blocked)
     if proof:
-        return dict(rows=rows, rowNumbers=row_numbers)
+        return dict(rows=rows, rowNumbers=row_numbers, merges=merges)
     if not columns:
         raise ValueError(EMPTY)
-    return _pack(columns, rows)
+    return _section(_pack(columns, rows), row_numbers, merges)
 
 
 def _xlsx(data, sheet, *, proof=False):

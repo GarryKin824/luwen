@@ -7,7 +7,7 @@ from regions import local_result
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 
-from atlas_data import series, local_data
+from atlas_data import series, local_data, wdi_text
 
 TIMESETS = ("world","weather","sea","planet","museum","xiamen","student")
 WEATHER = {"avg":("年平均气温","°C","t"), "mm":("年降水量","毫米","p"),
@@ -36,10 +36,10 @@ def parts(values):
 
 def items(query=""):
     w=series()["world"]
-    q=query.casefold().strip()
+    q=wdi_text(query)
     return [dict(id=k,label=v["label"],unit=v["unit"],note=v["note"],original=v["original"],
                  source="https://data.worldbank.org/indicator/"+k, updated=v["updated"])
-            for k,v in w["series"].items() if not q or any(q in s.casefold() for s in
+            for k,v in w["series"].items() if not q or any(q in wdi_text(s) for s in
             [k,v["label"],v["original"],*v["words"]])]
 
 

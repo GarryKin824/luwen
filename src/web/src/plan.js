@@ -10,6 +10,11 @@ function variableRole(raw,name,question,measure='',topic=null){
   instrument:/^(?:instrument|iv|工具变量)$/,id:/^(?:id|匹配键|标识符|对齐键)$/,indicator:/^(?:指标|indicator)$/};
  const explicit=typeof raw==='string'?norm(raw).split(/[\s:：(（·/]/)[0]:'';
  const label=norm(name).match(/^(?:[（(【[])?(核心解释变量|自变量|被解释变量|因变量|结果变量|控制变量|协变量|分组变量|中介变量|调节变量|工具变量|解释变量|[xy]\d*)(?=$|[\s:：.、）)\]】（(])/i)?.[1];
+ if(sourcing.descriptive(question)){
+  if(/^(?:统计|调查|固定|报告|观察|交易|样本|观测)?(?:年|年份|年度|日期|月份|时间|年度代码)$/.test(name)||aliases.id.test(explicit))return 'id';
+  if(aliases.group.test(explicit)||/分组$/.test(name))return 'group';
+  return 'indicator';
+ }
  for(const [id,pattern] of Object.entries(aliases))if(pattern.test(explicit)||pattern.test(label||''))return id;
  if(/分组$|分组变量/.test(name))return 'group';
  if(/控制变量|作为控制项/.test(name)||/^(?:作为|用作|用于)?控制变量/.test(measure))return 'control';
@@ -35,7 +40,7 @@ function planFields(guide=null){
   const path=fieldPath(v,[plan.question,plan.unit,S.q].join(' '));
   const leads=own||derived||S.only||S.study.checks?.[i]&&S.study.checks[i].status!=='unchecked'?[]:sourcing.leads(v);
   const proof=S.study.checks?.[i];
-  return {...v,leads,key:String(i),selected,own,derived,path,choices:routes[i],proofs:sourceRecords(proof),evidence:own?null:selectProof(proof,selected),
+  return {...v,leads,key:String(i),selected,own,derived,path,supplied:!!plan.given?.simulated,choices:routes[i],proofs:sourceRecords(proof),evidence:own?null:selectProof(proof,selected),
    picked:!!selected,local:false};
  });
  // Preserve the protocol order and original indices for reviews, version history and Agent handoff.
@@ -55,6 +60,7 @@ function seriesInfo(row,s){
  if(p?.status==='unchecked')return {name:s.name,url:s.direct||s.url,note:''};
  if(p)return {name:p.source==='ext-world-bank-wdi'?'世界银行 WDI':s.name,url:p.source==='ext-world-bank-wdi'&&p.proof?.startsWith('https://data.worldbank.org/indicator/')?p.proof:s.direct||s.url,note:''};
  const access=fieldAccess(row.path,s);
+ if(s.kind==='馆藏'&&row.path?.notes?.[s.id])return {name:s.name,url:s.url,note:access.note};
  return {name:access?.name||s.name,url:access?.url||s.direct||s.url,note:access?.note||'',archive:access?.archive};
 }
 function roleMark(role){
@@ -96,7 +102,7 @@ function fieldRow(row){
  const list=shownSources(row);
  const act=row.local?'alt':'chooseStudySource';
  const label=!list.length?'查找数据库':row.picked?'换库':row.choices.length>2?row.choices.length+' 个库':'选库';
- const change=row.evidence?.status==='derived'&&!row.evidence.source?'':btn(act,label+icon('down',13),row.key,'chooseDB',row.name+'，'+label);
+ const change=row.supplied||row.evidence?.status==='derived'&&!row.evidence.source?'':btn(act,label+icon('down',13),row.key,'chooseDB',row.name+'，'+label);
  let links='';
  if(list.length){
   links=list.map((s,i)=>{
@@ -113,7 +119,7 @@ function fieldRow(row){
   if(material)links+=btn('viewMaterial','看原表'+icon('right',13),material,'evidence-open');
   else if(row.picked)links+=toolButton(row.selected,true);
  }
- const input=row.evidence&&!row.evidence.source&&row.evidence.status==='derived'?'':row.derived?btn('studyTab','由原表计算'+icon('right',14),'evidence','originalData'):
+ const input=row.supplied?'<span class="recordData">题面模拟数据</span>':row.evidence&&!row.evidence.source&&row.evidence.status==='derived'?'':row.derived?btn('studyTab','由原表计算'+icon('right',14),'evidence','originalData'):
   row.own||row.local&&!list.length&&row.mode==='collect'?'<span class="recordData">自行采集</span>':
   !list.length&&row.pendingPublicNames?.length?'<span class="fieldNote">公开性待核 '+esc(row.pendingPublicNames.join('、'))+'</span>':
   !list.length&&!row.leads?.length?'<span class="recordData">'+(row.evidence?.status==='gap'?'未找到适用数据':row.evidence?'当前筛选未包含此库':'来源待查证')+'</span>':'';
@@ -175,7 +181,7 @@ function fieldPanel(rows,only=''){
 }
 function stepPanel(steps,method='',unit='',limitation='',fallback='',actions=null){
  if(actions){
-   return `<section class="stepPanel walk cr-steps"><div class="stepHeader"><strong>${icon('grid',16)}研究步骤</strong></div>
+   return `<section class="stepPanel walk cr-steps"><div class="stepHeader"><strong>${icon('grid',16)}研究步骤</strong>${steps.length>1?'<button type="button" class="c-link cr-expand" aria-expanded="false" data-course="toggleSteps">展开全部</button>':''}</div>
     ${steps.map((text,i)=>courseView.act(actions[i].op,`<span class="stepNo">${i+1}</span><span>${esc(text)}</span>`,actions[i].value,'stepLine'+(i?'':' firstStep'))).join('')}</section>`;
  }
  const desktop=matchMedia('(min-width:900px)').matches;
@@ -198,18 +204,24 @@ function studyScreen(r,reportHTML){
  const net=verified&&r.cityKey?.startsWith('island_')&&r.head.includes('%')&&r.message?
   '<span class="netChange">'+esc(r.message)+'</span>':'';
  const trial=verified?btn('studyTab',`<span><small>${esc(r.owner)} · ${r.rows.length} 行</small><strong>${esc(r.head)}</strong>${net}</span>${icon('right') }`,'evidence','studyFinding'):'';
- return `${tabs}<section class="studyPlan">
+  const data=p.given;
+  const answer=data?`<details class="givenPanel"><summary><span><small>按你提供的数字计算</small><strong>${esc(data.summary)}</strong></span>
+    <span class="calcAction">查看算式 ${icon('down',15)}</span></summary><div>${data.lines.map(v=>'<p>'+esc(v)+'</p>').join('')}
+    ${btn('copyGiven',icon('copy',15)+' 复制结果和算式','','small')}</div></details>`:'';
+  const steps=data&&p.steps[0]===data.summary&&p.steps.length>1?p.steps.slice(1):p.steps;
+  return `${tabs}<section class="studyPlan">
   ${state.caution?'<p class="warn evidence-gap">'+esc(state.caution)+'</p>':''}
-  ${state.warning?'<p role="alert" class="warn">'+esc(state.warning)+' '+btn('retryStudy','重试', '', 'link')+'</p>':''}
-  ${trial}${state.gap?'<p class="warn">'+esc(state.gap)+'</p>':''}
+   ${state.warning?'<p role="alert" class="warn">'+esc(state.warning)+' '+(state.unfinished?btn('retryReview','继续复核','','link'):btn('retryStudy','重试', '', 'link'))+'</p>':''}
+   ${answer||trial}${state.gap?'<p class="warn">'+esc(state.gap)+'</p>':''}
+   ${userSources.preview(state,t=>btn('studyRefs',t,'','link'))}
   <div class="planGrid">
-   ${stepPanel(p.steps,p.method,p.unit,p.limitation,p.fallback)}
+    ${stepPanel(steps,p.method,p.unit,p.limitation,p.fallback)}
    ${fieldPanel(planFields(),S.only?'<small>仅公开来源</small>':'')}
   </div>
   ${state.offline?btn('viewLocalOnly','单独查看 '+esc(state.offline)+icon('right',14),'','link'):''}
   <div class="actions planActions">${btn('studyCourse',icon('calendar',16)+' 按此方案分工','','secondary')}${btn('studyDownload',icon('download',16)+'导出方案','','secondary')}${btn('studyHandoff',icon('cube',16)+'交给 Agent','','ghost')}
    ${btn('checkSample',icon('grid',16)+'核对我的表','','ghost')}
-   ${btn('studyTemplate',icon('grid',16)+'采集表','','ghost')}</div>
+   ${btn('studyTemplate',icon('grid',16)+'采集表','','ghost')}${state.references||state.offered?'':btn('studyRefs','补充出处','','ghost')}</div>
  </section>`;
 }
 
@@ -219,13 +231,22 @@ function switchFieldView(button){
  button.innerHTML=icon(grouped?'grid':'stack',15)+(grouped?'按变量看':'按库合并');
  $('bySource').hidden=!grouped;$('byField').hidden=grouped;
 }
-function fieldAvailable(s){
- return s&&!expired(s)&&(!S.only||isPublic(s))&&!S.exclude.has(s.id)&&!(S.guide?.disqualify||[]).includes(s.id);
+function fieldAvailable(s,row){
+ if(!s||expired(s)||S.only&&!isPublic(s)||S.exclude.has(s.id)||(S.guide?.disqualify||[]).includes(s.id))return false;
+ if(!row)return true;
+ const q=S.q||S.active?.query||'';
+ const plan=row.local?{question:q,unit:'',variables:[]}:S.study.plan;
+ const ctx=evidenceContext(q,plan);
+ const field=row.local?{...row,measure:q}:row;
+ if(!sourceEligible(s,field,ctx,S.only))return false;
+ if(s.id==='xm-book'&&materialIndex.evidence(q,field)?.conflict)return false;
+ return true;
 }
 function chooseFieldSource(id,local=false){
  const row=planFields(local?S.guide:null).find(r=>r.key===id);
  if(!row)return;
  const action=local?'useAlt':'changeStudySource';
+ const available=s=>fieldAvailable(s,row);
  const options=list=>list.map(s=>{
   const info=seriesInfo(row,s);
   const active=row.picked&&row.selected===s;
@@ -237,7 +258,7 @@ function chooseFieldSource(id,local=false){
    ${btn(action,active?icon('check',15)+'已选':'选用',id+'|'+s.id,active?'chosenOption':'secondary','选用'+info.name)}
   </div>`;
  }).join('');
- const initial=[...new Set([row.selected,...row.choices].filter(fieldAvailable))];
+ const initial=[...new Set([row.selected,...row.choices].filter(available))];
  showDialog(row.name,`<div class="pickField">
  <p>${esc(row.measure)}</p>
  <label class="field-search">${icon('search',18)}<input id="findField" type="search" aria-label="查找数据库" placeholder="${S.only?'搜索公开数据库':'搜库名、缩写或指标'}" maxlength="100" autocomplete="off"></label>
@@ -247,8 +268,8 @@ function chooseFieldSource(id,local=false){
  const input=$('findField');
  input.oninput=()=>{
   const query=input.value.trim();
-  const matches=query.length>=2?fieldRegistry.search(query,null,24).filter(m=>fieldAvailable(sourceMap.get(m.source))):[];
-  const list=query?[...new Set([...matches.map(m=>sourceMap.get(m.source)),...sourceSearch(query,S.only?'public':'').filter(fieldAvailable)])].slice(0,16):initial;
+  const matches=query.length>=2?fieldRegistry.search(query,null,24).filter(m=>available(sourceMap.get(m.source))&&!sourcing.incompatibleField(row,m.code,m.label)):[];
+  const list=query?[...new Set([...matches.map(m=>sourceMap.get(m.source)),...sourceSearch(query,S.only?'public':'').filter(available)])].slice(0,16):initial;
   const fields=matches.slice(0,5).map(m=>'<div class="fieldNote">'+out(m.proof,m.table+' · '+m.code,'small')+' '+esc(m.label)+'</div>').join('');
   $('sourceOptions').innerHTML=(fields+options(list))||'<p class="noOptions">'+(query?'没有匹配的库，试试其他名称或缩写。':'没有合适的候选，可搜索其他库或自行采集。')+'</p>';
  };
@@ -256,7 +277,8 @@ function chooseFieldSource(id,local=false){
 }
 function updateField(choice,local){
  const [i,id]=choice.split('|'),s=sourceMap.get(id);
- if(id&&!fieldAvailable(s))return;
+ const row=planFields(local?S.guide:null).find(r=>r.key===i);
+ if(!row||id&&!fieldAvailable(s,row))return;
  if(local){
   if(!S.guide?.routes.some(row=>row.t.id===i))return;
   S.selection[i]=id||'own';

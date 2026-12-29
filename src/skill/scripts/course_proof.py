@@ -18,7 +18,7 @@ BUNDLE=HERE/'course-evidence.cjs'
 FIELDS=HERE.parent/'assets/course_public_fields.json'
 
 def _index(proposal):
-    db=review._catalog()[0]
+    db,official,*_=review._catalog()
     campus={}
     q=proposal if isinstance(proposal,dict) else {}
     if isinstance(proposal,str):
@@ -31,7 +31,11 @@ def _index(proposal):
         rows=review.evidence(dict(source=name,name=name,kind='data',lead='',fields=[]),1)['campus'] if name else []
         campus['S'+str(n)]=[dict(name=t['name'],url=t['url'],status=t.get('status',''),asof=(t.get('requirement')or{}).get('asof',''),
                                  access=(t.get('requirement')or{}).get('text',''))for t in rows]
-    return {**{k:db[k]for k in ('tables','books','aliases')},'kinds':review.VERIFY_SPEC['kinds'],'official':json.loads(FIELDS.read_text('utf8')),'campus':campus}
+    spec=review.VERIFY_SPEC
+    return dict(tables=db['tables']+spec['supplement'],books=db['books']|spec['supplementBooks'],
+                aliases=db['aliases'],kinds=spec['kinds'],surveys=spec['surveys'],
+                links={t['source']:official[t['source']]['url'] for t in db['tables'] if t.get('wave')},
+                official=json.loads(FIELDS.read_text('utf8')),campus=campus)
 
 def _call(request):
     binary=shutil.which('node')
@@ -91,7 +95,8 @@ def trial(proposal_json,confirmed_urls,brief='',draft='',feedback='',next_step='
     if not isinstance(confirmed_urls,list)or any(not isinstance(q,str)for q in confirmed_urls):raise ValueError('请逐一核对链接。')
     return _call(dict(mode='read',scope=scope,proposal=proposal_json,catalog=_index(proposal_json),confirmed=confirmed_urls,brief=brief,draft=draft,feedback=feedback,next=next_step,prior=prior_json,catalogFields=_references(brief) if next_step!='none' else []))
 
-def local_file(path,sheet='',keys=None,required=None,numeric=None):
+def local_file(path,sheet='',keys=None,required=None,numeric=None,groups=None,include_notes=False,
+               year=None,start=None,end=None,targets=None):
     """Local command only. Never a remote/MCP path parameter."""
     import base64,stat
     if not isinstance(path,str) or path.startswith(('\\\\','//')) or not path or any(x in path for x in ('\x00','://')):
@@ -114,7 +119,11 @@ def local_file(path,sheet='',keys=None,required=None,numeric=None):
         if not 0<len(data)<=limit:raise ValueError('请选择大小合适的非空文件。')
     except (OSError,OverflowError,RuntimeError):
         raise ValueError('请检查本机文件和读取权限。')from None
-    return _call(dict(mode='local-file',sheet=sheet,choice=dict(keys=keys or [],numeric=numeric or [],required=required or []),
+    choice=dict(keys=keys or [],numeric=numeric or [],required=required or [],groups=groups or [],
+                includeNotes=include_notes,targets=targets or [])
+    if any(v is not None for v in (year,start,end)):
+        choice.update(year=year,start=start,end=end)
+    return _call(dict(mode='local-file',sheet=sheet,choice=choice,
                       content=base64.b64encode(data).decode('ascii')))
 
 def local_cli():
@@ -122,10 +131,16 @@ def local_cli():
     p=argparse.ArgumentParser(description='在本机核对表头、缺失、数值和重复。列号从 1 开始。')
     p.add_argument('--file',dest='path',required=True)
     p.add_argument('--sheet',default='')
-    for k in ('keys','numeric','required'):
+    for k in ('keys','numeric','required','groups'):
         p.add_argument('--'+k,type=int,nargs='+',default=[])
+    p.add_argument('--include-notes',action='store_true',help='把单列的疑似尾注也计入核对')
+    for k in ('year','start','end'):
+        p.add_argument('--'+k,type=int)
+    p.add_argument('--target',action='append',nargs='+',default=[],help='目标列名及其各个目标值，可重复指定多列')
     try:
-        result=local_file(**vars(p.parse_args(sys.argv[2:])))
+        args=vars(p.parse_args(sys.argv[2:]))
+        args['targets']=[dict(column=x[0],values=x[1:]) for x in args.pop('target')]
+        result=local_file(**args)
         print(json.dumps(result,ensure_ascii=False))
     except (ValueError,TypeError)as e:
         print(json.dumps({'error':str(e)[:160]},ensure_ascii=False))

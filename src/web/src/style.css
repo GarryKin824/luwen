@@ -44,6 +44,7 @@ footer button{min-height:30px}
 .compose{border:1px solid #c2d0d9;box-shadow:0 5px 18px #233d5210,0 1px 3px #233d5205;border-radius:17px;background:var(--white);transition:border .18s;position:relative;min-width:0}
 .compose:focus-within,.compose.drag{border-color:#5685a4;box-shadow:0 4px 20px #183f6114}
 .compose textarea{display:block;width:100%;min-height:86px;max-height:240px;resize:none;border:0;background:none;padding:20px 22px 6px;line-height:1.6;outline:none;font-size:17px;box-shadow:none;scrollbar-width:thin}
+/* After opening form */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px 14px 16px}
 .primary,.secondary,.ghost,.square,.tab,.small,.link{min-height:36px;white-space:nowrap;font-size:14px}
 .primary,.secondary{padding:7px 15px;border-radius:8px}
@@ -763,3 +764,30 @@ body header .topline,body:not([data-view=home]) header .topline{min-height:68px}
  body header .topline{flex-wrap:wrap;justify-content:center}
  #nav{width:100%;gap:4px;flex-wrap:wrap;justify-content:space-around;font-size:12px}
 }
+.controls.file-settings>div{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--sub);font-size:13px}
+.file-settings label{display:flex;align-items:center;gap:5px}
+.file-settings input{width:74px;padding:6px 8px}
+.computed.file-edited :is(.lead,.summary,.plot-wrap,.annotations,.below){display:none}
+.computed.file-edited .file-settings>div:after{content:"条件已修改，请按设置计算。";color:var(--alert)}
+html:has(#follow.chatComposer){scroll-padding-bottom:var(--compose-space,144px)}
+.fb-rate button,.studyPlan button,.answer .actions button{scroll-margin-block:12px}
+.answer .studyActions{flex-wrap:wrap}
+.answer .replyExtras{display:flex;align-items:center;flex-wrap:wrap;gap:6px 15px;padding-top:4px}
+.replyExtras button{font-size:13px;color:var(--sub)}
+.replyExtras button[aria-pressed=true]{color:#126857;font-weight:600}
+.answer .reviewHold{margin:16px 0 0;padding:15px 18px;background:var(--tint);border-radius:10px}
+.reviewHold h2{font-size:18px;margin:0 0 6px}
+.reviewHold p{line-height:1.65;margin:4px 0}
+.reviewHold button{margin-top:8px}
+.approved-source{padding:10px 0;border-block:1px solid var(--line);margin:14px 0;display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;font-size:14px}
+.approved-source a{overflow-wrap:anywhere}
+.consent-summary{font-size:13px;line-height:1.7;color:var(--sub)}
+@media(max-width:520px){html.embedded .answer .question{padding-right:38px}html.embedded dialog textarea{padding-right:44px}}
+
+#samplePaste summary{cursor:pointer;font-size:14px;color:var(--blue)}
+#sampleHead{display:block;width:100%;min-height:94px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit}
+#sampleScope:empty,#sampleSheet:empty{display:none}
+#sampleSheet select{width:100%;max-width:100%}
+#sampleScope,.sampleOrigin{font-size:14px;line-height:1.6;color:var(--sub)}
+#sampleScope{color:#9c5427}
+.sampleCheck .sampleOrigin{margin:0}

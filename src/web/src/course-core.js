@@ -133,12 +133,12 @@ const courseCore=(()=>{
    }):[];
    return {version:DB.course.version,params:p,state,evidence:ev,campus:campus(p.resources||[],p.days),need:v.requires,check:v.check,backup:v.backup,template:v.cols,library_entries:ev?[]:v.lib.map(k=>library[k]),tasks,slides};
  }
- function audit({tables,minimum=0,start,end}){
+ function audit({tables,minimum=0,start,end},onGap){
    if(!Array.isArray(tables)||tables.length<1||tables.length>2)throw Error('需要一到两张表。');
    if((start===undefined)!==(end===undefined))throw Error('请同时填写起止年份。');
    numbers(start===undefined?{minimum}:{minimum,start,end});
    if(new Set(tables.map(t=>t.keys.length)).size!==1)throw Error('两张表的键数量不一致。');
-   const stats=[],full=[],all=[],yearIds=[];
+   const stats=[],full=[],all=[],yearIds=[],duplicates=[];
    const hidden=/[\t\n\r\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
    const emptyCell=x=>/^(?:|na|n\/a|nan|null|#n\/a|缺失|…|\.\.\.|—|--|\.)$/i.test(x)||x.split('').every(c=>hidden.test(c)||!c.trim());
    const isReal=x=>/^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(x)&&Number.isFinite(Number(x));
@@ -170,7 +170,9 @@ const courseCore=(()=>{
        if(ok)valid.add(id);
      }
      let duplicateKeys=0;
-     for(const [k,n] of counts)if(n>1){duplicateKeys++;valid.delete(k)}
+     const repeated=new Set();
+     for(const [k,n] of counts)if(n>1){duplicateKeys++;valid.delete(k);if(onGap)repeated.add(k)}
+     duplicates.push(repeated);
      stats.push({rows:rows.length,badKey,outside,duplicateKeys,incomplete,invalid,unique:counts.size-duplicateKeys,complete:valid.size});
      full.push(valid);all.push(new Set(counts.keys()));
    }
@@ -178,6 +180,21 @@ const courseCore=(()=>{
    if(new Set(yearIds).size>1)throw Error('两表的年份键位置必须一致。');
    const intersection=a=>[...a[0]].filter(x=>a.every(s=>s.has(x)));
    const common=intersection(full),commonKeys=intersection(all).length;
+   // Local review is opt-in. Raw identifiers never become report fields.
+   if(typeof onGap==='function'&&tables.length===2){
+     const report=k=>{
+       const issues=[];
+       for(let i=0;i<2;i++){
+         const label=i?'第二张':'第一张';
+         if(!all[i].has(k))issues.push(label+'缺行');
+         else if(duplicates[i].has(k))issues.push(label+'键重复');
+         else if(!full[i].has(k))issues.push(label+'缺值或格式不符');
+       }
+       if(issues.length)onGap(k,issues);
+     };
+     for(const k of all[0])report(k);
+     for(const k of all[1])if(!all[0].has(k))report(k);
+   }
    const years=start===undefined?new Set():new Set(common.map(k=>+JSON.parse(k)[yearIds[0]]));
    const gaps=start===undefined?[]:Array.from({length:end-start+1},(_,i)=>i+start).filter(y=>!years.has(y));
    const blocked=[];

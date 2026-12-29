@@ -9,7 +9,53 @@
   "reader 只记录取数格式，不能影响选库。默认 manual，受限库也用 manual。若知道公开静态 CSV、TSV、JSON、GeoJSON、XLSX 直链，可填 file 与 download。不要编造下载地址，不给含密钥、个人信息、登录状态或临时签名的 URL。已有程序化来源可选以下简写，其他网站仍按最合适的路径描述。",
   "wdi 指世界银行 WDI，各指标放 fields.column，填精确指标代码。areas 用 ISO3 经济体列表（全体留空），取回后按 countryiso3code,date 对齐，代码用作值列。fred 为 FRED，code 放单一序列号，observation_date 和序列号两列。grapher 为 Our World in Data，code 是一个已知的图表短名。socrata 为政府开放数据平台，code 用域名和斜杠后接数据集四位-四位 ID。未知 ID 可只给域名并用 table 提供准确原始表名供检索。字段用 API 原名。没有明确依据就保留 manual。"
  ],
+ "surveys": [
+  {
+   "match": "(?:^|[^a-z])pisa(?![a-z])|国际学生(?:评估|测评|评价)",
+   "exclude": "(学校|校长|教师|家长|老师)(?:调查)?问卷|(?:school|principal|teacher|parent) questionnaire|大学生|本科生|研究生|小学生",
+   "years": {"2012":"edu-pisa12","2018":"edu-pisa18","2022":"rd-pisa"},
+   "urlYear": "pisa(?:/data/|[-_/]?)(20[0-9]{2})",
+   "item": "(?:^|(?<=[^a-z0-9_]))ST[0-9]{2,3}(?:Q[0-9]{0,3}[A-Z]*)?(?![a-z0-9_])"
+  }
+ ],
+ "supplement": [
+  {
+   "source": "edu-pisa12",
+   "title": "OECD · PISA 2012 学生问卷",
+   "note": "主调查学生文件为文本数据，配套 SPSS 或 SAS 读取语法。题项与指数分开核对。",
+   "url": "https://www.oecd.org/en/data/datasets/pisa-2012-database.html",
+   "books": ["pisa12"],
+   "start": 2012,
+   "end": 2012,
+   "wave": true
+  }
+ ],
+ "supplementBooks": {
+  "pisa12": {
+   "url": "https://www.oecd.org/content/dam/oecd/en/data/datasets/pisa/pisa-2012-datasets/main-survey/codebooks/Codebook%20for%20student%20questionnaire%20data%20file.pdf",
+   "date": "2026-12-29",
+   "fields": {
+    "ST04Q01": "学生性别",
+    "ST29Q01": "数学兴趣 · 喜欢阅读有关数学的内容",
+    "ST29Q02": "工具性动机 · 学数学对工作有用",
+    "ST77Q01": "数学教师支持 · 教师关注学生的学习",
+    "ST77Q02": "数学教师支持 · 额外帮助",
+    "ANXMAT": "数学焦虑指数",
+    "ESCS": "经济、社会与文化地位指数",
+    "TEACHSUP": "教师支持指数",
+    "W_FSTUWT": "学生最终权重"
+   },
+   "pages": {"ST04Q01":64,"ST29Q01":95,"ST29Q02":96,"ST77Q01":130,"ST77Q02":130,"ANXMAT":215,"ESCS":243,"TEACHSUP":305,"W_FSTUWT":313},
+   "concepts": {
+    "数学教师支持|教师支持|老师支持|teacher support": ["TEACHSUP","ST77Q01","ST77Q02"],
+    "数学焦虑|math(?:ematics)? anxiety": ["ANXMAT"],
+    "数学兴趣|maths? interest": ["ST29Q01"],
+    "工具性动机|instrumental motivation": ["ST29Q02"]
+   }
+  }
+ },
  "kinds": {
+  "pisa12": "item",
   "wb": "indicator",
   "wdiapi": "field",
   "un": "indicator",

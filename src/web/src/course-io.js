@@ -110,9 +110,9 @@ const courseIO=(()=>{
    if(['txt','md'].includes(ext))pack={text:decode(buf),skip:0,total:1};
    else if(['docx','pptx'].includes(ext))pack=await office(buf,ext);
    else if(ext==='pdf')pack=await pdf(buf);
-   else throw Error('支持 PDF、DOCX、PPTX 或纯文本，请把图片里的要求转成文字。');
+   else throw Error('请用 PDF、DOCX、PPTX、TXT 或 Markdown 格式的题面。');
    pack.text=pack.text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
-   if(!pack.text)throw Error('未找到正文。扫描件或图片请先识别文字再粘贴。');
+   if(!pack.text)throw Error('未读到正文。可把需要的页面截成图片，在在线版粘贴截图。');
    if(pack.text.length>limit)throw tooBig();
    return pack;
  }

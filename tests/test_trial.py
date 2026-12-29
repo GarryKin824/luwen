@@ -99,6 +99,18 @@ class TestLedger(unittest.TestCase):
             self.run_call('off',hexid(),uid='new')
         self.run_call('off',hexid(),uid='new',net='other')
 
+    def test_short_request_fits_while_longer_modes_need_to_wait(self):
+        self.db=Ledger(self.path,((18000,50000),(7*86400,120000)),lambda:self.now)
+        call=self.db.reserve('u','n','j','off','draft',37000)
+        self.db.settle(call,True,36000)
+        status=self.db.status('other')
+        self.assertEqual(status['state'],'ready')
+        self.assertTrue(status['tight'])
+        self.assertEqual(status['levelRetry'],dict(low=self.now+18000,high=self.now+18000))
+        self.assertEqual(status['daily'],dict(low=10,high=3))
+        self.now+=18000
+        self.assertEqual(self.db.status('other')['levelRetry'],{})
+
     def test_global_reserve_and_window(self):
         self.db=Ledger(self.path,((18000,50000),(7*86400,75000)),lambda:self.now)
         c=self.db.reserve('u','n','j','high','draft',46000)

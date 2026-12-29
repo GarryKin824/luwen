@@ -104,6 +104,26 @@ const proofPlan=(()=>{
     if(a>=0&&b>a)try{const value=JSON.parse(s.slice(a,b+1));if(obj(value))return value}catch{}
     throw Error('没有读到核验清单。原方案仍在，可重试或导入样本。');
   }
+  // A historical buoy filename specifies both a station and a year. A link
+  // to a different station cannot be repaired by filtering its value column.
+  function stationArchive(c){
+    const context=[c.source,...arr(c.covers)].join(' ');
+    if(!/(?:\bNDBC\b|国家数据浮标中心)/i.test(context))return;
+    const sites=unique(Array.from(context.matchAll(/(?:\bNDBC|浮标|站号|station)\s*(?:站号?|浮标)?\s*[:：#]?\s*(\d{5})(?!\d)|(?<!\d)(\d{5})\s*号?(?:浮标|站)/gi),m=>m[1]||m[2]));
+    const bounds=[c.start,c.end].map(v=>Number(v?.slice(0,4)));
+    for(const k of ['url','page']){
+      if(!c[k])continue;
+      const u=new URL(c[k]),station=/(?:^|\/)([a-z0-9]{5})h(\d{4})\.txt(?:\.gz)?$/i.exec(u.pathname);
+      const id=station?.[1]||u.searchParams.get('station');
+      const mismatch=/(?:^|\.)ndbc\.noaa\.gov$/.test(u.hostname)?
+        id&&sites.length&&!sites.includes(id)||station&&(station[2]<bounds[0]||station[2]>bounds[1]):
+        /(?:ghcn|gsod|land-based-station|reanalysis|era5|global_multiyear_wav)/i.test(u.pathname);
+      if(mismatch){
+        c[k]='';c.why='观测平台、站号或归档年份不符，请按目标站号和年份核对原始归档。';
+        c.find=label(c.why+' '+c.find,550);
+      }
+    }
+  }
   function normalize(v,i,needs,spec){
     if(!obj(v))return null;
     const issues=[];
@@ -214,6 +234,7 @@ const proofPlan=(()=>{
         row.for=row.for.map(n=>remember(legacy[n-1])).filter(Boolean);
         row.binding=row.for.length?'indexed':'absent';
       }
+      stationArchive(row);
       return row;
     }),joins=[];
     for(const term of legacy)remember(term);

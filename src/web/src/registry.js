@@ -40,9 +40,9 @@ const fieldRegistry=(()=>{
   if(t.wave&&!years.some(Boolean)&&t.end<Math.max(...tables.filter(x=>x.wave).map(x=>x.end)))return false;
   return !years.some(y=>y&&(y<(t.start||0)||y>(t.end||9999)));
  }
- function allowed(sid,v,context,years){
+ function allowed(sid,v,context,years=[]){
   const t=index().get(sid)?.t;
-  return !t||admissible(t,context,years)&&meta.compatible(t,meta.dimensions(v));
+  return !t||admissible(t,context,years)&&meta.compatible(t,meta.dimensions(v,context));
  }
  function rulesFor(t,name,body){
   for(const title of [true,false]){
@@ -121,7 +121,7 @@ const fieldRegistry=(()=>{
  function collect(v,context,years=[],support=new Map()){
   if(['manual','collect'].includes(v.mode))return [];
   const name=v.name,body=name+' '+v.measure,ids=declarations(v),raw=v.terms||[],db=v.databases||[];
-  const [level,freq]=meta.dimensions(v),bind=v.role==='id'||generic(name)||match(p.binding,name);
+  const [level,freq]=meta.dimensions(v,context),bind=v.role==='id'||generic(name)||match(p.binding,name);
   const terms=[name,...raw,...(v.columns||[])].filter(x=>!generic(x)),anchor=new Map();
   for(const [sid,{t,lookup,names}] of index()){
    if(!admissible(t,context,years)||!meta.compatible(t,[level,freq]))continue;
@@ -134,7 +134,9 @@ const fieldRegistry=(()=>{
   const labels=new Map(),regional=level==='region'||match(p.unitWords.region,context);
   for(const item of meta.lookup(terms,anchor,years,90)){
    const sid=item.source;
-   if(item.score===100&&item.kind!=='index'||!item.label)continue;
+   if(item.score===100&&item.kind!=='index'||!item.label||sourcing.incompatibleField(v,item.code,item.label))continue;
+   // Weak similarity belongs in review suggestions, not in the field evidence.
+   if(item.kind!=='index'&&item.score<90)continue;
    const value=item.score+(item.kind==='index'&&regional&&/分地区|各地区|各省|省级|regional|NUTS/i.test(item.label)?14:0);
    if(value>=42&&value>(labels.get(sid)?.[0]||0))labels.set(sid,[value,item]);
   }
@@ -155,6 +157,7 @@ const fieldRegistry=(()=>{
     const k=norm(word);
     if(lookup.has(k)&&k.length>=3&&!generic(k)&&!/^\d+$/.test(k)&&meta.kind(lookup.get(k)[1])!=='index'&&(position||focus||subject||exact))fields.push(lookup.get(k)[0]);
    }
+   fields=fields.filter(code=>!sourcing.incompatibleField(v,code,lookup.get(norm(code))[2]));
    let strong=fields.filter(c=>!generic(c));
    if(!(position||title||strong.length||hit&&(focus||subject)||(shared||bind&&subject)&&fields.length))continue;
    if(!position&&!exact&&!(focus||strong.length||shared||bind&&fields.length&&subject||hit&&strength>=60))continue;
@@ -173,7 +176,8 @@ const fieldRegistry=(()=>{
     const titleHit=pattern&&name.match(new RegExp(pattern,'i'));
     if(titleHit&&!meta.tokens(titleHit[0]).size)semantic=[];
    }
-   fields=expandFields(dedup([...semantic,...fields]).slice(0,8),t,lookup);
+   fields=expandFields(dedup([...semantic,...fields]).slice(0,8),t,lookup)
+    .filter(code=>!sourcing.incompatibleField(v,code,lookup.get(norm(code))[2]));
    if(fields.length&&fields.every(generic)&&!bind&&!title&&!position)fields=[];
    if(!fields.length&&!position&&!hit)continue;
    const unknown=dedup(missing),record=evidence(t,lookup,fields,unknown,body,hit);
@@ -228,12 +232,16 @@ const fieldRegistry=(()=>{
  function search(query,source,limit=16){
   const term=norm(query);
   if(!term)return [];
-  const hits=meta.lookup([term],source?new Set([source]):null,[],limit);
+  const years=period(term);
+  const allow=t=>admissible(t,term,years)&&(!source||source===t.source);
+  const eligible=new Set(tables.filter(allow).map(t=>t.source));
+  const hits=meta.lookup([term],eligible,years,limit);
+  const contains=s=>/^[a-z]{2,5}$/.test(term)?fieldContains(s,term):s.includes(term);
   for(const [sid,{t,lookup}] of index()){
-   if(source&&source!==sid)continue;
+   if(!eligible.has(sid))continue;
    if(hits.length>=limit)break;
    for(const [k,[c,b,title]] of lookup){
-    if((k.includes(term)||norm(title).includes(term))&&!hits.some(r=>r.source===sid&&r.code===c)){
+    if((contains(k)||contains(norm(title)))&&!hits.some(r=>r.source===sid&&r.code===c)){
      hits.push({source:sid,table:t.title,code:c,book:b,label:title,proof:meta.link(b,c),kind:meta.kind(b),score:0});
      if(hits.length>=limit)break;
     }
@@ -242,7 +250,9 @@ const fieldRegistry=(()=>{
   return hits;
  }
  function suggest(query,years=[],allow=()=>true){
-  const eligible=new Set(tables.filter(t=>allow(t.source)&&admissible(t,query,years)).map(t=>t.source));
+  const limits=sourcing.restrictions(query);
+  const eligible=new Set(tables.filter(t=>allow(t.source)&&sourcing.permitted(t.source,limits)&&
+   allowed(t.source,{name:query,measure:''},query,years)).map(t=>t.source));
   const matches=meta.lookup([query],eligible,years,36),selected=[];
   for(const [sid,{t,lookup}] of index()){
    if(!eligible.has(sid))continue;
@@ -259,6 +269,13 @@ const fieldRegistry=(()=>{
     return c+(title?' '+title.slice(0,50):'');
    });
    selected.push([choices.length+(direct?3:0),[sid,t.title,t.join,choices]]);
+  }
+  for(const src of DB.sources){
+   if(src.kind!=='馆藏'||!allow(src.id)||!sourcing.permitted(src.id,limits))continue;
+   const named=(DB.routing.aliases[src.id]||[]).some(name=>name.length>=2&&fieldContains(norm(query),norm(name)));
+   if(!named)continue;
+   const notes=[src.requirement?.text,...(src.notes||[]).map(n=>n[0]),'具体表名、字段和个人导出权限待核。'].filter(Boolean);
+   selected.push([20,[src.id,src.name,src.status,notes]]);
   }
   return selected.sort((a,b)=>b[0]-a[0]).slice(0,6).map(x=>x[1]);
  }

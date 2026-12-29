@@ -148,9 +148,11 @@ const luwenFeedback=(()=>{
      document.addEventListener('paste',paste,true);paintImages();
    }
    const release=()=>{document.removeEventListener('paste',paste,true);images.length=0;draft=null};
-   const close=()=>{if(!submitting){d.close();if(hosted)location.assign('./')}};
+   const dirty=()=>!done&&!redeem&&(processing||images.length||box('textarea')?.value.trim());
+   const canClose=()=>!submitting&&(!dirty()||window.confirm('放弃这次反馈？文字和图片将清除。'));
+   const close=()=>{if(canClose()){d.close();if(hosted)location.assign('./')}};
    d.addEventListener('close',()=>{release();d.remove();if(dialog===d)dialog=null},{once:true});
-   d.addEventListener('cancel',e=>{if(submitting||hosted)e.preventDefault()});
+   d.addEventListener('cancel',e=>{if(hosted||!canClose())e.preventDefault()});
    if(box('[data-close]'))box('[data-close]').onclick=close;
    d.onclick=e=>{
      if(submitting||done)return;
@@ -163,7 +165,7 @@ const luwenFeedback=(()=>{
    const tip=()=>{
     if(!box('.fb-tip'))return;
     const count=api.extra()?.earned||0;
-    box('.fb-tip').textContent=count>=3?'今日已领满 3 次，仍可提交反馈。':('反馈送 1 次深度思考 · 7 天有效 · 今日余 '+(3-count)+' 次。');
+    box('.fb-tip').textContent=count>=3?'今日已领满 3 次，仍可提交反馈。':('每次反馈送 1 次深度思考，7 天有效。今天还可领 '+(3-count)+' 次。');
    };
    tip();d.showModal();
    if(hosted)document.title='意见反馈 · 鹭问';

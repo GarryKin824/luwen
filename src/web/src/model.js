@@ -40,9 +40,21 @@ const modelSession=(()=>{
  const trial=typeof createSharedTrial==='function'?createSharedTrial({
    safe:v=>secretFree(v), identity:()=>generation, locked:()=>!!S.researchJob||busy,
    personal:el=>accounts.length?toggle(el):settings(null),
-   changed:()=>{generation++;update()}
+   changed:()=>{generation++;update()},
+   restored:()=>clearConnectionNotice()
  }):null;
- const shared=()=>!!trial&&!current&&!phoneLink.guest();
+ const browsing=()=>!!trial?.browsing()&&!current&&!phoneLink.guest();
+ const shared=()=>!!trial&&!current&&!phoneLink.guest()&&!browsing();
+ function clearConnectionNotice(){
+   const expired=/^(?:本浏览器今日的.*次数已用完|暂时连不上共享服务|共享试用暂时达到使用上限|共享试用暂停|服务商可用额度不足)/;
+   for(const el of document.querySelectorAll('#followError,#c-model-error,.r-prep [role=alert],.cr-error,.pv-view [role=alert]')){
+     if(!expired.test(el.textContent.trim()))continue;
+     if(el.id==='followError'&&S.thread)S.thread.error='';
+     el.textContent='';
+     if(el.id==='followError')el.hidden=true;
+   }
+   if(typeof course!=='undefined')course.connectionRestored?.(expired);
+ }
  const active=()=>!!current||phoneLink.guest()||shared();
  const secretFree=(v,c=current)=>typeof v==='string'&&(!c||!v.includes(c.key))&&accounts.every(a=>!v.includes(a.key));
  const campusName=model=>campusModels.find(row=>row[0]===model)?.[1];
@@ -126,7 +138,11 @@ const modelSession=(()=>{
    el.hidden=!supportsCourseSearch();
    if(el.hidden)for(const cb of el.querySelectorAll('input[type=checkbox]'))cb.checked=false;
   }
-  if($('q')&&!S.file)$('q').placeholder='写下研究想法，或粘贴一段论文…';
+   if($('q')&&!S.file){
+    $('q').placeholder=browsing()?'搜数据、指标或数据库名…':'写下研究想法，或粘贴老师的要求…';
+    const submit=document.querySelector('#ask .submit');
+    if(submit)submit.innerHTML=(browsing()?'查找数据':'开始研究')+icon('arrow',19);
+   }
  }
  function stopCheck(){checking?.abort();checking=null}
  function activate(list,selection){
@@ -137,7 +153,8 @@ const modelSession=(()=>{
    if(S.researchJob)finishPending();
    if($('sendReview'))$('modal').close();
   }
-  accounts=list;current=next;update();
+   accounts=list;current=next;update();
+   if(current)clearConnectionNotice();
   if(shared()&&document.querySelector("[data-trial-button]"))trial.refresh();
  }
  async function loadAccounts(initial=false){
@@ -780,11 +797,21 @@ const modelSession=(()=>{
   if(S.researchJob)finishPending();
  });
  window.addEventListener('pageshow',()=>{update();loading=loadAccounts(true)});
- return Object.freeze({perks:trial?.perks,active,shared,badge,settings,label,toggle,update,closePicker,secretFree,supportsCourseSearch,pageReader,identity:()=>generation,
+ return Object.freeze({perks:trial?.perks,active,shared,browsing,badge,settings,label,toggle,update,closePicker,secretFree,supportsCourseSearch,pageReader,identity:()=>generation,
+   needsConsent:()=>shared()&&!trial.hasConsent(),
+   approveShared:()=>{if(shared())trial.grant()},
+   consent:signal=>shared()?trial.confirmShared(signal):Promise.resolve(),
+   selectForTask:()=>{
+    if(!browsing()){settings();return}
+    const target=document.querySelector('dialog[open] [data-trial-button]')||document.querySelector('[data-trial-button]');
+    if(target){target.click();toast('选择一个回答方式即可继续。')}
+    else toast('请先在模型菜单里选择回答方式。');
+   },
    canPair:()=>campusHost?.personal&&current?.id==='xmu',
    peerChanged:()=>{generation++;if(S.researchJob)finishPending();closePicker();update()},
    name:()=>shared()?trial.label():phoneLink.guest()?phoneLink.name():current?nameOf(current):'',
    start:(signal,research=null)=>{
+     if(browsing())return async()=>{throw Error('当前只查数据，未发送至模型。')};
     if(phoneLink.guest())return phoneLink.start(signal);
     if(shared())return trial.start(signal,research?.trialGroup);
     const chosen=current;

@@ -60,6 +60,13 @@ const question='2010 到 2025 年，厦门岛内和岛外哪里的常住人口�
    return JSON.parse(text);
   };
   await p.goto(pathToFileURL(path.resolve(__dirname,'../../dist/index.html')).href);
+  assert.deepEqual(await p.evaluate(()=>[
+   '如果答辩老师问我样本是否太小，该如何回应？先不动方案。',
+   '小组有人说“把时间换成三周”，请解释为什么，原稿保持不变。',
+   '为什么要这样做？请同时修改抽样方法。',
+   '不要改原方案，但请另做一版。',
+   '直接把样本改成全年。'
+  ].map(q=>preferDiscussion(q,'auto'))),['discuss','discuss','auto','auto','auto']);
   await click('model');await p.fill('#providerKey',school);await p.selectOption('#modelLevel','high');await confirm();
   await p.fill('#q',question);await p.click('.submit');await wait('.studyPlan');
   assert.equal(calls.length,2);
@@ -169,6 +176,24 @@ const question='2010 到 2025 年，厦门岛内和岛外哪里的常住人口�
   assert.match(study,/由原表计算/);
   assert.match(study,/厦门经济特区年鉴，累计增幅=\(2025 年值-2018 年值\)\/2018 年值，净增人数=2025 年值-2018 年值/);
   const saved=await packet();
+  const src='https://tjj.xm.gov.cn/tjnj/publish/2026/HTML/1-4-1.html';
+  await click('studyRefs');await p.fill('#sourceNote',src+'?key=private');await p.click('#keepNote');
+  assert.match(await p.innerText('#sourceNoteError'),/网址/);
+  await p.fill('#sourceNote',src+'\n人工核对的两列 41.25 以及 48.16');await p.click('#keepNote');
+  const download=p.waitForEvent('download');await click('studyDownload');
+  const referenceText=fs.readFileSync(await(await download).path(),'utf8');
+  assert(referenceText.includes(src)&&referenceText.includes('41.25'));assert(!referenceText.includes('private'));
+  assert.equal((await packet()).user_sources,src+'\n人工核对的两列 41.25 以及 48.16');
+  const checks=await p.evaluate(()=>{
+    const urls=['http://127.0.0.1/file','https://library.xmu.edu.cn/file?auth=abc','https://example.com/#access123',
+       'https://u:user@library.xmu.edu.cn/a','javascript:prompt(4)','https://www.eia.gov/data/%3Fkey%3D123',
+       'https://drive.google.com/share/link','http://localhost/report','https://www.eia.gov/x%2Fy%3Fsecret','https://www.eia.gov/i/%2540'];
+    return {bad:urls.map(v=>userSources.address(v)),normal:userSources.address('https://www.oecd.org/data/report.pdf#page=2'),
+       columns:collectionHeadings([{name:'观测时间'},{name:'观测时间  '},{name:'事件时间'},{name:'样本编号'}]),
+       template:templateHeadings(['观测日','观测日 ','观测日（2）','温度'])};
+  });
+  assert(checks.bad.every(x=>!x));assert(checks.normal.endsWith('#page=2'));
+  assert.deepEqual(checks.columns,['匿名编号','观测时间','事件时间','样本编号']);assert.equal(new Set(checks.template).size,4);
   assert.equal(saved.plan.variables[0].measure,'年末常住人口，单位为万人。');
   assert.match(saved.plan.variables[2].measure,/换算为人，单位为人/);
   assert.doesNotMatch(JSON.stringify(saved.plan),/来源编号/);

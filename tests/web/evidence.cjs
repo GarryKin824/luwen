@@ -72,6 +72,10 @@ const pageUrl=pathToFileURL(path.resolve(__dirname,'../../dist/index.html')).hre
   await p.waitForFunction(()=>document.querySelector('#sampleStatus')?.innerText.includes('同时非空 2/4'));
   await fill('a,a\nx,y');
   await p.waitForFunction(()=>document.querySelector('#sampleStatus')?.innerText.includes('重复'));
+  await p.click('#samplePaste summary');
+  await p.fill('#sampleHead','ESCS\tST004D01T\t'+privateText);await p.click('#sampleUse');
+  assert.match(await p.innerText('#sampleStatus'),/只有表头/);
+  assert(!await p.evaluate(x=>JSON.stringify(priorContext()).includes(x)||studyMarkdown().includes(x)||JSON.stringify(studyPacket()).includes(x),privateText));
   await click('dismiss');await p.selectOption('#followMode','discuss');await p.fill('#followQ','如何加权？');await p.click('#follow [type=submit]');
   await p.waitForSelector('.exchange');
   assert.equal(calls.length,3);assert(!JSON.stringify(calls).includes(privateText));

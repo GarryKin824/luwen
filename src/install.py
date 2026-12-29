@@ -17,11 +17,11 @@ from http.client import HTTPException
 from urllib.request import urlopen
 import zipfile
 
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 ORIGIN = "https://github.com/GarryKin824/luwen"
 PACKAGES = {
-    "agent": "2ef61118c1531d671cc324b4e1b743ffdc508b4774fcf279d801b247293a4764",
-    "skill": "fa1fdcf4000ab03a08286ea21a7c1199caffa8a258948c15867032078d4d249c",
+    "agent": "4c7a44733cb7d2462794285b70a6cdddc81045963e462c8bf6043f1c0a1a7b4c",
+    "skill": "836164bb52ae3f386dcbcba75a5409205bf080aeac2b1ecc92c7efcf6f28c5b6",
 }
 SKILL = "luwen"
 MARKET = "luwen-research"

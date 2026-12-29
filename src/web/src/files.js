@@ -9,6 +9,19 @@ function csvCell(v){
  if(/^[\s\u200b\ufeff]*[=+\-@＝＋－＠]|^[\r\t\n]/.test(value))value="'"+value;
  return '"'+value.replace(/"/g,'""')+'"';
 }
+const columnTitle=raw=>String(raw??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\ufeff]/g,' ').trim();
+const keyTitle=raw=>columnTitle(raw).normalize('NFKC').toLowerCase().replace(/\s/g,'');
+// Preserve the order and number of cells in a supplied table. Repeated
+// labels get an explicit index only on an editable copy of the template.
+function templateHeadings(keys){
+ const used=new Set();
+ return keys.map((raw,i)=>{
+   const base=columnTitle(raw)||'第 '+(i+1)+' 列';
+   let title=base,n=1;
+   while(used.has(keyTitle(title)))title=base+'（'+(++n)+'）';
+   used.add(keyTitle(title));return title;
+ });
+}
 function csvDownload(title,keys,rows){
  downloadFile(title+'.csv','\ufeff'+[keys,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n','text/csv;charset=utf-8');
 }
@@ -49,6 +62,13 @@ function numeric(v){
  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?%?$/i.test(n))return null;
  const x=Number(n.replace(/%$/,''));return Number.isFinite(x)&&Math.abs(x)<1e90?x:null;
 }
+// Keep the date written in the file. Browser timezone conversion would shift some UTC records.
+function fileDay(v){
+ const m=String(v).match(/^((?:18|19|20|21)\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[T ](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)?$/i);
+ if(!m)return null;
+ const day=m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ return yearOf(day)!==null?day:null;
+}
 function yearOf(v){
  const m=String(v).match(/^((?:18|19|20|21)\d{2})(?:(?:[-/.年])(\d{1,2})(?:[-/.月](\d{1,2})日?|月)?|年|[- ]?Q[1-4])?$/i);
  if(!m)return null;
@@ -57,13 +77,19 @@ function yearOf(v){
 }
 function profileTable(f){
  const {cols,rows}=f;
- f.numeric=[];f.time=[];f.category=[];f.names=[];
+ f.numeric=[];f.time=[];f.daily=[];f.category=[];f.names=[];f.levels={};
  for(let i=0;i<cols.length;i++){
   const vals=rows.map(r=>r[i]).filter(v=>!missingValue(v));if(!vals.length)continue;
-  if(/姓名|学号|手机号|证件|身份证|住址|账号|邮箱|电话|地址|联系方式|编号|匿名|手机号码|学籍号|编号|序号|代码|编码|电子邮件|phone|email|e-mail|student[_ ]?id|user[_ ]?id|\b(?:id|name|key|code)\b/i.test(cols[i])){f.names.push(i);continue}
-  if(vals.filter(v=>valid(yearOf(v))).length>=.9*vals.length&&(/年|时间|日期|date|year|time/.test(norm(cols[i]))||vals.some(v=>v.length>4)))f.time.push(i);
-  else if(vals.filter(v=>valid(numeric(v))).length>=.75*vals.length)f.numeric.push(i);
-  else if(new Set(vals).size<=40&&!vals.some(v=>/@|1\d{10}|https?:\/\/|\d{15,}/.test(v)))f.category.push(i);
+  const name=norm(cols[i]);
+  if(/姓名|学号|手机号|证件|身份证|住址|账号|邮箱|电话|地址|联系方式|编号|匿名|学籍号|序号|代码|编码|站号|站点号|电子邮件|phone|email|e-mail|(?:student|user|station|site|buoy|record)[_ ]?(?:id|no|number)|^station$|(?:^|_|\b)(?:id|name|key|code)(?:$|_|\b)/i.test(name)){f.names.push(i);continue}
+  if(vals.filter(v=>fileDay(v)!==null).length>=.9*vals.length){f.time.push(i);f.daily.push(i);continue}
+  if(vals.filter(v=>valid(yearOf(v))).length>=.9*vals.length&&(/年|时间|日期|date|year|time/.test(name)||vals.some(v=>v.length>4))){f.time.push(i);continue}
+  const number=vals.filter(v=>valid(numeric(v))).length>=.75*vals.length;
+  if(number)f.numeric.push(i);
+  if((!number||/分组|组别|类别|类型|分类|group|category/.test(name))&&!vals.some(v=>/@|1\d{10}|https?:\/\/|\d{15,}/.test(v))){
+   const levels=[...new Set(vals)];
+   if(levels.length<=40){f.category.push(i);f.levels[i]=levels}
+  }
  }
  return f;
 }
@@ -77,6 +103,9 @@ async function fileTable(file){
 let fileJob=0;
 async function readFile(file){
  if(!file)return;
+ if(typeof course!=='undefined'&&typeof courseImage!=='undefined'&&(courseImage.isImage(file)||/\.(xlsx|ods|pdf|docx|pptx|txt|md)$/i.test(file.name))){
+   course.fromResearch($('q')?.value,file);return;
+ }
  const job=++fileJob,version=S.version;
  try{
   const data=await fileTable(file);
@@ -91,61 +120,179 @@ function useTable(f){
  S.file=profileTable(f);notice('');attachment();$('suggest').hidden=true;
  $('q').placeholder='想用这份表格研究什么？也可以直接开始';$('q').focus();
 }
-function localReport(a,o){
- const f=S.file,{cols,rows}=f,indices=cols.map((cn,i)=>[i,a.query.indexOf(norm(cn))]).filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
- const ordered=[...new Set([...indices.filter(i=>f.numeric.includes(i)),...f.numeric])];
- const style=o.calc??(f.time.length&&(!/关系|相关|一起|越.*越|影响/.test(a.query)||ordered.length<2)?'trend':f.category.length&&(/分组|不同|差异|比较.*组/.test(a.query)||ordered.length<2)?'group':ordered.length>=2?'corr':'describe');
- const xi=o.cx??(style==='trend'?f.time[0]:style==='group'?f.category[0]:ordered[0]);
- const yi=o.cy??(style==='corr'?ordered.find(i=>i!==xi):ordered[0]);
- const r={kind:'table',style,xi,yi,empty:false,name:'表格分析',unit:'',sourceIds:[],refs:[],url:'',owner:'本页表格',shape:'line',points:[],keys:[],rows:[],labels:[],note:[],left:'',right:'',message:'',foot:''};
- if(!f.numeric.length)return {...r,empty:true,head:'没有可分析的数值列。',message:'请检查数值格式。编号、姓名和联系方式不参与统计。'};
- if(style==='trend'||style==='group'){
-  const group=new Map();
-  for(const row of rows){
-   const k=style==='trend'?yearOf(row[xi]):row[xi],v=numeric(row[yi]);
-   if(!valid(v)||k===null||(!valid(k)&&missingValue(k)))continue;
-   if(!group.has(k))group.set(k,[]);group.get(k).push(v);
+// Parse only operations that can be checked against the actual headers and values.
+// The same settings drive the controls, the displayed report and both exports.
+function fileSettings(f,a,o){
+ const q=norm(a.query).replace(/[\s“”‘’「」"'《》]/g,''),base=a.tableBase||{};
+ const names=f.cols.map(s=>norm(s).replace(/\s/g,''));
+ const label=i=>names[i].replace(/(?:[_（(].*)$/,'')||names[i];
+ const at=i=>q.indexOf(names[i])>=0?q.indexOf(names[i]):q.indexOf(label(i));
+ const mentioned=ids=>ids.filter(i=>at(i)>=0).sort((i,j)=>at(i)-at(j)||label(j).length-label(i).length);
+ const by=ids=>ids.filter(i=>['按','依据','以','根据'].some(p=>q.includes(p+label(i)))).sort((i,j)=>label(j).length-label(i).length)[0];
+ const group=by(f.category),time=by(f.time),measures=mentioned(f.numeric).filter(i=>i!==group);
+ const yearly=/按年|各年|逐年|每年|历年|年度比较/.test(q);
+ const daily=/按天|按日(?!期类型)|逐日|每天|每日|日均/.test(q)||q.includes('按时间')&&f.daily.length;
+ const dayGroup=f.category.find(i=>/日期|天数|日别|day|date/.test(names[i]));
+ const corr=/关系|相关|越.*越/.test(q),requests=/分组|各组|不同|比较/.test(q);
+ const operation=q.replace(/(?:不要|不用|不必|不)(?:求|取|算|计算)?(?:平均值?|均值|合计|求和|相加)/g,'');
+ const total=/求和|合计|相加|加总|总和|汇总金额/.test(operation),avg=/平均|均值|日均/.test(operation);
+ let issue='',calc=base.calc,cx=base.cx;
+ if(corr){calc='corr';cx=measures[0]}
+ else if(group!==undefined){calc='group';cx=group}
+ else if(yearly||q.includes('按时间')&&!daily&&f.time.length){calc='trend';cx=time}
+ else if(time!==undefined||daily){
+  if(f.daily.length){calc='day';cx=time??f.daily[0]}
+  else if(dayGroup!==undefined){calc='group';cx=dayGroup}
+  else if(time!==undefined&&!daily){calc='trend';cx=time}
+  else issue='找不到可按天分组的日期列。';
+ }else if(/概览|全表|全部合计/.test(q)){calc='describe';cx=undefined}
+ else if(requests&&mentioned(f.category).length===1&&(!calc||/比较不同|改按|改为按/.test(q))){calc='group';cx=mentioned(f.category)[0]}
+ else if(!calc){
+  calc=f.category.length&&(requests||f.numeric.length<2)?'group':f.daily.length?'day':f.time.length?'trend':'describe';
+ }
+ if(/按(?!年|天|日|时间|组|列|行)[^,。]{1,18}?(?:列|分组|计算|比较|求和|统计)/.test(q)&&group===undefined&&time===undefined&&by(f.names)===undefined)issue='没有匹配到指定的分组列。';
+ if(by(f.names)!==undefined&&!/重复|去重/.test(q))issue='编号列不能作为统计指标，请选择分组列。';
+ if(/加权|中位数|分位数|标准差|方差|环比|同比|增长率|占比|回归|预测|按月|按季|逐月|每月|每季度/.test(q)||total&&avg)issue='这项计算需要另选统计方式。';
+ if(corr&&(f.numeric.length<2||mentioned(f.names).length||measures.length!==2&&f.numeric.length>2))issue='请选定两列数值，编号和站号不参与相关分析。';
+ if(yearly&&!f.time.length)issue='没有可按年统计的时间列。';
+ if(!corr&&measures.length>1)issue='请先选取一列数值。';
+ const cy=(corr?measures[1]:measures[0])??base.cy;
+ if(!corr&&cy===undefined&&f.numeric.length>1&&q)issue='请确认要统计的数值列。';
+ const p={calc,cx,cy,agg:total?'sum':avg?'mean':base.agg||'mean',
+  filter:base.filter??'',exclude:base.exclude??'no',level:base.level??'',dedup:base.dedup??'',
+  lower:base.lower??'',code:base.code??'',unit:q.match(/单位(?:是|为|:)?([a-z%°℃米秒元吨公里千克]{1,6})/)?.[1]||base.unit||''};
+ if(/去重|重复|只保留一条/.test(q)){
+  const id=mentioned(f.names)[0]??(f.names.length===1?f.names[0]:undefined);
+  if(/整行|完全重复|重复行/.test(q))p.dedup='row';
+  else if(id!==undefined)p.dedup=String(id);
+  else issue='请选择用于去重的编号列。';
+ }
+ if(/不去重|保留重复/.test(q))p.dedup='';
+ const code=q.match(/([+-]?\d+(?:\.\d+)?)(?:是|为|算作|表示|视为|当作|作)?(?:缺测|缺失|无效)/)?.[1]
+   ??q.match(/(?:缺测|缺失|无效)(?:值|码|编码)?(?:是|为|:|=)?([+-]?\d+(?:\.\d+)?)/)?.[1]
+   ??q.match(/(?:排除|去掉|剔除|忽略|不计入|!=|≠)(?:[^,。=]{1,15}=)?([+-]?\d+(?:\.\d+)?)(?![\d.年月日])/)?.[1];
+ if(code!==undefined)p.code=code;
+ const lower=q.match(/(?:不小于|不少于|至少|>=|≥|(?:排除|去掉|剔除|忽略)[^,。]{0,24}?(?:小于|低于|<))([+-]?\d+(?:\.\d+)?)/)?.[1];
+ if(lower!==undefined)p.lower=lower;
+ else if(/非负|(?:排除|去掉|剔除|忽略|不要)[^,。]{0,16}负(?:数|值)|负(?:数|值)不/.test(q))p.lower='0';
+ if(/取消筛选|所有记录|不限类别/.test(q)){p.filter='';p.level=''}
+ const matches=[];
+ for(const i of f.category)for(const level of f.levels[i]){
+  const value=norm(level).replace(/\s/g,'');
+  const includes=prefix=>[value,names[i]+value,names[i]+'为'+value,names[i]+'='+value,names[i]+'是'+value].some(s=>q.includes(prefix+s));
+  if(['排除','去掉','忽略','剔除','不含','不看','不要'].some(includes)||q.includes(value+'不计入')||q.includes(names[i]+'!='+value))matches.push({filter:i,level,exclude:'yes'});
+  else if(['只看','只要','仅看','只保留','仅保留','限于','筛选','只统计','仅统计','只算'].some(includes)||['=','为','是'].some(op=>q.includes(names[i]+op+value)))matches.push({filter:i,level,exclude:'no'});
+ }
+ const chosen=matches.find(m=>m.exclude==='no')||matches[0];
+ if(chosen){
+  if(matches.some(m=>m.filter!==chosen.filter||m.exclude===chosen.exclude&&m.level!==chosen.level))issue='请先选择一个筛选条件。';
+  Object.assign(p,chosen);
+ }
+ if(!chosen&&(/只看|仅看|只统计|仅统计|只算|限于|筛选(?!条件)|只保留(?!一条)|仅保留(?!一条)/.test(q.replace(/取消筛选/g,''))||f.category.some(i=>q.includes(names[i]+'=')||q.includes(names[i]+'为')))&&lower===undefined&&!/非负/.test(q))issue='筛选条件没有匹配到表内取值。';
+ if(!chosen&&!code&&p.lower===''&&/(?:排除|去掉|忽略|剔除)(?!空白|空值|缺失|重复|无效)/.test(q))issue='排除条件尚未确认。';
+ if(/(?:缺测码|缺失码)/.test(q)&&!code||/(?:大于|高于|不超过|至多|<=|≤|(?<![=>])>(?!=))/.test(q))issue='数值筛选条件尚未确认。';
+ if(/工作日|周末/.test(q)&&!chosen&&!/工作日.{0,4}周末|周末.{0,4}工作日/.test(q))issue='未匹配到表内的日期类型。';
+ Object.assign(p,o);
+ const xs=p.calc==='trend'?f.time:p.calc==='day'?f.daily:p.calc==='group'?f.category:f.numeric;
+ if(!xs.includes(p.cx))p.cx=xs[0];
+ if(!f.numeric.includes(p.cy)||p.calc==='corr'&&p.cx===p.cy)p.cy=f.numeric.find(i=>p.calc!=='corr'||i!==p.cx);
+ if(!xs.length||p.calc==='corr'&&p.cy===undefined){p.calc='describe';p.cy=f.numeric[0]}
+ if(o.confirmed)issue='';
+ if(p.filter!==''&&!f.levels[p.filter]?.includes(p.level))issue='请选择一个表内取值。';
+ if([p.lower,p.code].some(v=>v!==''&&numeric(String(v))===null))issue='下限和缺测码请填写数字。';
+ return {p,issue};
+}
+
+function localReport(a,o={}){
+ const f=S.file,{cols,rows}=f,{p,issue}=fileSettings(f,a,o);
+ const {calc:style,cx:xi,cy:yi}=p;
+ const r={kind:'table',style,xi,yi,settings:p,empty:false,name:'表格分析',unit:p.unit,sourceIds:[],refs:[],url:'',owner:'本页表格',shape:'line',points:[],keys:[],rows:[],labels:[],note:[],left:'',right:'',message:'',foot:''};
+ const stop=head=>({...r,empty:true,head});
+ if(!f.numeric.length)return stop('未找到数值列。编号、姓名和联系方式不参与统计。');
+ if(issue)return {...stop(issue),pending:true,message:'请核对下方设置后再计算。'};
+ const grouped=['trend','day','group'].includes(style),corr=style==='corr';
+ const groups=new Map(),seen=new Set(),pairs=[],vals=[];
+ const days=style==='group'&&f.daily.length===1&&/日均|每天|每日|几天/.test(a.query)&&!o.confirmed?new Set():null;
+ const skipped={未通过筛选:0,缺失或无效:0,缺测码:0,低于下限:0,重复:0};
+ const rules=[];
+ if(p.filter!=='')rules.push(cols[p.filter]+(p.exclude==='yes'?' ≠ ':' = ')+p.level);
+ if(p.code!=='')rules.push('排除缺测码 '+p.code);
+ if(p.lower!=='')rules.push(cols[yi]+' ≥ '+p.lower);
+ if(p.dedup!=='')rules.push((p.dedup==='row'?'整行':cols[p.dedup])+'去重，保留首条有效记录');
+ const code=numeric(String(p.code)),lower=numeric(String(p.lower));
+ for(const row of rows){
+  if(p.filter!==''&&(missingValue(row[p.filter])||(row[p.filter]===p.level)===(p.exclude==='yes'))){skipped.未通过筛选++;continue}
+  const v=numeric(row[yi]),x=row[xi];
+  const k=style==='day'?fileDay(x):style==='trend'?yearOf(x)??yearOf(fileDay(x)):corr?numeric(x):x;
+  if(v===null||corr&&k===null||grouped&&(k===null||style==='group'&&missingValue(k))){skipped.缺失或无效++;continue}
+  if(v===code){skipped.缺测码++;continue}
+  if(lower!==null&&v<lower){skipped.低于下限++;continue}
+  if(p.dedup!==''){
+   const key=p.dedup==='row'?JSON.stringify(row):row[p.dedup];
+   if(missingValue(key)){skipped.缺失或无效++;continue}
+   if(seen.has(key)){skipped.重复++;continue}seen.add(key);
   }
-  r.rows=[...group].map(([k,vals])=>[k,mean(vals),vals.length]).sort((a,b)=>style==='trend'?a[0]-b[0]:b[1]-a[1]);
-  if(!r.rows.length)return {...r,empty:true,head:'选中的两列没有可配对数据。'};
+  if(days){
+   const date=fileDay(row[f.daily[0]]),key=JSON.stringify([k,date]);
+   if(!date||days.has(key))return {...stop('组内日期缺失或重复，无法按天等权平均。'),pending:true,message:'请先按天汇总，或确认按有效行计算。'};
+   days.add(key);
+  }
+  vals.push(v);
+  if(grouped){
+   if(!groups.has(k))groups.set(k,[]);groups.get(k).push(v);
+  }else if(corr)pairs.push([k,v]);
+ }
+ const n=vals.length,removed=Object.entries(skipped).filter(([,v])=>v).map(([k,v])=>k+' '+v);
+ r.note.push('计入 '+n+' / '+rows.length+' 行。'+(removed.length?removed.join(' 行、')+' 行。':''));
+ r.periodLabel=[...rules,'计入 '+n+' / '+rows.length+' 行'].join(' · ');
+ r.foot=rules.join(' · ');
+ if(!n)return stop('当前条件下没有可用记录。');
+ const total=p.agg==='sum',stat=total?'合计':'均值';
+ const aggregate=values=>total?Number(sum(values).toPrecision(15)):mean(values);
+ if(grouped){
+  const dim=style==='trend'?'年份':style==='day'?'日期':cols[xi];
+  r.rows=[...groups].map(([k,values])=>[k,aggregate(values),values.length]);
+  r.rows.sort((a,b)=>style==='group'?b[1]-a[1]:a[0]<b[0]?-1:1);
   r.shape=style==='trend'?'line':'bars';
-  r.name=cols[yi]+' · '+(style==='trend'?'年度平均值':'分组平均值');
-  r.keys=[style==='trend'?'年份':cols[xi],cols[yi]+'均值','有效行数'];r.labels=[cols[yi]];
-  r.points=r.rows.slice(0,style==='trend'?500:12).map(r=>r.slice(0,2));
+  r.name=cols[yi]+' · 按'+dim+(total?'求和':'取平均');
+  r.keys=[dim,cols[yi]+stat+(r.unit?'（'+r.unit+'）':''),'有效行数'];r.labels=[cols[yi]+stat];
+  r.points=r.rows.slice(0,style==='trend'?500:12).map(row=>row.slice(0,2));
   if(style==='trend'){
    r.left=r.points[0][0];r.right=r.points.at(-1)[0];const byKey=new Map(r.points);
    r.points=seq(r.left,r.right).map(y=>[y,byKey.get(y)??null]);
    summarizeTrend(r);
   }else{
-   r.head=`${escLabel(cols[yi])}均值最高的是“${r.rows[0][0]}”组，为 ${fmt(r.rows[0][1])}。`;
-   r.message='共有 '+group.size+' 组。'+(r.rows.length>12?'图中显示前 12 组。':'');
+   r.head=r.rows.length<=2?r.rows.map(([k,v,count])=>k+' '+fmt(v)+r.unit+'（'+count+(days?' 天':' 行')+'）').join('，')+'。':'共 '+r.rows.length+' 组，计入 '+n+' 行。';
+   if(r.rows.length>12)r.message='图中显示前 12 组，数据表包含全部分组。';
   }
-  r.foot='按行等权平均，空白和无效值不参与计算。';
-  r.note.push(`计入 ${sum(r.rows.map(x=>x[2]))} / ${rows.length} 行。`);
- }else if(style==='corr'){
-  const pairs=rows.map(row=>[numeric(row[xi]),numeric(row[yi])]).filter(x=>x.every(valid));
-  if(!pairs.length)return {...r,empty:true,head:'没有可配对的有效数值。'};
+  r.foot=[r.foot,total?'按组求和。':'各组按有效行等权平均。'].filter(Boolean).join(' · ');
+ }else if(corr){
   r.name=cols[xi]+'与'+cols[yi];r.head=assocText(pairs);r.message='相关系数使用所有完整数据对，不能直接说明因果。';
   r.keys=['序号',cols[xi],cols[yi]];r.rows=pairs.map((pair,i)=>[i+1,...pair]);
   r.labels=[cols[xi],cols[yi]];r.shape='scatter';r.xUnit=r.yUnit='原单位';
   const step=Math.ceil(pairs.length/1400);
   r.points=r.rows.filter((_,i)=>i%step===0);if(step>1)r.note.push('散点图等距抽取 '+r.points.length+' 条，数据表保留全部有效配对。');
-  if(pairs.length<rows.length)r.note.push('排除 '+(rows.length-pairs.length)+' 行缺失或无效值。');
  }else{
-  const vals=rows.map(row=>numeric(row[yi])).filter(valid).sort((a,b)=>a-b);
-  if(!vals.length)return {...r,empty:true,head:'该列没有可用数值。'};
-  const n=vals.length,m=(vals[Math.floor((n-1)/2)]+vals[Math.floor(n/2)])/2;
-  r.name=cols[yi]+' · 数值概览';r.shape='bars';r.keys=['统计量','值'];r.labels=[cols[yi]];
-  r.head=`平均值 ${fmt(mean(vals),3)}，中位数 ${fmt(m,3)}。`;r.message=`${rows.length} 行中有 ${n} 个有效数值。`;
-  r.points=r.rows=[['最小值',vals[0]],['中位数',m],['平均值',mean(vals)],['最大值',vals.at(-1)]];
+  vals.sort((a,b)=>a-b);
+  const m=(vals[Math.floor((n-1)/2)]+vals[Math.floor(n/2)])/2;
+  r.name=cols[yi]+' · '+(total?'合计':'数值概览');r.shape='bars';r.keys=['统计量','值'];r.labels=[cols[yi]];
+  r.head=total?'合计 '+fmt(aggregate(vals))+r.unit+'。':'平均值 '+fmt(mean(vals),3)+'，中位数 '+fmt(m,3)+'。';
+  r.points=r.rows=total?[['合计',aggregate(vals)]]:[['最小值',vals[0]],['中位数',m],['平均值',mean(vals)],['最大值',vals.at(-1)]];
  }
  return r;
 }
-function escLabel(s){return String(s)}
 function fileControls(r){
  const f=S.file;if(!f?.numeric?.length)return '';
- const list=ids=>ids.map(i=>[i,f.cols[i]]);
- const options=[['describe','概览'],...(f.time.length?[['trend','按年比较']]:[]),...(f.category.length?[['group','分组比较']]:[]),...(f.numeric.length>1?[['corr','相关性']]:[])];
- const xs=r.style==='trend'?f.time:r.style==='group'?f.category:f.numeric;
- return `<div class="controls">${select('calc',options,r.style,'分析方式')}${r.style==='describe'?'':select('cx',list(xs),r.xi,'第一列')}${select('cy',list(f.numeric.filter(i=>r.style!=='corr'||i!==r.xi)),r.yi,'数值列')}</div>`;
+ const p=r.settings,list=ids=>ids.map(i=>[i,f.cols[i]]);
+ const options=[['describe','概览'],...(f.daily.length?[['day','按天比较']]:[]),...(f.time.length?[['trend','按年比较']]:[]),...(f.category.length?[['group','分组比较']]:[]),...(f.numeric.length>1?[['corr','相关性']]:[])];
+ const xs=r.style==='trend'?f.time:r.style==='day'?f.daily:r.style==='group'?f.category:f.numeric;
+ const fields=[select('calc',options,r.style,'分析方式'),r.style==='describe'?'':select('cx',list(xs),r.xi,'第一列'),select('cy',list(f.numeric.filter(i=>r.style!=='corr'||i!==r.xi)),r.yi,'数值列'),
+  r.style==='corr'?'':select('agg',[['mean','平均值'],['sum','求和']],p.agg,'汇总方式')];
+ const levels=f.levels[p.filter]||[];
+ const filters=[
+  f.category.length?select('filter',[['','全部记录'],...list(f.category)],p.filter,'筛选列'):'',
+  levels.length?select('exclude',[['no','等于'],['yes','不等于']],p.exclude,'条件')+select('level',[['','选择取值'],...levels.map(v=>[v,v])],p.level,'筛选值'):'',
+  select('dedup',[['','不去重'],['row','整行去重'],...f.names.map(i=>[i,'按'+f.cols[i]+'去重'])],p.dedup,'去重依据'),
+  ...[['lower','下限'],['code','缺测码']].map(([id,label])=>'<label>'+label+' <input id="'+id+'" value="'+esc(p[id])+'" placeholder="不限" inputmode="decimal" maxlength="30"></label>')];
+ return '<div class="controls file-settings">'+fields.join('')+'<div>'+filters.join('')+btn('applyTable','按设置计算','','secondary')+'</div></div>';
 }

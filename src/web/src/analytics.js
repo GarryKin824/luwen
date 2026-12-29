@@ -167,15 +167,24 @@ function archiveReport(a,o,data){
 }
 function worldReport(a,o,data){
  const w=data.world,ids=o.metrics??a.metrics,keyX=ids[0],keyY=ids[1];
- const x=w.series[keyX],y=w.series[keyY],place=o.loc??a.loc;
+ const x=w.series[keyX],y=w.series[keyY],place=o.loc??orderedWorldPlaces(a.loc,a.query);
  const get=(m,id,year)=>m.data[id]?.[year-w.start]??null;
- const cross=/^(?:各国|哪些国家)|国家之间|国家中|全世界|排名|全球.*最高|全球.*最低|排行|哪个国家|各个国家|各国|国家中|哪个经济体|有多少国家|最多的国家|最少的国家|哪里最|越.*越|富国|国家越/.test(a.query);
+ const cross=(!place.length||place.length===1&&place[0]==='WLD')&&/哪些国家|跨国|所有国家|各经济体|国家之间|国家中|全世界|排名|全球.*(?:最高|最低|相关|关联|关系)|排行|哪个国家|各个国家|各国|哪个经济体|有多少国家|最多的国家|最少的国家|哪里最|越.*越|富国|国家越/.test(a.query);
  const rankDiff=y&&x.unit===y.unit&&/差距|相差|差别|男女.*差|差异|差值/.test(a.query)&&(!place.length||cross);
  let view=o.view??a.presetView??(rankDiff?'gap':!y?(!place.length&&cross||place.length===1&&place[0]==='WLD'&&cross?'rank':'time'):((place.length===1||place.length===2&&place.includes('WLD'))&&!cross?'dual':'scatter'));
  if(!y&&['dual','gap','scatter'].includes(view))view='time';
  if(y&&view==='gap'&&x.unit!==y.unit)view='scatter';
  const countries=(place.length?place:['CHN']).slice(0,5);
  const u=m=>'https://data.worldbank.org/indicator/'+m;
+ // A pair of named economies is never a request for a global scatterplot.
+ // Keep all requested dimensions in the native batch query instead.
+ if(ids.length>2||place.length>5||y&&place.length>1&&!['scatter','gap'].includes(o.view)){
+  const r=baseReport(a,ids.map(k=>w.series[k].label).join('、'),'',u(keyX),'世界银行 · WDI',['ext-world-bank-wdi'],seq(w.start,w.end),o);
+  Object.assign(r,{view:'time',keyX,keyY,where:countries,wide:false,hasPair:!!y});
+  r.empty=true;r.head='所选地区和指标超出单张图的比较范围。';
+  r.message='请用批量取数保留全部地区和指标，或一次比较一个指标。';
+  return r;
+ }
  const ys=seq(w.start,w.end),wide=['gap','rank','scatter'].includes(view);
  const possible=ys.filter(yr=>{
   const sample=(wide?Object.keys(w.names).filter(c=>c!=='WLD'):view==='dual'?countries.slice(0,1):countries);
@@ -187,8 +196,6 @@ function worldReport(a,o,data){
  Object.assign(r,{view,keyX,keyY,where:countries,wide,hasPair:!!y,periods:possible});
  if(/为什么|原因|因果|造成|影响|导致/.test(a.query))r.note.unshift('这些数据能显示变化和相关性。解释原因还需要其他证据。');
  if(!place.length&&!wide)r.note.unshift('未指定地区，先显示中国。可在图上方切换。');
- if(place.length>5&&!wide)r.note.push('图中显示前五个经济体。');
- if(ids.length>2)r.note.push('先比较所选的两项指标。');
  r.refs=[[x.label,u(keyX)]];
  if(y&&view!=='time')r.refs.push([y.label,u(keyY)]);
  r.refs.push(['WDI 数据说明','https://datacatalog.worldbank.org/search/dataset/0037712/world-development-indicators'],
@@ -254,11 +261,18 @@ function worldReport(a,o,data){
   return r;
  }
  r.labels=countries.map(id=>w.names[id]);r.keys=['年份',...r.labels.map(label=>label+' · '+x.label+'（'+x.unit+'）')];
+ r.foot+=` 指标 ${keyX}。导出表每年一行，首列为年份，其后依次为${r.labels.join('、')}。`;
  r.rows=years.map(t=>[t,...countries.map(id=>get(x,id,t))]);r.points=r.rows;
  const paired=r.rows.filter(row=>row.slice(1).every(valid)),f=paired[0],l=paired.at(-1);
  const firstCountry=r.labels[0],secondCountry=r.labels[1];
  if(!paired.length){
   if(!r.rows.some(row=>row.slice(1).some(valid)))return unavailable(r);
+  if(r.rows.length===1){
+   const [year,...values]=r.rows[0],missing=r.labels.filter((_,i)=>!valid(values[i]));
+   r.head=`${year} 年缺少${missing.join('、')}的${x.label}，无法比较。`;
+   r.message=r.labels.flatMap((label,i)=>valid(values[i])?[label+'为 '+amount(values[i],x.unit)]:[]).join('，')+'。';
+   return r;
+  }
   r.head='没有可直接比较的共同年份。';r.message='图中保留各自有记录的年份。';return r;
  }
  if(paired.length<r.rows.length)r.note.push(`${r.rows.length-paired.length} 年记录不全，比较时仅使用共同年份。`);
@@ -268,9 +282,16 @@ function worldReport(a,o,data){
     `${f[0]}–${l[0]} 年，${firstCountry}的${x.label}从 ${amount(f[1],x.unit)} 变为 ${amount(l[1],x.unit)}。`;
   r.message=paired.length>1?`前后${delta(f[1],l[1],x.unit)}，共 ${paired.length} 个有效年份。`:'';
  }else if(countries.length===2){
-  const va=Math.abs(f[1]-f[2]),vb=Math.abs(l[1]-l[2]);
-  r.head=paired.length>1?gapSentence(f[0],l[0],va,vb,x.unit):`${f[0]} 年，两地相差 ${amount(vb,deltaUnit(x.unit))}。`;
-  r.message=`${l[0]} 年，${firstCountry}为 ${amount(l[1],x.unit)}，${secondCountry}为 ${amount(l[2],x.unit)}。`;
+  const diff=l[1]-l[2],abs=Math.abs(diff),du=deltaUnit(x.unit);
+  const magnitude=amount(abs,du,abs&&abs<.005?6:2);
+  const [high,low]=diff>=0?r.labels:[secondCountry,firstCountry];
+  const comparison=diff?`${high}比${low}高 ${magnitude}`:'两地相同';
+  const formula=`${firstCountry} − ${secondCountry} = ${diff>0?'+':diff<0?'−':''}${magnitude}`;
+  r.comparison={year:l[0],diff,formula,unit:du.trim()};
+  r.head=paired.length>1?gapSentence(f[0],l[0],Math.abs(f[1]-f[2]),abs,x.unit):`${l[0]} 年，${comparison}。`;
+  const digits=['%','‰'].includes(x.unit)?4:2;
+  r.message=`${l[0]} 年，${firstCountry}为 ${amount(l[1],x.unit,digits)}，${secondCountry}为 ${amount(l[2],x.unit,digits)}。${formula}。`;
+  r.foot+=' 差值用未舍入的原值计算。';
  }else{
   const ranking=l.slice(1).map((n,i)=>[n,r.labels[i]]).sort((a,b)=>b[0]-a[0]);
   r.head=`${l[0]} 年，${ranking[0][1]}的${x.label}最高，为 ${amount(ranking[0][0],x.unit)}。`;

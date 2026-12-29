@@ -54,7 +54,7 @@ def vocabulary():
             identities.setdefault(key(name), []).append(sid)
     # A rare phrase in a source name or description can rescue an unseen
     # topic without treating common words or the whole question as a match.
-    descriptions = [(s["id"],norm(s["name"]+" "+s.get("scope",""))) for s in db["sources"]]
+    descriptions = [(s["id"],norm(s["name"]+" "+positive(s.get("scope","")))) for s in db["sources"]]
     return topics, identities, tags, descriptions
 
 
@@ -73,6 +73,152 @@ def resolve(name):
             if re.fullmatch(r"[a-z][a-z0-9-]{2,16}",alias) and len(set(ids))==1:
                 return [ids[0]]
     return []
+
+
+def policy():
+    return dataset()["routing"]["constraints"]
+
+
+def positive(text):
+    return re.sub(policy()["negative"]," ",text,flags=re.I)
+
+
+@lru_cache(maxsize=1)
+def source_names():
+    aliases=dataset()["routing"]["aliases"]
+    return sorted({norm(w) for w in policy()["families"]}|{norm(w) for s in dataset()["sources"] for w in
+                   [s["name"],s.get("full",""),*aliases.get(s["id"],[])] if len(norm(w))>=2},key=lambda w:-len(w))
+
+
+@lru_cache(maxsize=1)
+def source_index():
+    return {s["id"]:s for s in dataset()["sources"]}
+
+
+def named_source(value):
+    text=norm(value)
+    for name,pattern in policy()["external"].items():
+        if m:=re.search(pattern,text,re.I):
+            return [],name,text[m.end():]
+    for name in source_names():
+        if text.startswith(name) and not (re.search("[a-z0-9]$",name) and re.match("[a-z0-9]",text[len(name):])):
+            family=next((ids for w,ids in policy()["families"].items() if norm(w)==name),None)
+            return family or resolve(name),"",text[len(name):]
+    if m:=re.match(policy()["agency"],text,re.I):
+        return [],m[0],text[m.end():]
+    if m:=re.match(policy()["sourcePrefix"],text,re.I):
+        return named_source(text[m.end():])
+    if m:=re.match(r"^([a-z][a-z0-9-]{2,14})(?=\s*(?:数据库|数据中心|档案库|原始库|站点档案|官方|发布|提供))",text,re.I):
+        return [],m[1].upper(),text[m.end():]
+    return [],"",""
+
+
+def parent_sources(name):
+    direct=resolve(name)
+    if direct:
+        return direct
+    ids,_,rest=named_source(name)
+    if ids and re.search("表|数据库|数据集|子库|数据|dataset|database",rest,re.I):
+        return [sid for sid in ids if source_index()[sid]["kind"]=="馆藏"]
+    return []
+
+
+def requested_product(query):
+    """A named catalog is a separate namespace, even outside the local registry."""
+    import unicodedata
+    p=policy()
+    raw=re.split(p["fallback"],unicodedata.normalize("NFKC",query),maxsplit=1,flags=re.I)[0]
+    if "namedRequest" not in p or match(p["multipleProducts"],raw):
+        return ""
+    items=[]
+    for m in re.finditer(p["namedRequest"],raw,re.I):
+        name=m[2].strip()
+        if (re.search(r'(?:不|别|不可|禁止|排除|允许|可以|是否|任选|比如|优先|例如|尝试|资料|利|采|查|应)$',raw[:m.start()])
+                or re.match(r'\s*(?:[、/]|或|和|与|以及|之[间中]|比如|例如|对比|为例)',raw[m.end():])
+                or match(p["unqualifiedProduct"],name)):
+            continue
+        ids,outside,_=named_source(name)
+        if ids or (outside and outside!=norm(name).split()[0].upper()):
+            continue
+        if not m[1] and not re.search(r'[a-z][a-z\d-]{2,}',name,re.I) and not re.search(
+                '(?:大学|研究[院所]|机构|中心|委员会|学会|学院|统计局|档案馆|博物馆|图书馆).{2,}',name):
+            continue
+        if resolve(name) or re.search(r' (?:and|or) |结合|并用|和|以及|整理|检索|查找|调查研究',name,re.I):
+            continue
+        if name not in items:
+            items.append(name)
+    return items[0] if len(items)==1 else ""
+
+
+def restrictions(query):
+    p=policy()
+    text=norm(query)
+    main=re.split(p["fallback"],text,maxsplit=1,flags=re.I)[0]
+    result={}
+    for name in ("include","exclude"):
+        ids,other=[],[]
+        for m in re.finditer(p[name],main,re.I):
+            if name=="include" and re.search("不$|并非$",main[:m.start()]):
+                continue
+            rest=main[m.end():]
+            for _ in range(6):
+                found,outside,tail=named_source(rest)
+                ids.extend(found)
+                if name=="include" and outside:
+                    other.append(outside)
+                sep=re.match(p["alternate"],tail,re.I)
+                if not sep:
+                    break
+                rest=tail[sep.end():]
+        if ids or other:
+            result[name]=list(dict.fromkeys(ids))
+        if other:
+            result["outside"]=list(dict.fromkeys(other))
+    if "include" not in result:
+        product=requested_product(query)
+        if product:
+            result.update(include=[],outside=[product])
+    if re.search(r'取消(?:数据)?来源限制|来源不限|不限(?:制)?(?:数据库|来源)|不再限定(?:来源|数据库)|其他库也可以|改用其他库|允许更换来源|也可用其他来源',text):
+        for key in ('include','outside','exclude'):
+            result.pop(key,None)
+    campus=match(p["accessCampus"],main) or match(r"厦大\s*(?:csmar|wind|ifind|国泰安|同花顺|万得)",main)
+    if not campus and match(p["accessOnly"],main) and not match("备选|备用|后备|兜底",re.sub("(?:只|仅).{0,8}(?:公开|免登录).*"," ",main)):
+        result["publicOnly"]=True
+    if match("(?:优先|先查|先用|首选).{0,10}(?:学校|校内|校园网|厦大|馆藏)|馆藏优先|(?:厦大|馆藏|校园网).{0,80}(?:万一|备选|取不到|拿不到)",text):
+        result["campus"]=True
+    if match("逐日|日频|日度|每日|每天|按日",main) and match("必须|老师要求|只(?:能|接受|允许)|不能|不得|不准|不允许|硬要求|严格|不可代替",main):
+        result["daily"]=True
+    if match(p["existingOnly"],text):
+        result["existingOnly"]=True
+    if match(p["region"],main):
+        result["region"]=True
+    return result
+
+
+def permitted(sid,limits):
+    if sid in limits.get("exclude",[]) or "include" in limits and sid not in limits["include"]:
+        return False
+    return not limits.get("publicOnly") or source_index()[sid]["kind"]=="公开"
+
+
+def fits(sid,v,context):
+    body=norm(v["name"]+" "+v["measure"])
+    if any(sid in rule["exclude"] and not match(rule.get("unless"),body) and match(rule["match"],body+" "+context if rule.get("scope") else body)
+           for rule in policy()["limits"]):
+        return False
+    scope=source_index()[sid].get("scope","")
+    return not any(len(word)>=2 and word in norm(clause) and word not in norm(positive(scope))
+                   for clause in re.findall(policy()["negative"],scope,re.I)
+                   for word in map(norm,[v["name"],*v.get("terms",[])]))
+
+
+def incompatible_field(v,code,label):
+    return match(policy()["categorical"],norm(v["name"])) and match(policy()["quantity"],code+" "+label)
+
+
+def descriptive(question):
+    text=re.sub("(?:不要|不做|无需|不涉及|不用|不讨论|不检验|不分析|不作)(?:做)?(?:因果|相关性|相关|关系|回归|检验|影响)(?:推断|分析|检验|解释)?","",norm(question))
+    return match(policy()["derived"],text) and not match(policy()["relationship"],text)
 
 
 def distinct(items):
@@ -128,7 +274,7 @@ def is_primary(v, topics):
 def source_allowed(sid, v, context):
     rule = dataset()["routing"]["sourceGuards"].get(sid, {})
     text = norm(v["name"]+" "+v["measure"]+" "+context)
-    return eligible(rule, text, context)
+    return fits(sid,v,context) and eligible(rule, text, context)
 
 
 def columns(f):
@@ -374,7 +520,7 @@ def score(v, topics, context, allowed):
     for name in names:
         if generic(name):
             continue
-        resolved = resolve(name)
+        resolved = parent_sources(name)
         if resolved:
             for sid in resolved:
                 if sid in scores:

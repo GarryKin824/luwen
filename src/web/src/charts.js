@@ -1,8 +1,14 @@
-function axisNumber(x){
- if(Math.abs(x)>=1e12)return fmt(x/1e12,1)+'万亿';
- if(Math.abs(x)>=1e8)return fmt(x/1e8,1)+'亿';
- if(Math.abs(x)>=1e4)return fmt(x/1e4,1)+'万';
- return fmt(x,3);
+function axisNumber(x,ticks=[]){
+ const largest=ticks.reduce((size,n)=>Math.max(size,Math.abs(n)),Math.abs(x));
+ const [base,suffix]=largest>=1e12?[1e12,'万亿']:largest>=1e8?[1e8,'亿']:largest>=1e4?[1e4,'万']:[1,''];
+ const step=ticks.length>1?Math.abs(ticks[1]-ticks[0]):0;
+ // Keep adjacent ticks distinct even if the range is narrow compared with the level.
+ if(!step)return fmt(x/base,base>1?1:3)+suffix;
+ const scaled=step/base;
+ let digits=Math.max(0,Math.ceil(-Math.log10(scaled)));
+ if(Math.abs(scaled*10**digits-Math.round(scaled*10**digits))>1e-7)digits++;
+ if(digits>9)return (+x.toPrecision(10)).toExponential();
+ return fmt(x/base,digits)+suffix;
 }
 function axis(vals,num,zero=false){
  const lo=vals.reduce((a,b)=>Math.min(a,b),Infinity),hi=vals.reduce((a,b)=>Math.max(a,b),-Infinity);
@@ -39,18 +45,18 @@ function chartSVG(r,width){
   });
  }else{
   const ya=axis(scatter?points.map(e=>e[2]):points.flatMap(e=>e.slice(1)).filter(valid),5);
-  const lpad=Math.max(sm?36:42,...ya.ticks.map(v=>axisNumber(v).length*8+13));
+  const lpad=Math.max(sm?36:42,...ya.ticks.map(v=>axisNumber(v,ya.ticks).length*8+13));
   const x0=+points[0][0],x1=+points.at(-1)[0];
   const xa=scatter?axis(points.map(e=>e[1]),sm?3:6):{min:x0,max:x1,ticks:[]};
   const top=14,bottom=H-(scatter?57:34),right=W-(scatter?30:20);
   const x=v=>xa.max===xa.min?(right+lpad)/2:lpad+(v-xa.min)*(right-lpad)/(xa.max-xa.min);
   const y=v=>top+((ya.max-v)/(ya.max-ya.min||1))*(bottom-top);
   for(const v of ya.ticks){
-   content+=line(lpad,y(v),right,y(v),v===0?'#b9cbd5':'#e6ecef')+txt(lpad-10,y(v)+4,axisNumber(v),'end',sm?11:12);
+   content+=line(lpad,y(v),right,y(v),v===0?'#b9cbd5':'#e6ecef')+txt(lpad-10,y(v)+4,axisNumber(v,ya.ticks),'end',sm?11:12);
   }
   if(scatter){
    const every=Math.max(1,Math.ceil(xa.ticks.length/(sm?4:8)));
-   xa.ticks.forEach((v,i)=>{if(i%every===0)content+=txt(x(v),bottom+22,axisNumber(v),'middle',sm?10:12)});
+   xa.ticks.forEach((v,i)=>{if(i%every===0)content+=txt(x(v),bottom+22,axisNumber(v,xa.ticks),'middle',sm?10:12)});
    content+=txt((right+lpad)/2,H-6,r.labels[0]+'（'+r.xUnit+'）','middle',12);
    for(const [k,u,v] of points){
     const a=x(u),b=y(v);

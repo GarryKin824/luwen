@@ -15,17 +15,30 @@ function createSharedTrial(hooks) {
  try{localStorage.removeItem('luwen.trial.mode')}catch{}
  let level=Object.hasOwn(names,get('level'))?get('level'):'off';
  let status=null,session='',stamp=0,loading=null,seq=0,menu,trigger,consent=false,resetTimer;
+ // The preference belongs to this tab. Leave private keys, questions, and files out of storage.
+ let browsing=false;
+ try{browsing=sessionStorage.getItem('luwen.browseOnly')==='yes'}catch{}
+ const displayName=()=>browsing?'只查数据':'共享 · '+names[level];
  const groups=new WeakMap();
  const clock=()=>status?status.now+Math.floor((Date.now()-stamp)/1000):Date.now()/1000;
  const when=at=>{
    if(!Number.isSafeInteger(at)||at<=clock())return '';
-   const date=new Date((at+28800)*1000).toISOString(),now=new Date((clock()+28800)*1000).toISOString();
+   const date=new Date((Math.ceil(at/60)*60+28800)*1000).toISOString(),now=new Date((clock()+28800)*1000).toISOString();
    return (date.slice(0,10)===now.slice(0,10)?'':date.slice(5,10).replace('-','月')+'日 ')+date.slice(11,16);
  };
  const extra=()=>status?.bonus;
  const infinite=()=>extra()?.unlimitedUntil>clock();
  const left=k=>status?.daily?.[k]+(k==='high'?(extra()?.remaining||0):0);
+ const budgetTime=k=>{
+   if(!status)return 0;
+   const until=status.levelRetry?.[k];
+   return Number.isSafeInteger(until)&&until>clock()?until:status.state==='budget'?status.retryAt:0;
+ };
+ const waitingFor=()=>budgetTime(level)||status?.retryAt;
+ const tight=()=>status?.tight??status?.windows?.some(w=>w.remaining<=1);
  function allowance(k){
+   const later=when(budgetTime(k));
+   if(later)return later+' 后再试';
    if(k==='off')return '不设每日次数';
    if(infinite())return '不限个人次数';
    if(!status?.daily)return '—';
@@ -54,16 +67,18 @@ function createSharedTrial(hooks) {
  function state(){
    if(!status)return 'checking';
    if(status.state!=='ready')return status.state;
+   if(budgetTime(level))return 'budget';
    return !infinite()&&left(level)===0?'daily':'ready';
  }
  function brief(){
+   if(browsing)return '不用 AI';
    switch(state()){
     case 'checking':return '查询中';
-    case 'ready':return level==='off'?'可用':infinite()?'不限次':'剩 '+left(level)+' 次';
+    case 'ready':return tight()?'共享余量少':level==='off'?'可用':infinite()?'不限次':'剩 '+left(level)+' 次';
     case 'daily':return '今日已用完';
     case 'rapid':case 'busy':return '繁忙';
     case 'offline':return '连接中断';
-    default:return when(status.retryAt)?when(status.retryAt)+' 恢复':'共享暂停';
+    default:return when(waitingFor())?when(waitingFor())+' 后再试':'共享暂停';
    }
  }
  function problem(code,at){
@@ -72,13 +87,13 @@ function createSharedTrial(hooks) {
    return ({
     daily:'本浏览器今日的'+names[level]+'次数已用完。可改用快速回答，或等到北京时间 0 点。',
     rapid:'请求过于频繁，请稍后再试。',busy:'同时使用的人较多，请稍后再试。',
-    budget:'共享试用暂时达到使用上限。'+pause,exhausted:'服务商可用额度不足。'+pause,
+    budget:'共享试用暂时达到使用上限。'+pause+(level!=='off'&&status?.state==='ready'&&!budgetTime('off')?'也可尝试快速回答。':''),exhausted:'服务商可用额度不足。'+pause,
     paused:'共享试用暂停。'+pause,offline:'暂时连不上共享服务。请刷新状态或使用自己的 Key。',
     large:'这份材料超过共享试用的长度限制，请分段或使用自己的 Key。',
     sensitive:'材料里可能含有密钥，请先移除。',
     length:'思考和正文用满了单次额度。请改用快速回答，或缩小问题范围。',
     empty:'模型没有返回正文。请切换到快速回答后重试。',
-    incomplete:'模型没有完整返回，请稍后重试。',format:'模型未给出可用的研究结果，请重试。',
+    incomplete:'模型没有完整返回，请稍后重试。',format:'这次返回的内容不完整，无法整理成方案。',
     expired:'本轮研究已结束，请重新提问。',duplicate:'这一步已经完成，请查看已有结果。',
     session:'试用状态已过期，请刷新后重试。',invalid:'无法识别本次研究请求，请刷新页面后重试。',
     rejected:'模型未接受这份材料，请缩短要求后再试。',timeout:'模型响应超时，请改用快速回答或稍后再试。',
@@ -94,7 +109,7 @@ function createSharedTrial(hooks) {
    if(!valid(s))return;
    status=s;stamp=Date.now();paint();
    clearTimeout(resetTimer);
-   const next=[s.dayReset,s.retryAt,s.bonus?.unlimitedUntil,s.bonus?.dailyUntil,s.bonus?.nextExpiry].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
+   const next=[s.dayReset,s.retryAt,...Object.values(s.levelRetry||{}),s.bonus?.unlimitedUntil,s.bonus?.dailyUntil,s.bonus?.nextExpiry].filter(t=>Number.isSafeInteger(t)&&t>s.now).sort((a,b)=>a-b)[0];
    if(next)resetTimer=setTimeout(()=>{
      if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
    },(next-s.now+1)*1000);
@@ -126,20 +141,22 @@ function createSharedTrial(hooks) {
    return loading;
  }
  function badge(){
-   const text='共享 · '+names[level];
+   const text=displayName();
    return `<button type="button" class="trial-button" data-trial-button aria-label="共享试用、思考程度和个人模型" aria-expanded="false" aria-haspopup="dialog">
-   <span class="trial-light" data-state="${state()}"></span><span data-trial-name>${text}</span><small data-trial-balance>${brief()}</small>${icon('down',14)}</button>`;
+   <span class="trial-light" data-state="${browsing?'ready':state()}"></span><span data-trial-name>${text}</span><small data-trial-balance>${brief()}</small>${icon('down',14)}</button>`;
  }
  function paint(){
    document.querySelectorAll('[data-trial-button]').forEach(el=>{
-    const s=state(),short=brief();
+     const s=browsing?'ready':state(),short=brief();
+     el.toggleAttribute('data-tight',!browsing&&s==='ready'&&!!tight());
     el.querySelector('.trial-light').dataset.state=s;
     el.querySelector('[data-trial-balance]').textContent=short;
-    el.querySelector('[data-trial-name]').textContent='共享 · '+names[level];
-    el.title='共享试用 · '+full[level]+' · '+short;
+     el.querySelector('[data-trial-name]').textContent=displayName();
+     el.title=browsing?'只查数据，不调用 AI':'共享试用 · '+full[level]+' · '+short;
     el.setAttribute('aria-label',el.title+'，查看额度和切换模型');
    });
-   if(menu)render();
+    if(state()==='ready'||browsing)hooks.restored?.();
+    if(menu)render();
  }
  function close(focus=false){
    if(!menu)return;
@@ -163,21 +180,29 @@ function createSharedTrial(hooks) {
    const focus=menu.contains(document.activeElement)?document.activeElement.dataset.choice:null;
    menu.innerHTML=`<div class="trial-head"><strong>共享试用</strong><button type="button" data-choice="refresh">${icon('restore',15)}刷新</button></div>
     <p class="trial-muted trial-model"><a href="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/" target="_blank" rel="noopener noreferrer" aria-label="DeepSeek V4.1 Flash 1214 官方模型说明">DeepSeek V4.1 Flash 1214</a></p>
-    ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${k===level}">
+     ${Object.keys(names).map(k=>`<button type="button" class="trial-row" data-choice="${k}" aria-pressed="${!browsing&&k===level}">
       <span>${full[k]}</span><span>${allowance(k)}</span>${k===level?icon('check',15):'<i></i>'}</button>`).join('')}
     ${credits()}<p class="trial-muted">每日次数 0 点重置（北京时间）</p>
     ${!infinite()&&status?.daily&&left('high')===0&&extra()?.earned<extra()?.cap?'<button class="trial-get" data-choice="reward">反馈使用体验，领 1 次深度思考 →</button>':''}
-    ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,status?.retryAt)}</p>`:''}
-    <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button><button type="button" data-choice="redeem">使用激活码</button></div>`;
+    ${note==='checking'?'<p class="trial-muted">正在查询…</p>':block||note==='daily'?`<p class="trial-alert" role="status">${problem(note,waitingFor())}</p>`:tight()?'<p class="trial-alert" role="status">全站共享余量较少，长任务可能需要等待。</p>':''}
+     <button type="button" class="trial-browse" data-choice="browse" aria-pressed="${browsing}">${icon('books',15)} 只查数据，不调用 AI${browsing?icon('check',15):''}</button>
+     <div class="trial-foot"><button type="button" data-choice="personal">使用自己的 API Key ${icon('right',14)}</button><button type="button" data-choice="redeem">使用激活码</button></div>`;
    const batches=menu.querySelector('.trial-batches');
    if(batches)batches.ontoggle=position;
    if(focus)menu.querySelector('[data-choice="'+focus+'"]')?.focus({preventScroll:true});
    position();
  }
  function choose(value){
-   if(!Object.hasOwn(names,value))return;
+    if(value!=='browse'&&!Object.hasOwn(names,value))return;
    if(hooks.locked()){toast('请先完成或停止当前研究。');return}
-   level=value;put('level',level);
+    browsing=value==='browse';
+    if(browsing){
+      consent=false;
+      try{sessionStorage.removeItem('luwen.trial.consented');sessionStorage.setItem('luwen.browseOnly','yes')}catch{}
+    }else{
+      try{sessionStorage.removeItem('luwen.browseOnly')}catch{}
+      level=value;put('level',level);
+    }
    close();hooks.changed();paint();
    refresh();
  }
@@ -217,9 +242,17 @@ function createSharedTrial(hooks) {
  document.addEventListener('visibilitychange',()=>{
    if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh();
  });
- function confirmShared(signal){
+ function hasConsent(){
   try{if(sessionStorage.getItem('luwen.trial.consented')==='v1')consent=true}catch{}
-  if(consent)return Promise.resolve();
+  return consent;
+ }
+ function grant(){
+  consent=true;
+  try{sessionStorage.setItem('luwen.trial.consented','v1')}catch{}
+ }
+ function confirmShared(signal){
+  if(signal.aborted||browsing)return Promise.reject(Error('已取消，未发送研究材料。'));
+  if(hasConsent())return Promise.resolve();
   return new Promise((resolve,reject)=>{
    const d=document.createElement('dialog');
    d.className='trial-disclosure';d.setAttribute('aria-labelledby','trial-confirm-title');
@@ -234,8 +267,7 @@ function createSharedTrial(hooks) {
    d.onclose=()=>{
     signal.removeEventListener('abort',cancel);d.remove();
     if(d.returnValue!=='ok'||signal.aborted){reject(Error('已取消，未发送研究材料。'));return}
-    consent=true;
-    try{sessionStorage.setItem('luwen.trial.consented','v1')}catch{}
+    grant();
     resolve();
    };
    signal.addEventListener('abort',cancel,{once:true});
@@ -283,7 +315,7 @@ function createSharedTrial(hooks) {
      const err=await r.json().catch(()=>({error:'offline'}));
      if(err.status)accept(err.status);
      if(err.error==='budget'&&err.status&&Number.isSafeInteger(err.retryAt)){
-      accept({...err.status,state:'budget',retryAt:err.retryAt});
+      accept({...err.status,tight:true,levelRetry:{...err.status.levelRetry,[depth]:err.retryAt}});
      }
      if(err.error==='session'){
        session='';
@@ -293,7 +325,10 @@ function createSharedTrial(hooks) {
         if(session)return call(job,stage,input,signal,depth,false);
        }
      }
-     throw Error(problem(err.error,err.retryAt));
+     const failure=Error(problem(err.error,err.retryAt));
+     // Only a reservation explicitly rejected before generation is retryable.
+     if(r.status===429&&err.error==='budget'&&Number.isSafeInteger(err.retryAt))failure.waitForBudget=err.retryAt;
+     throw failure;
     }
     if(!r.body)throw Error(problem('incomplete'));
     const reader=r.body.getReader(),decoder=new TextDecoder();
@@ -327,6 +362,32 @@ function createSharedTrial(hooks) {
     throw e;
    }finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
  }
+ async function waitForQuota(at,signal,identity){
+   const seconds=at-clock();
+   if(!Number.isSafeInteger(seconds)||seconds<1||seconds>90||signal.aborted||document.hidden)return false;
+   const statusLine=document.querySelector('#pv-progress,#modelProgress,#rv-progress [role=status]');
+   if(!statusLine||!statusLine.getClientRects().length)return false;
+   const original=statusLine.textContent;
+   await new Promise((resolve,reject)=>{
+     let timer;
+     const end=()=>{
+       signal.removeEventListener('abort',abort);clearTimeout(timer);
+       if(statusLine.isConnected)statusLine.textContent=original;
+     };
+     const abort=()=>{end();reject(Error('已停止本次请求。'))};
+     const update=()=>{
+       if(signal.aborted||hooks.identity()!==identity){abort();return}
+       const left=at-clock();
+       if(left<=0){end();resolve();return}
+       if(statusLine.isConnected)statusLine.textContent='共享余量不足，约 '+left+' 秒后继续核对。';
+       timer=setTimeout(update,1000);
+     };
+     signal.addEventListener('abort',abort,{once:true});update();
+   });
+   await refresh(true);
+   if(signal.aborted||identity!==hooks.identity())throw Error('已停止本次请求。');
+   return !!session&&status?.state==='ready'&&!document.hidden;
+ }
  function start(signal,scope){
    const depth=level,identity=hooks.identity();
    let record=scope&&groups.get(scope);
@@ -344,7 +405,11 @@ function createSharedTrial(hooks) {
     }
     await refresh();
     if(!session)throw Error(problem(status?.state||'offline',status?.retryAt));
+    let waited=false;
+    if(record.sent.size&&['ready','budget'].includes(status?.state)&&budgetTime(depth))
+      waited=await waitForQuota(budgetTime(depth),signal,identity);
     if(status?.state!=='ready')throw Error(problem(status.state,status.retryAt));
+    if(budgetTime(depth))throw Error(problem('budget',budgetTime(depth)));
     if(!record.sent.size&&!infinite()&&left(depth)===0){
      await refresh(true);
      if(!session||status?.state!=='ready')throw Error(problem(status?.state||'offline',status?.retryAt));
@@ -352,7 +417,13 @@ function createSharedTrial(hooks) {
     }
     await confirmShared(signal);
     if(signal.aborted||identity!==hooks.identity())throw Error('本次研究已停止或模型已切换。');
-    const text=await call(record.id,stage,input,signal,depth);
+    let text;
+    try{text=await call(record.id,stage,input,signal,depth)}
+    catch(e){
+      if(waited||!record.sent.size||!e?.waitForBudget)throw e;
+      if(!await waitForQuota(e.waitForBudget,signal,identity)||budgetTime(depth))throw e;
+      text=await call(record.id,stage,input,signal,depth);
+    }
     record.sent.add(stage);
     return text;
    };
@@ -383,6 +454,7 @@ function createSharedTrial(hooks) {
      if(!document.hidden&&document.querySelector('[data-trial-button]'))refresh(true);
    }
  });
- return {badge,close,start,refresh,choose,perks:{submit,extra,refresh:()=>refresh(true),available:()=>status?.daily?left('high'):null},
+ return {badge,close,start,refresh,choose,browsing:()=>browsing,hasConsent,grant,confirmShared,
+         perks:{submit,extra,refresh:()=>refresh(true),available:()=>status?.daily?left('high'):null},
          label:()=> '共享试用 · OpenDesign · DeepSeek V4.1 Flash · '+names[level]};
 }

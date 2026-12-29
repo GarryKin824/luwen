@@ -141,14 +141,14 @@ def campus(resources,days,today=None):
     if not isinstance(resources,list) or len(resources)>4 or len(set(resources))!=len(resources):
         raise ValueError('可选 1 到 4 个不同的馆藏入口。')
     from datetime import date,timedelta
-    from atlas_data import compact_source,records
+    from atlas_data import dataset
     today=today or date.today()
     due=(today+timedelta(days=days-1)).isoformat()
-    data={r['id']:r for r in records('catalog')}
+    data={r['id']:r for r in dataset()['sources'] if r['kind']=='馆藏'}
     out=[]
     for key in resources:
         if key not in data:raise ValueError('请选用馆方目录中的编号。')
-        s=compact_source(data[key]);until=s.get('until','')
+        s=data[key];until=s.get('until','')
         access='listed' if s['status']!='试用' else ('unknown' if not until else
                 'expired' if until<today.isoformat() else 'early' if until<due else 'same_day' if until==due else 'through')
         out.append(dict(id=key,name=s['name'],url=s['url'],status=s['status'],until=until,due=due,access=access,
@@ -325,7 +325,8 @@ def cli():
         if review:
             _, data = _config(review, course_review.MAX_INPUT_BYTES)
             if (not {'brief', 'draft'} <= data.keys()
-                    or set(data) - {'brief', 'draft', 'mode', 'members', 'days', 'minutes', 'review_json', 'direction'}):
+                    or set(data) - {'brief', 'draft', 'mode', 'members', 'days', 'minutes', 'review_json',
+                                    'direction', 'verification_stop'}):
                 raise ValueError('请按 luwen_course_review 参数提供作业说明和首稿。')
             print(json.dumps(course_review.review(**data), ensure_ascii=False, indent=2))
             return

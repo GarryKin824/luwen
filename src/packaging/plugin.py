@@ -7,7 +7,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skill"
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 
 
 def emit(path, document):

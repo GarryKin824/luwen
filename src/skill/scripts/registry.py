@@ -11,7 +11,7 @@ import re
 
 import retrieval as meta
 from probe import snapshot
-from sourcing import norm, match, key, resolve
+from sourcing import norm, match, key, resolve, incompatible_field, restrictions, permitted, contains
 
 
 @lru_cache(maxsize=1)
@@ -196,6 +196,8 @@ def collect(v,context,years=(),support=None):
         sid=item["source"]
         if item["score"]==100 and item["kind"]!="index" or not item["label"]:
             continue
+        if incompatible_field(v,item["code"],item["label"]) or item["kind"]!="index" and item["score"]<90:
+            continue
         value=item["score"]
         if item["kind"]=="index" and regional and match("分地区|各地区|各省|省级|regional|NUTS",item["label"]):
             value+=14
@@ -227,6 +229,7 @@ def collect(v,context,years=(),support=None):
             if k in lookup and len(k)>=3 and not generic(k) and not k.isdigit() and meta.kind(lookup[k][1])!="index":
                 if position or focus or subject or exact:
                     fields.append(lookup[k][0])
+        fields=[c for c in fields if not incompatible_field(v,c,lookup[norm(c)][2])]
         strong=[c for c in fields if not generic(c)]
         # Do not transfer supplied column names from one candidate to another.
         if not (position or title or strong or hit and (focus or subject) or (shared or bind and subject) and fields):
@@ -256,6 +259,7 @@ def collect(v,context,years=(),support=None):
             if title_hit and not meta.tokens(title_hit[0]) and not bind:
                 semantic=[]
         fields=expand_fields(list(dict.fromkeys(semantic+fields))[:8],t,lookup)
+        fields=[c for c in fields if not incompatible_field(v,c,lookup[norm(c)][2])]
         if not fields and not position and not hit:
             continue
         if fields and all(generic(c) for c in fields) and not bind and not title and not position:
@@ -334,15 +338,22 @@ def search(query,source=None,limit=16):
     term=norm(query.strip())
     if not term:
         raise ValueError("请输入原始字段或指标名。")
-    hits=meta.lookup_terms([term],{source} if source else None,limit=limit)
+    from discovery import parse_query
+    years=parse_query(term)
+    eligible={k for k,(t,_,_) in index().items() if (not source or source==k) and admissible(t,term,years)}
+    if not eligible:
+        return []
+    hits=meta.lookup_terms([term],eligible,years,limit=limit)
+    def includes(text):
+        return contains(text,term) if re.fullmatch('[a-z]{2,5}',term) else term in text
     used={(r["source"],r["code"]) for r in hits}
     for sid,(t,lookup,_) in index().items():
-        if source and source!=sid:
+        if sid not in eligible:
             continue
         if len(hits)>=limit:
             break
         for k,(c,b,title) in lookup.items():
-            if (sid,c) not in used and (term in k or term in norm(title)):
+            if (sid,c) not in used and (includes(k) or includes(norm(title))):
                 hits.append(dict(source=sid,table=t["title"],code=c,book=b,label=title,
                                  proof=meta.link(b,c),kind=meta.kind(b),score=0))
                 if len(hits)>=limit:
@@ -353,7 +364,9 @@ def search(query,source=None,limit=16):
 def suggest(query,years=(),allow=lambda _:True):
     """Compact publisher vocabulary for the design stage. No proposed answer."""
     selected=[]
-    eligible={k for k,(t,_,_) in index().items() if allow(k) and admissible(t,query,years)}
+    limits=restrictions(query)
+    eligible={k for k,(t,_,_) in index().items() if allow(k) and permitted(k,limits)
+              and allowed(k,dict(name=query,measure=''),query,years)}
     matches=meta.lookup_terms([query],eligible,years,36)
     for sid,(t,lookup,_) in index().items():
         if sid not in eligible:
@@ -374,6 +387,14 @@ def suggest(query,years=(),allow=lambda _:True):
             title=meta.routing()["books"][b].get("translations",{}).get(code) or label
             choices.append(code+(" "+title[:50] if title else ""))
         selected.append((len(choices)+3*int(direct),[sid,t["title"],t["join"],choices]))
+    from discovery import index as sources
+    for sid,src in sources().items():
+        if src["kind"]!="馆藏" or not allow(sid) or not permitted(sid,limits):
+            continue
+        if not any(len(name)>=2 and contains(norm(query),norm(name)) for name in meta.routing()["aliases"].get(sid,[])):
+            continue
+        notes=[src.get("requirement",{}).get("text"),*(n[0] for n in src.get("notes",[])),"具体表名、字段和个人导出权限待核。"]
+        selected.append((20,[sid,src["name"],src["status"],list(filter(None,notes))]))
     return [v for _,v in sorted(selected,key=lambda a:-a[0])[:6]]
 
 

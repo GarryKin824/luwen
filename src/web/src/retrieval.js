@@ -17,10 +17,13 @@ const metadataSearch=(()=>{
   }
   return set;
  }
- function dimensions(v){
+ function dimensions(v,context=''){
   const detect=(type,text)=>Object.entries(p[type+'Words']).find(([,rx])=>new RegExp(rx,'i').test(text))?.[0]||'';
   const raw=[v.name,...(v.terms||[])].join(' ');
-  return [v.level||detect('unit',raw)||detect('unit',v.measure),v.frequency||detect('frequency',raw)||detect('frequency',v.measure)];
+  const local=detect('unit',raw)||detect('unit',v.measure);
+  const region=new RegExp(p.unitWords.region,'i').test(context);
+  return [local==='region'||region&&(!v.level||v.level==='country')?'region':v.level||local,
+   v.frequency||detect('frequency',raw)||detect('frequency',v.measure)];
  }
  function compatible(t,[level,frequency]){
   if(p.exclusions[t.level]?.includes(level))return false;

@@ -13,7 +13,7 @@ const courseSheet = (() => {
   const ENCODING = "请提供合法的 UTF-8 文本表格。";
   const JSON_ERR = "JSON 需为扁平对象数组。各行键名应一致且不重复，值不能嵌套。";
   const XLS_ERR = "请使用完整、未加密的普通 XLSX 文件，或转为 UTF-8 CSV。";
-  const XLS_LIMIT = "工作簿过大，请另存为只含相关列的小表。";
+  const XLS_LIMIT = "工作簿过大（展开后单个 XML 限 16 MiB，合计 24 MiB）。请在原表筛选目标年份和对象，连表头另存为 CSV 或小工作簿。";
   const SHEET_ERR = "请从文件的可见工作表中选择。";
   const CSV_ERR = "分隔符或双引号格式错误，请检查 CSV/TSV。";
   const SIZE_ERR = "请提供本地 CSV、TSV、JSON 或 XLSX 文件，大小不超过 8 MB。";
@@ -21,7 +21,8 @@ const courseSheet = (() => {
     "文件有多个工作表，默认读取首个可见表，请确认所选工作表。",
     "公式、错误值或无效日期按缺失处理，未读取计算结果或访问链接。",
     "按原值读取，纯零占位格式保留补零，识别出的日期转为标准日期文本。请核对日期与百分比口径。",
-    "未读取隐藏的工作表。"
+    "未读取隐藏的工作表。",
+    "已去除表头首尾空格，数据值保持原样。"
   ];
   const MISSING = new Set(['', 'na', 'n/a', 'nan', 'null', '#n/a', '缺失', '…', '...', '—', '--', '.']);
   const NUMBER = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
@@ -107,13 +108,62 @@ const courseSheet = (() => {
     headers(columns);
     return {fields:match(columns,fields,[],true).result};
   }
+  // Closed sets are supplied by the student, never guessed from the file.
+  // Mixed-radix coordinates let the UI locate missing targets without putting
+  // cell contents or requested values in a persisted report.
+  function targetScope(columns,targets=[],year='',start=null,end=null) {
+    if(!Array.isArray(targets)||targets.length>4)fail('最多指定 4 个目标列。');
+    if(!targets.length)return null;
+    const axes=targets.slice();
+    if(year&&start!=null){
+      if(!Number.isInteger(start)||!Number.isInteger(end)||start<1000||end>9999||end<start)fail('请检查目标年份。');
+      axes.push({column:year,values:Array.from({length:end-start+1},(_,i)=>String(start+i))});
+    }
+    let size=1;
+    const names=[],seen=new Set(),passed=new Set();
+    const dimensions=axes.map((axis,i)=>{
+      const column=axis?.column,values=axis?.values,j=columns.indexOf(column);
+      if(j<0||names.includes(column)||!Array.isArray(values)||!values.length||values.length>(i<targets.length?200:4096))
+        fail('每个目标列仅选一次，每列填写 1 至 200 个目标值。起止年份会自动参与组合。');
+      const index=new Map();
+      values.forEach((v,k)=>{
+        if(!text(v,200)||BAD_HEAD.test(v)||v!==v.trim()||MISSING.has(v.toLowerCase())||index.has(v))
+          fail('请逐项填写不重复的目标值，不要使用空白、缺失码或隐藏字符。');
+        index.set(v,k);
+      });
+      if((size*=index.size)>4096)fail('目标组合超过 4096 个，请缩小年份或分类范围。');
+      names.push(column);
+      return {j,index};
+    });
+    function locate(row){
+      let id=0;
+      for(const {j,index} of dimensions){
+        const n=index.get(row[j].trim());
+        if(n===undefined)return -1;
+        id=id*index.size+n;
+      }
+      return id;
+    }
+    return {
+      accept(row){const n=locate(row);if(n<0)return false;seen.add(n);return true},
+      pass(row){const n=locate(row);if(n>=0)passed.add(n)},
+      summary(ready){
+        const missing=[],incomplete=[];
+        for(let i=0;i<size;i++){
+          if(!seen.has(i)){if(missing.length<24)missing.push(i)}
+          else if(ready&&!passed.has(i)&&incomplete.length<24)incomplete.push(i);
+        }
+        return {columns:names,expected:size,observed:seen.size,complete:ready?passed.size:null,missing,incomplete};
+      }
+    };
+  }
   function inspect(table, fields, options={}) {
     if (!record(table)) fail(HEADERS);
     const {columns,rows} = table;
     headers(columns);
     if (!Array.isArray(rows) || !rows.length) fail(EMPTY);
     checkSize(rows.length, columns.length);
-    const opts = options ?? {}, allowed = ['mapping','keys','numeric','year','start','end','minimum'];
+    const opts = options ?? {}, allowed = ['mapping','keys','numeric','year','start','end','minimum','targets','groups','includeNotes'];
     if (!record(opts) || Object.keys(opts).some(k => !allowed.includes(k))) fail('表格核验选项无效。');
     const {mapping=[], keys=[], numeric=[], start=null, end=null, minimum=0} = opts, year = opts.year ?? '';
     for (const [selection,limit] of [[keys,4],[numeric,160]]) {
@@ -124,6 +174,16 @@ const courseSheet = (() => {
     if ((start !== null || end !== null) && (!year || !Number.isInteger(start) || !Number.isInteger(end) ||
         start < 1000 || start > end || end > 9999)) fail('请选择年份列并同时填写有序的四位起止年份。');
     if (!Number.isInteger(minimum) || minimum<0 || minimum>9999999) fail('最低记录数应为 0 至 9999999 的整数。');
+    if(Object.hasOwn(opts,'groups')||Object.hasOwn(opts,'includeNotes')){
+      const {groups=[],includeNotes=false,...rest}=opts;
+      const selected=selectedRows(table,groups,includeNotes);
+      if(groups.some(n=>numeric.includes(columns[n-1])))fail('纵向合并仅可用于分组标识。请取消数值列的合并选项。');
+      const report=inspect(selected,fields,rest);
+      const count=(table.merges?.length||0)-(selected.merges?.length||0);
+      if(count)report.warnings.push('已按确认的分组标识核对 '+count+' 个合并区域。');
+      return report;
+    }
+    const scope=targetScope(columns,opts.targets,year,start,end);
     const {result, assigned} = match(columns, fields, mapping);
     for (const entry of result) Object.assign(entry,{valid:0,missing:0,numeric:0});
     if (numeric.some(k => !assigned.has(k))) fail('数值检查只能选已对应的实际字段。');
@@ -140,8 +200,9 @@ const courseSheet = (() => {
         if (!/^[1-9][0-9]{3}$/.test(raw)) { ++invalidYears; continue; }
         y = Number(raw);
         if (start !== null && (y<start || y>end)) { ++outside; continue; }
-        years.add(y);
       }
+      if(scope&&!scope.accept(row)){++outside;continue}
+      if(year)years.add(y);
       ++scopedRows;
       let goodRow = ready;
       for (const [pos,entry,needNumber] of checks) {
@@ -166,14 +227,17 @@ const courseSheet = (() => {
         }
         const key = JSON.stringify(parts);
         counts.set(key, (counts.get(key)||0) + 1);
-        if (goodRow) good.set(key,y);
+        if (goodRow) good.set(key,scope?{row,y}:y);
       }
     }
     // Exclude every row with an ambiguous key, even if just one duplicate is complete.
     const unique = keys.length ? Array.from(counts.values()).filter(n => n===1).length : null;
     const duplicateKeys = keys.length ? counts.size - unique : null;
     const eligible = [];
-    for (const [key,y] of good) if (counts.get(key)===1) eligible.push(y);
+    for (const [key,item] of good) if (counts.get(key)===1) {
+      if(scope)scope.pass(item.row);
+      eligible.push(scope?item.y:item);
+    }
     const complete = ready && keys.length ? eligible.length : null;
     const lo = years.size ? Math.min(...years) : null, hi = years.size ? Math.max(...years) : null;
     const span = [], first = start ?? lo, last = end ?? hi;
@@ -196,6 +260,11 @@ const courseSheet = (() => {
     if (minimum && complete === null) issues.push('仅凭当前字段或主键，无法判断是否达到最低记录数。');
     else if (minimum && complete<minimum) issues.push('尚未达到可核实的最低记录数。');
     const warnings = Array.isArray(table.warnings) ? table.warnings.filter(w => LOAD_WARNINGS.includes(w)) : [];
+    const coverage=scope?.summary(complete!==null);
+    if(coverage&&coverage.observed<coverage.expected)issues.push('有目标组合未出现。');
+    if(coverage&&coverage.complete!==null&&coverage.complete<coverage.observed)issues.push('部分目标组合缺少完整且唯一的记录。');
+    if(table.notes?.length)warnings.push('已单列 '+table.notes.length+' 行疑似尾注，未计入明细。');
+    if(table.merges?.length)warnings.push('有纵向合并区域，未确认分组的续行保持空白。');
     if (special) warnings.push('已将空白、仅含隐藏字符、NA、N/A、NaN、NULL、#N/A、缺失、…、...、—、-- 和单独的小数点视为空，请核对编码。');
     if (checks.some(([,v,required]) => !required && v.numeric>0 && v.numeric<v.valid)) {
       warnings.push('有列同时含数值和文本，当前按非空计入。需要纯数值时请指定数值列。');
@@ -203,7 +272,7 @@ const courseSheet = (() => {
     return {rows:rows.length, columns:columns.length, fields:result, keys,
       duplicateKeys, badKeys:keys.length ? bad : null, unique, complete, completeRows:ready ? validRows : null,
       minimum, numeric, invalidNumeric, year, start, end, period, missingYears, completeGaps,
-      scopedRows, outside, invalidYears, issues, warnings};
+      scopedRows, outside, invalidYears, issues, warnings,...(coverage?{coverage}:{})};
   }
 
   // The proof reader needs record boundaries, including embedded CR/LF in a
@@ -554,8 +623,85 @@ const courseSheet = (() => {
     }
     return v;
   }
+  // Retain only explicit single-column spans. A formula, error or populated
+  // continuation makes the whole span ineligible, even when it displays blank.
+  function verticalRanges(worksheet,rows,lines,blocked) {
+    const group=child(worksheet,'mergeCells');
+    if(!group)return [];
+    const spans=[],positions=new Map(lines.map((line,i)=>[line,i]));
+    let total=0;
+    for(const cell of children(group,'mergeCell')){
+      const ref=cell.getAttribute('ref')||'';
+      const m=/^([A-Z]{1,3})([1-9]\d{0,6}):([A-Z]{1,3})([1-9]\d{0,6})$/.exec(ref);
+      if(!m||m[1]!==m[3])continue;
+      let col=0;
+      for(const letter of m[1])col=col*26+letter.charCodeAt(0)-64;
+      const from=+m[2],to=+m[4];
+      if(col>MAX_COLS||to<=from||to>1048576)continue;
+      if((total+=to-from)>MAX_CELLS||spans.length>=MAX_ROWS)fail(XLS_LIMIT);
+      spans.push([col-1,from,to]);
+    }
+    spans.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    return spans.filter(([j,first,last],k)=>{
+      if(k&&spans[k-1][0]===j&&spans[k-1][2]>=first)fail(XLS_ERR);
+      const a=positions.get(first),b=positions.get(last);
+      if(a==null||b==null||b-a!==last-first)return false;
+      const value=rows[a][j]?.trim();
+      if(!value||BAD_HEAD.test(value.replace(/[\t\n\r]/g,''))||MISSING.has(value.toLowerCase()))return false;
+      for(let i=a+1;i<=b;i++)if(rows[i][j]||blocked.has(lines[i]*MAX_COLS+j))return false;
+      return true;
+    });
+  }
+  // A blank separator alone never ends a table. Require an explicit note
+  // marker and a sparse text-only tail. Keep original lines for local review.
+  function section(table,lines,ranges=[],margin=0) {
+    const {rows}=table;
+    const marker=/^\s*(?:注(?:释)?|说明|备注|notes?|source|资料来源)\s*[:：]/i;
+    let end=rows.length;
+    for(let i=Math.max(1,rows.length-100);i<rows.length;i++){
+      if(lines[i]===lines[i-1]+1||!marker.test(rows[i][0]))continue;
+      if(rows.slice(i).every(r=>{
+        const cells=r.filter(x=>x.trim());
+        return cells.length>0&&cells.length<=2&&(!r[0].trim()||marker.test(r[0]))&&cells.every(x=>!NUMBER.test(x.trim()));
+      })){end=i;break}
+    }
+    if(end<rows.length){
+      table.notes=rows.slice(end).map((cells,i)=>({line:lines[end+i],cells}));
+      table.rows=rows.slice(0,end);
+    }
+    table.rowNumbers=lines.slice(0,end);
+    const merges=ranges.filter(([j,a,b])=>j>=margin&&j<margin+table.columns.length&&a>=lines[0]&&b<=lines[end-1])
+      .map(([j,a,b])=>[j-margin,a,b]);
+    if(merges.length)table.merges=merges;
+    return table;
+  }
+  function selectedRows(table,groups=[],includeNotes=false) {
+    const {rows,rowNumbers,merges=[],notes=[]}=table;
+    if(!Array.isArray(groups)||groups.length>24||new Set(groups).size!==groups.length||
+       groups.some(n=>!Number.isInteger(n)||!merges.some(([j])=>j+1===n))||typeof includeNotes!=='boolean')
+      fail('请选择带有纵向合并区域的分组列。');
+    if(!groups.length&&!(includeNotes&&notes.length))return table;
+    const out=rows.slice(),pos=groups.length?new Map(rowNumbers.map((n,i)=>[n,i])):null;
+    let units=0;
+    if(groups.length){
+      for(const row of rows)for(const value of row)units+=value.length;
+      for(const note of notes)for(const value of note.cells)units+=value.length;
+    }
+    if(groups.length)for(const [j,first,last] of merges){
+      if(!groups.includes(j+1))continue;
+      const a=pos.get(first),b=pos.get(last),value=rows[a][j];
+      if((units+=value.length*(b-a))>24*MB)fail(XLS_LIMIT);
+      for(let i=a+1;i<=b;i++){
+        if(out[i]===rows[i])out[i]=rows[i].slice();
+        out[i][j]=value;
+      }
+    }
+    if(includeNotes)for(const entry of notes)out.push(entry.cells);
+    return {...table,rows:out,notes:includeNotes?[]:notes,merges:merges.filter(([j])=>!groups.includes(j+1))};
+  }
   function readRows(worksheet,shared,formats,epoch1904,flags,proof) {
     const container=child(worksheet,'sheetData'), rows=[], rowNumbers=[];
+    const blocked=child(worksheet,'mergeCells')?new Set():null;
     if (!container) fail(XLS_ERR);
     let columns=[], rowId=0, units=0, cells=0;
     for (const item of children(container,'row')) {
@@ -580,6 +726,7 @@ const courseSheet = (() => {
         units+=val.length;
         if (units>24*MB) fail(XLS_LIMIT);
         if (!val && !child(c,'v') && !child(c,'is') && !child(c,'f')) continue;
+        if(!val)blocked?.add(r*MAX_COLS+pos-1);
         if (columns.length && pos>columns.length) fail(WIDTH);
         while (row.length<pos-1) row.push('');
         row.push(val);
@@ -595,17 +742,19 @@ const courseSheet = (() => {
         continue;
       }
       if (!columns.length) {
-        columns=row;
-        headers(columns);
+        headers(row);
+        columns=row.map(x=>x.trim());
+        if(row.some((x,i)=>columns[i]!==x))flags.add(4);
       } else {
         checkSize(rows.length+1,columns.length);
         while (row.length<columns.length) row.push('');
-        rows.push(row);
+        rows.push(row);rowNumbers.push(r);
       }
     }
-    if (proof) return {rows,rowNumbers};
+    const merges=verticalRanges(worksheet,rows,rowNumbers,blocked);
+    if (proof) return {rows,rowNumbers,merges};
     if (!columns.length) fail(EMPTY);
-    return pack(columns,rows);
+    return section(pack(columns,rows),rowNumbers,merges);
   }
   function proofTable(columns,rows) {
     headers(columns);
@@ -1140,7 +1289,7 @@ const courseSheet = (() => {
     const raw=decode(bytes);
     return ext==='json' ? flatJSON(raw) : delimited(raw,ext==='tsv' ? '\t' : ',');
   }
-  return {load,preview,inspect,archive,delimited,delimitedRecords,proofTable,proofODS,
+  return {load,preview,inspect,archive,delimited,delimitedRecords,proofTable,proofODS,section,selectedRows,targetScope,
     proofGrid:(bytes,sheet='',route=false)=>xlsx(bytes,sheet,route==='pick'?'pick':route?'route':true)};
 })();
 

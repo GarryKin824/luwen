@@ -191,7 +191,11 @@ def find(query, limit, literal=False):
             'matched_research':[]}
         enriched.append(dict(result, reason=reason, kind=entry['kind'], notices=entry.get('notes',[]), direct=entry.get('direct')))
     if not (discovery.compact(query).isascii() and len(discovery.compact(query))<=4):
-        enriched.extend(cached.values())
+        import sourcing
+        limits=sourcing.restrictions(query)
+        var=dict(name=query,measure="",terms=[])
+        enriched.extend(row for sid,row in cached.items() if sid in sources and
+                        sourcing.permitted(sid,limits) and sourcing.fits(sid,var,query))
     return {'query':query, 'count':len(enriched),'results':enriched[:limit]}
 
 

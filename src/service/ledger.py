@@ -10,6 +10,10 @@ LEASE = 360
 REWARD_MAX = 3
 JOB_TTL = 2 * 3600
 LIMITS = {"off": None, "low": 10, "high": 3}
+# The badge and the reservation must agree about the minimum size of a
+# single request. The actual request also pays for its input, which varies.
+OUTPUT = {'off': 8192, 'low': 16384, 'high': 32768}
+OVERHEAD = 512
 # Token allowances belong to this application. These are NOT provider balances.
 WINDOWS = ((18000, 1200000), (7 * DAY, 6000000))
 CONTINUES = {
@@ -147,14 +151,26 @@ class Ledger:
     def _pause(self, db, now):
         return db.execute('SELECT code,reset FROM pause WHERE id=1 AND until>?', (now,)).fetchone()
 
-    def status(self, uid, min_charge=8192):
+    def status(self, uid, min_charge=OUTPUT['off']+OVERHEAD+1):
         now = int(self.clock())
         with self.transaction() as db:
             pause = self._pause(db, now)
             windows, retry = self._balance(db, now, min_charge)
             state, reset = pause or (('budget', retry) if retry else ('ready', 0))
+            # Don't run more SQL on the normal path. The percentages are
+            # rounded down, so this is a lower bound on the remaining budget.
+            headroom = min(int(info['remaining']) * cap // 100
+                           for info, (_, cap) in zip(windows, self.windows))
+            level_retry = {}
+            for level, ceiling in OUTPUT.items():
+                need = ceiling + OVERHEAD + 1
+                if headroom < need:
+                    at = retry if need == min_charge else self._balance(db, now, need)[1]
+                    if at:
+                        level_retry[level] = at
             daily,limits,bonus,_=self._balance_for_user(db,now,uid)
             return dict(state=state, retryAt=reset, now=now, daily=daily, bonus=bonus,
+                        levelRetry=level_retry, tight=headroom < max(OUTPUT.values())+OVERHEAD,
                         limits=limits, dayReset=today(now) + DAY, windows=windows)
 
     def reserve(self, uid, net, job, level, stage, maximum):

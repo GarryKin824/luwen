@@ -141,7 +141,7 @@ function guide(a,ids=[],include=true){
  if(d.uni||/我国|中国|国内|小学/.test(q))hide.add('student-study');
  if(d.uni)hide.add('rd-pisa');
  const ctx=evidenceContext(q,{question:q,unit:'',variables:[]});
- const available=s=>s&&fieldAllowed(s,ctx)&&sourcing.eligible(DB.routing.sourceGuards[s.id]||{},q,q)&&!hide.has(s.id)&&!expired(s)&&(!S.only||isPublic(s));
+ const available=s=>s&&!hide.has(s.id)&&sourceEligible(s,{name:q,measure:'',terms:[]},ctx,S.only);
  const named=a.named.filter(available);
  const allSources=[...new Set([...ids,...named.map(s=>s.id),...topics.flatMap(t=>t.sources)])].map(id=>sourceMap.get(id)).filter(available);
  const routes=topics.slice(0,7).map(t=>{
@@ -160,7 +160,10 @@ function guide(a,ids=[],include=true){
     const bySource=sourceRecords(evidence).filter(p=>available(sourceMap.get(p.source))&&t.sources.includes(p.source));
     choices=[...new Set([...bySource.map(p=>sourceMap.get(p.source)),...choices])];
     evidence=bySource.length?{...bySource[0],bySource}:null;
-   }else choices=evidence.status!=='gap'&&available(correct)?[correct]:[];
+   }else{
+    choices=evidence.status!=='gap'&&available(correct)?[correct]:[];
+    if(!choices.length&&evidence.status!=='gap')evidence=null;
+   }
   }
   const picked=sourceMap.get(S.selection[t.id]);
   if(available(picked)&&!choices.includes(picked))choices.push(picked);
@@ -189,7 +192,27 @@ function guide(a,ids=[],include=true){
  if(topics.length&&a.range[0]&&a.range[1]&&a.range[0]!==a.range[1]&&topics.some(t=>t.id==='rd-pisa-score')&&!d.uni)d.warning='PISA 2022 是单次调查，不能提供所选区间内逐年追踪的学生记录。';
  if(topics.length&&d.uni&&d.survey&&!d.disqualify.length&&!topics.some(t=>t.id==='ai-use'))d.warning='全国调查中的在校大学生子样本需单独确认，不能直接代表某一所学校。';
  if(a.query.length>260&&named.length){d.title='原文提到 '+named.slice(0,4).map(s=>s.name).join('、')+'。';d.next='下表按文中出现的概念匹配。推荐的其他来源与论文实际使用的来源可能不同。'}
- const localTables=S.exclude.has('xm-book')?[]:cityReferences(q);
+ if(ctx.limits.outside?.length&&!selected.length){
+  d.title='指定来源在当前目录中尚未核实。';
+  d.next='保留 '+ctx.limits.outside.join('、')+'，先查指定原表与对应时段的记录。';
+  d.noMatch=true;refs.length=0;
+ }
+ const rawGrain=materialIndex.grain(q);
+ const fine=rawGrain&&['day','hour','week'].includes(rawGrain);
+ const localTables=S.exclude.has('xm-book')||fine||!sourcing.permitted('xm-book',ctx.limits)?[]:cityReferences(q);
+ if(fine&&/客流|客运|乘客|进站人次|乘车人次/.test(q)&&!selected.length){
+  d.title='还缺符合地区和时段要求的'+materialIndex.grainName[rawGrain]+'客流原表。';
+  d.next='先向运营方核对日期、站点或全网范围、客流统计口径及可下载记录。汇总表不能拆成逐日明细。';
+  refs.length=0;
+ }
+ const scoped=!fine&&!S.exclude.has('xm-book')&&sourcing.permitted('xm-book',ctx.limits)&&
+  materialIndex.lookup(q,{directory:true}).find(row=>row.id==='xm-book'&&row.conflict?.startsWith('仅覆盖厦门'));
+ if(scoped&&d.noMatch){
+  d.title=materialIndex.tableName(scoped);
+  d.next=scoped.conflict;
+  refs.length=0;d.noMatch=false;
+  if(!localTables.some(t=>t.tid===scoped.code))localTables.unshift({tid:scoped.code,title:scoped.title,url:scoped.url});
+ }
  if(localTables.length&&d.noMatch){
   d.title='厦门市统计局有相应的原表。';
   d.next='可打开年鉴核对指标和年份，把需要的表格复制到这里继续比较。';

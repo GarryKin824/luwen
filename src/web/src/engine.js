@@ -18,17 +18,34 @@ function dictRows(items,words){
  return items.map(row=>[row,[...new Set(words(row).map(norm).filter(w=>w.length>1))].sort((a,b)=>b.length-a.length)]);
 }
 const conceptList=dictRows(DB.concepts,t=>[t.label,...t.words]);
-const metricList=dictRows(DB.measures,m=>[m.label,m.original,m.id,...m.words]);
+// Fold only the ratio phrase. An independently requested denominator elsewhere
+// in the question must still be available as its own series.
+const wdiFolds=DB.terms.wdi.fold.map(([p,v])=>[new RegExp(p,'g'),v]);
+const wdiGaps=DB.terms.wdi.gaps.map(([p,v])=>[new RegExp(p),v]);
+const wdiText=s=>wdiFolds.reduce((text,[p,v])=>text.replace(p,v),norm(s));
+function wdiGap(s){
+ const text=wdiText(s);
+ return wdiGaps.find(([p])=>p.test(text))?.[1]||'';
+}
+const wdiRegionText=s=>s.replace(new RegExp(DB.terms.wdi.urbanLabel,'g'),'城镇');
+const metricList=dictRows(DB.measures,m=>[m.label,m.original,m.id,...m.words].map(wdiText));
+function orderedWorldPlaces(loc,q){
+ if(loc.length!==2)return loc;
+ const country=k=>'(?:'+reQuote(countryNames[k])+'|'+k+')';
+ const reverse=new RegExp(country(loc[1])+DB.terms.wdi.minus+country(loc[0]),'i');
+ return reverse.test(wdiText(q))?[loc[1],loc[0]]:loc;
+}
 const countryList=dictRows(Object.keys(countryNames),k=>[countryNames[k],DB.english[k],k,...({
  CHN:['中国大陆','我国','咱们国家','国内','全国','中国人','中国的','中国和','中国与','中国比','china'],
  USA:['美利坚','美国人','美國','united states','usa'],GBR:['英國','united kingdom','britain'],KOR:['南韩','韩国人','南朝鲜','south korea'],JPN:['日本人','日本的'],HKG:['香港'],MAC:['澳门'],WLD:['全球','全世界','全球平均','world'],RUS:['俄国'],DEU:['德国人'],IND:['印度人'],FRA:['法国人']
  }[k]||[])]);
 const sourceInfo=DB.sources.map(s=>{
  const name=norm(s.name),words=[s.name,s.full,s.id,...s.tags].filter(Boolean).map(norm);
- const main=words.join(' '),broad=norm([main,s.subject,s.scope,s.lang,s.status,s.kind].join(' '));
+ const main=words.join(' '),broad=norm([main,s.subject,String(s.scope||'').replace(new RegExp(DB.routing.constraints.negative,'gi'),' '),s.lang,s.status,s.kind].join(' '));
  return {s,name,words,main,broad,broadTokens:tokens(broad),mainTokens:tokens(main)};
 });
 function detect(q,rows,max=8){
+ if(rows===metricList)q=wdiText(q);
  const text=norm(q),tk=tokens(text),all=[];
  for(const [item,words] of rows){
   let found;
@@ -50,7 +67,7 @@ function places(q){
  for(const [re,val] of [[/中美两国|中美(?!洲|国)/g,'中国和美国'],[/中日(?!期|本)/g,'中国和日本'],[/中韩(?!国)/g,'中国和韩国'],[/日韩/g,'日本和韩国'],[/中印/g,'中国和印度'],[/中英(?!文)/g,'中国和英国'],[/美日/g,'美国和日本'],[/中法/g,'中国和法国'],[/中德/g,'中国和德国'],[/美英/g,'美国和英国']])t=t.replace(re,val);
  return [...new Set(detect(t,countryList,6).map(x=>x.item))];
 }
-const localPattern=/厦门|厦大|思明|鼓浪屿|具体城市|城市之间|各城市|各个城市|地级市|城市层面|省级|各省|各市|省份|市级|县级|省会|北京|上海|广州|深圳|福州|泉州|杭州|武汉|成都|南京|重庆|西安|福建|浙江|广东|江西|河南|湖南|江苏|山东|海南|苏州|纽约市|东京|伦敦|巴黎|南昌|中国城市|各县|县域|本地|中小城市|一线城市|长三角|珠三角|城市的|城市中|城市里|城市间|[\u4e00-\u9fa5]{2}[省县区市](?:的|每|历年|有多少|近年|过去|长期|近年来|统计|人口|人均)/;
+const localPattern=new RegExp(DB.routing.constraints.region+'|'+/厦门|厦大|思明|鼓浪屿|具体城市|城市之间|各城市|各个城市|地级市|城市层面|省级|各省|各市|省份|市级|县级|省会|北京|上海|广州|深圳|福州|泉州|杭州|武汉|成都|南京|重庆|西安|福建|浙江|广东|江西|河南|湖南|江苏|山东|海南|苏州|纽约市|东京|伦敦|巴黎|南昌|中国城市|各县|县域|本地|中小城市|一线城市|长三角|珠三角|城市的|城市中|城市里|城市间|[\u4e00-\u9fa5]{2}[省县区市](?:的|每|历年|有多少|近年|过去|长期|近年来|统计|人口|人均)/.source,'i');
 const chinaCity=/厦门|xiamen|鹭岛|思明|鼓浪屿|厦大/i;
 function period(q){
  const s=norm(q).replace(/[年至～~—–]/g,x=>x==='年'?'年':'-');
@@ -98,7 +115,8 @@ function sourceSearch(q='',filter='',exact=false){
  if(!exact&&query)for(const item of [...fieldConcepts(query),...detect(query,conceptList).map(x=>x.item).filter(t=>sourcing.eligible(t,query,query))])
   item.sources.forEach((id,i)=>ids.set(id,Math.max(ids.get(id)||0,23-i)));
  const material=!exact&&query&&typeof materialIndex!=='undefined'?materialIndex.sourceScores(query):new Map();
- const exactIds=sourcing.resolve(query);
+ const exactIds=sourcing.parentSources(query),limits=sourcing.restrictions(query),years=period(query);
+ const asked={name:query,measure:'',terms:[]};
  const standalone=exactIds.length&&/^[a-z0-9_-]+$/.test(query);
  const scored=[];
  for(const a of sourceInfo){
@@ -115,6 +133,8 @@ function sourceSearch(q='',filter='',exact=false){
   if(!exact&&query&&typeof materialIndex!=='undefined'&&!exactIds.includes(s.id)&&name!==query&&materialIndex.incompatible(s.id,query))continue;
   points=Math.max(points,material.get(s.id)||0);
   if(!points)continue;
+  if(!exact&&query&&!exactIds.includes(s.id)&&(!sourcing.permitted(s.id,limits)||!sourcing.fits(s.id,asked,query)||
+     !fieldRegistry.allowed(s.id,asked,query,years)))continue;
   if(query&&!expired(s)&&s.status==='正式')points+=2;
   if(query&&s.id==='13543612'&&/^(知网|中国知网|cnki)$/.test(query))points+=40;
   if(query&&s.id==='13543632'&&/^(wos|web of science)$/.test(query))points+=40;
@@ -128,7 +148,7 @@ const aliasList=dictRows(DB.sources,s=>[s.name,...s.tags.filter(v=>/^(?:[A-Z][A-
 function infer(q,only=false){
  q=norm(q).slice(0,12000);
  const named=detect(q,aliasList,8).map(r=>r.item);
- const loc=places(q);
+ const loc=orderedWorldPlaces(places(q),q);
  const range=period(q),matches=detect(q,metricList,6);
  let subjects=sourcing.distinct([...fieldConcepts(q),...detect(q,conceptList,9).map(x=>x.item).filter(t=>sourcing.eligible(t,q,q))]);
  subjects=sourcing.distinct([...subjects,...DB.concepts.filter(t=>!subjects.some(x=>x.id===t.id)&&sourcing.eligible(t,q,q)&&sourcing.signal(t,q,q))]);
@@ -144,7 +164,7 @@ function infer(q,only=false){
   if(female||male)matches.splice(0,matches.length,...[...(female?['SP.DYN.LE00.FE.IN']:[]),...(male?['SP.DYN.LE00.MA.IN']:[])].map(id=>({item:measures.get(id)})));
   else if(!matches.length)matches.push({item:measures.get('SP.DYN.LE00.IN')});
  }
- if(!matches.length&&/人口/.test(q)&&!/户籍|密度|老龄|年龄|流动|城乡|外来|性别|教育|迁|出生|素质|结构|青少年|就业|失业/.test(q))matches.push({item:measures.get('SP.POP.TOTL')});
+ if(!matches.length&&/人口/.test(q)&&!/户籍|密度|老龄|年龄|流动|城乡|外来|性别|教育|迁|出生|素质|结构|青少年|就业|失业|占比|比重|比例|城镇|城市|岁/.test(wdiText(q)))matches.push({item:measures.get('SP.POP.TOTL')});
  if(/家庭.*(条件|背景|经济)|家里.*(钱|富|穷)|家境/.test(q))add('rd-ses');
  if(/生育意愿|想生|想不想生|愿意生/.test(q))add('social-fertility');
  if(/睡眠|熬夜|睡觉|晚睡/.test(q))add('social-sleep');
@@ -152,17 +172,20 @@ function infer(q,only=false){
  if(/海平面|验潮/.test(q))add('geo-level');
  if(/雨量|下雨|降雨|降水|雨天|雨季|雨日|暴雨/.test(q))add('geo-rain');
  if(/世界银行|世界发展指标/.test(q)&&!named.some(s=>s.id==='ext-world-bank-wdi'))named.unshift(sourceMap.get('ext-world-bank-wdi'));
- if(localPattern.test(q)&&/gdp|生产总值/.test(q)){subjects=subjects.filter(x=>x.id!=='rd-macro');add('rd-citygdp')}
+ if(localPattern.test(wdiRegionText(q))&&/gdp|生产总值/.test(q)){subjects=subjects.filter(x=>x.id!=='rd-macro');add('rd-citygdp')}
  if(/(^|[^a-z])pm[.]?2[.]?5|雾霾/.test(q))add('geo-pm');
  if(/学生|孩子|儿童/.test(q)&&/分数|考试|成绩|学业/.test(q))add('rd-pisa-score');
  if(/ai|人工智能|大模型|生成式|chatgpt/i.test(q)&&/使用|工具|影响|依赖|学习|写作|辅助/.test(q)){
   subjects=subjects.filter(t=>!['tech-mlset','tech-corpus'].includes(t.id));add('ai-use');
  }
  if(/更多|提高|提高了|改变|影响|关系|是否|有没有|为什么|更容易|有关|效果|会不会|会让|导致|能否|是否让|差距|相关|越.*越|如何/.test(q)&&/学生|本科生|大学生|老师/.test(q)&&subjects.length>1)subjects=subjects.filter(x=>x.id!=='social-students');
- const metrics=[...new Set(matches.map(x=>x.item.id))];
+ const worldGap=wdiGap(q);
+ const metrics=worldGap?[]:[...new Set(matches.map(x=>x.item.id))];
  const common=/过去|近|年|比较|变化|趋势|逐|越来越|上升|下降|差距|何时|谁|有关|多少|长|增长|更|关系|涨|降|高|越|最|现在|从|是|数据|历|最大|之间|统计|国家|匹配/;
- const scope=localPattern.test(q)||new RegExp(DB.terms.unmatchedScope).test(q)||new RegExp(DB.terms.xm).test(q)||/每月|按月|季度|逐日|日度|个人|个体|公司|企业|大学生|中学生|家庭|学生|青少年|受访者|调查问卷|微观|居民|儿童身高|同学|样本|生育意愿|投资回报|小学生/.test(q);
- const options={query:q,scope,range,loc,named,metrics,subjects,publicOnly:only||/只[看用要能选找]*公开|不要校内|不需要登录|不用登录|仅[看用]*公开|不用申请/.test(q)};
+ const regionText=wdiRegionText(q);
+ const scope=localPattern.test(regionText)||new RegExp(DB.terms.unmatchedScope).test(regionText)||new RegExp(DB.terms.xm).test(q)||/每月|按月|季度|逐日|日度|个人|个体|公司|企业|大学生|中学生|家庭|学生|青少年|受访者|调查问卷|微观|居民|儿童身高|同学|样本|生育意愿|投资回报|小学生/.test(q);
+ const limits=sourcing.restrictions(q);
+ const options={query:q,scope,range,loc,named,metrics,subjects,publicOnly:!!(only||limits.publicOnly),limits};
  let kind='',mode='',threshold;
  const xmlocal=chinaCity.test(q)&&!/(?:上海|北京|深圳|福州|广州|泉州|海南|杭州|汕头|青岛|珠海|广东|宁波|台湾|香港|全国|三亚|福州市)/.test(q);
  if(xmlocal&&!/小时|预测|明天|今天|本周|预报|哪一天|什么时候入夏|这周/.test(q)){
@@ -188,5 +211,9 @@ function infer(q,only=false){
  if(kind==='world'&&metrics.length===1&&/与|有关|和.*关系|对.*影响|两个|是否影响|以及|相比|干预/.test(q)&&loc.length<2&&!/地区之间|国家之间|变化与趋势/.test(q))kind='';
  if(kind==='world'&&new RegExp(DB.terms.air).test(q)&&!/pm[.]?2[.]?5/.test(q))kind='';
  if(only==='sources'||paperOnly(q)||q.length>300||/数据源|数据库|数据在哪|怎么拿|哪里能|从哪找|哪些数据|哪里找|去哪找|哪个库|论文摘要|变量定义|哪些库|怎么做研究|我想找数据/.test(q))kind='';
+ if(worldGap&&!scope&&!kind&&(loc.length||/世界银行|wdi|各国|跨国/.test(q)))options.coverageGap=worldGap;
+ const primary=kind==='xiamen'&&options.cityKey==='visits'?'xm-tour':DB.research.sources?.[kind];
+ if(primary&&!sourcing.permitted(primary,limits))kind='';
+ if(options.cityKey==='books'&&/纸质|电子书|纸本|电子图书/.test(q))kind='';
  return {...options,kind,mode,threshold};
 }

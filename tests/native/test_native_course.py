@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -81,6 +82,12 @@ class Native(unittest.TestCase):
         short = dict(brief='本项目为个人作业，明天提交。',draft='先选一个区域，核对统计口径。')
         unknown = course_review.review(**short)
         self.assertEqual(json.loads(unknown['input'])['availability'],dict(members=None,days=None,minutes=None))
+        if (SCRIPTS/'course-evidence.cjs').is_file() and shutil.which('node'):
+            # The packaged engine may infer bounds for a local check, without
+            # representing them as the student's declared availability above.
+            plan = course_review.review(**short, review_json=encode(proposal()))
+            self.assertEqual(plan['params']['members'], 1)
+            self.assertIsNone(plan['params']['minutes'])
         args = dict(**short,stage='followup')
         text = encode(course_review.review(**args))
         self.assertNotIn('4人',text)
@@ -175,6 +182,57 @@ class Native(unittest.TestCase):
             self.assertEqual(data['brief'], REQUEST['brief'])
             self.assertEqual(data['direction'], '自由选题')
             self.assertNotIn('mode', data['availability'])
+
+    def test_constraints_and_form_survive_handoff_without_private_notes(self):
+        brief = '下周四20:00前提交。下周五上午展示。评分标准\n数据质量可核对。 30\n测算可复算。 35'
+        draft = ('| 数据质量 30 分 | 测算 35 分 | 未证实 20 分 |\n共8个时段。\n'
+                 '情景实验（折扣高/低 × 取餐早/晚），受访者对每个情景给购买意愿打分。')
+        material = dict(name='试验问卷', kind='collect', fields=[dict(name='配对ID', column='pair')])
+        args = dict(**PARAMS, brief=brief, direction='每人最多2个时段。', draft=draft)
+        checklist = dict(materials=[material], first='试读30天样例', **{'pass': '字段齐全'})
+        assessed = course_review.review(**args, review_json=encode(checklist), verification_stop='连续≥365天。内部备注')
+        self.assertEqual(assessed['constraints'], ['评分　数据质量 30 分、测算 35 分', '提交　下周四20:00', '展示　下周五上午'])
+        self.assertIn('还缺 2 个', encode(assessed['warnings']))
+        self.assertIn('30天', assessed['first'])
+        self.assertIn('连续≥365天', assessed['pass'])
+        self.assertNotIn('内部备注', encode(assessed))
+        self.assertEqual(assessed['samples'], [])
+        fields = assessed['materials'][0]['fields']
+        self.assertEqual([f['name'] for f in fields], ['配对ID','折扣条件','取餐条件','购买意愿评分'])
+        self.assertEqual([f['column'] for f in fields], ['pair','','',''])
+        self.assertTrue(all(f['status'] == 'unspecified' for f in assessed['evidence'][0]['fields'][1:]))
+        fields.pop()
+        assessed['constraints'].extend(['提交　下周五附私密文本', '私密文本', None])
+        imported = course_review.handoff(encode(assessed))
+        self.assertEqual([r['rule'] for r in imported['requirements']], assessed['constraints'][:3])
+        self.assertTrue(all(r['status']=='open' for r in imported['requirements']))
+        self.assertNotIn('私密文本', encode(imported))
+        self.assertNotIn('design', imported)
+        self.assertNotIn('constraints', imported)
+        self.assertIn('补齐每个情景的购买意愿评分', encode(imported['warnings']))
+        self.assertEqual(len(imported['materials'][0]['fields']), 3)
+        for why in ('不做情景实验。' + draft, '情景实验（折扣高/低 × 取餐早/晚），受访者选择。'):
+            result = course_review.review(**dict(args, draft=why), review_json=encode(checklist))
+            self.assertFalse(result['design'])
+            self.assertEqual(len(result['materials'][0]['fields']), 1)
+        ambiguous = course_review.review(**args, review_json=encode(dict(checklist, materials=[material,material])))
+        self.assertTrue(all(len(m['fields']) == 1 for m in ambiguous['materials']))
+
+    def test_public_numbers_and_false_evidence(self):
+        text = course_review.scrub('组长：核对截止日期20240229，100000000元，编号 87654321人，13123456789人。组长：测试同学。')
+        for expected in ['组长：核对', '20240229', '100000000元']:
+            self.assertIn(expected, text)
+        for hidden in ['87654321', '13123456789', '测试同学']:
+            self.assertNotIn(hidden, text)
+        self.assertEqual(course_review.scrub('12345678'), '[号码]')
+        rules = [dict(rule='实际工作', quote='须比较两件作品', proof='先选两件作品……没有执行的步骤'),
+                 dict(rule='成员', quote='3人', proof='先选两件作品')]
+        candidate = dict(requirements=rules, constraints=['伪造约束'], design=['伪造实验'], verification_stop='至少999天')
+        plan = course_review.review(**dict(REQUEST, brief=REQUEST['brief']+'抽样13人。'),review_json=encode(candidate))
+        self.assertEqual([r['status'] for r in plan['requirements']], ['open','open'])
+        self.assertFalse(plan['constraints'] or plan['design'] or plan['pass'])
+        self.assertFalse(plan['anchors'][0]['proof'])
+        self.assertFalse(plan['anchors'][1]['quote'])
 
     def test_quote_validation_and_partial_recovery(self):
         v = proposal()
@@ -308,6 +366,10 @@ class Cli(unittest.TestCase):
         self.assertEqual(prompt, course_review.review(**REQUEST))
         result = self.invoke('--review', self.config(dict(**REQUEST, review_json=encode(proposal()))))
         self.assertEqual(result, checked())
+        threshold = self.invoke('--review', self.config(dict(**REQUEST, review_json=encode(proposal()),
+                                                            verification_stop='至少365天。内部备注')))
+        self.assertIn('至少365天', threshold['pass'])
+        self.assertNotIn('内部备注', encode(threshold))
         path = self.config(result, 'plan.json')
         self.assertEqual(self.invoke('--plan', path), course_review.handoff(encode(result)))
         self.invoke('--plan', path, '--members', '1', error=True)
@@ -386,6 +448,10 @@ class Protocol(unittest.TestCase):
                 self.assertEqual(await call('_review', REQUEST), course_review.review(**REQUEST))
                 reviewed = await call('_review', dict(**REQUEST, review_json=encode(proposal())))
                 self.assertEqual(reviewed, checked())
+                threshold = await call('_review', dict(**REQUEST, review_json=encode(proposal()),
+                                                       verification_stop='至少365天。内部备注'))
+                self.assertIn('至少365天', threshold['pass'])
+                self.assertNotIn('内部备注', encode(threshold))
                 imported = await call('_handoff', dict(plan_json=encode(reviewed)))
                 self.assertEqual(imported, course_review.handoff(encode(reviewed)))
                 revised = dict(imported, materials=[*imported['materials'],

@@ -12,7 +12,7 @@ from statistics import mean
 import unicodedata
 
 import sourcing
-from atlas_data import ASSETS, dataset, series, records, read
+from atlas_data import ASSETS, dataset, series, records, read, wdi_text, wdi_gap
 from regions import match_domain,matching_tables
 from public_data import available,items, list_places, query_data, export, page, TIMESETS, WEATHER
 
@@ -102,6 +102,8 @@ def material_hits(q):
     text=compact(q)
     times=parse_query(q)
     if not text or len(text)>1000:return result
+    if re.search(sourcing.policy()["library"],q) and (re.search(db['terms']['xm'],q) or not re.search(db['terms']['other'],q)):
+        result["xm-book"]=(135,"厦门年鉴 · 表 9-13 · 公共图书馆藏书，仅覆盖厦门市，需核对纸质与电子图书口径。")
     if re.search(db['terms']['xm'],q) and not re.search(db['terms']['other'],q):
         grain=actual_grain(q)
         rules={a:(b,c) for a,b,c in db['terms']['city']}
@@ -141,7 +143,11 @@ def source_hits(q,access="all",field=None,exclude=(),kind=None):
     ranked=[]
     found={}
     fields={i for t in concepts().values() if t["subject"]==field for i in t["sources"]} if field else None
-    identities=sourcing.resolve(query)
+    import registry
+    identities=sourcing.parent_sources(query)
+    limits=sourcing.restrictions(query)
+    years=parse_query(query)
+    variable=dict(name=query,measure='',terms=[])
     standalone=identities and re.fullmatch("[a-z0-9_-]+",query)
     for t in related(q,field):
         for i,sid in enumerate(t["sources"]):
@@ -157,7 +163,7 @@ def source_hits(q,access="all",field=None,exclude=(),kind=None):
             continue
         words=[norm(w) for w in [sid,s["name"],s.get("full",""),*s["tags"]]]
         main=" ".join(words)
-        detail=norm(" ".join([main,s["scope"],s["subject"]]))
+        detail=norm(" ".join([main,sourcing.positive(s["scope"]),s["subject"]]))
         score,why=found.get(sid,(0,""))
         freq=table_index.get(sid,{}).get('frequency')
         if requested and freq in granularity and query not in words and sid not in identities and granularity.index(freq)>granularity.index(requested):
@@ -174,6 +180,9 @@ def source_hits(q,access="all",field=None,exclude=(),kind=None):
             score,why=46,"相近名称"
         if sid in published and published[sid][0]>score:score,why=published[sid]
         if score:
+            if query and sid not in identities and (not sourcing.permitted(sid,limits) or not sourcing.fits(sid,variable,query)
+                    or not registry.allowed(sid,variable,query,years)):
+                continue
             if s.get('status')=='正式':
                 score+=1
             if (sid=="13543612" and query in ("知网","cnki","中国知网") or
@@ -274,13 +283,18 @@ def explore(query="",field=None,access="all",limit=5,exclude=()):
     direct=[base(index()[k]) for k,w in source_hits(query,access,field,exclude)[:limit]]
     best=[guide(t,access,exclude) for t in relevant[:limit]]
     # Reuse the plan's geographic and date restrictions for a free-text wish.
-    import field_check
+    import field_check, registry
     ctx=field_check.context(dict(question=query,unit="",variables=[]))
+    limits=sourcing.restrictions(query)
+    variable=dict(name=query,measure="",terms=[])
     rules=dataset()["routing"]
     def relevant_source(s):
-        return (field_check.allowed(s["id"],ctx)
+        return (field_check.allowed(s["id"],ctx) and sourcing.permitted(s["id"],limits)
+                and sourcing.fits(s["id"],variable,query)
+                and registry.allowed(s["id"],variable,query,ctx["years"])
                 and (not s.get("until") or s["until"]>=date.today().isoformat())
                 and sourcing.eligible(rules["sourceGuards"].get(s["id"],{}),query,query))
+    literal=[s for s in literal if relevant_source(s)]
     direct=[s for s in direct if relevant_source(s)]
     for t in best:
         t["candidates"]=[s for s in t["candidates"] if relevant_source(s)]
@@ -309,7 +323,10 @@ def explore(query="",field=None,access="all",limit=5,exclude=()):
                     by_id[check["source"]]["field_check"]=check
                 order=dict.fromkeys([p["source"] for p in checks]+list(by_id))
                 t["candidates"]=[by_id[sid] for sid in order]
-    tables=matching_tables(norm(query)) if "xm-book" not in exclude and access in ("all","public") else []
+    tables=matching_tables(norm(query)) if actual_grain(query) not in ("day","hour","week") and "xm-book" not in exclude and sourcing.permitted("xm-book",limits) and access in ("all","public") else []
+    if not tables and not re.search(dataset()['terms']['other'],query) and sourcing.match(sourcing.policy()["library"],query) and any(s['id']=='xm-book' for s in direct):
+        table=dataset()['local']['city']['books']
+        tables=[dict(id=table['tid'],title='厦门市 · '+table['name']+'（仅覆盖厦门，需另核纸质与电子图书口径）',url=dataset()['local']['base']+table['tid']+'.html')]
     return dict(mentioned=literal[:limit],items=best,other_sources=direct,tables=tables,
                 snapshot=dataset()["date"],range_hint=parse_query(query))
 
@@ -326,6 +343,8 @@ def direct_data(q,start=None,end=None):
     if local and local.get('dataset')=='xiamen':
         t=dataset()['local']['city'][local['measure']]
         if grain and grain!=('month' if t['dimension']=='月份' else 'year'):return None
+    if local and local.get('measure')=='books' and re.search('纸质|电子书|纸本|电子图书',text):
+        return None
     if local:return local
     if grain and grain!='year':return None
     rules=dataset()["terms"]
@@ -346,24 +365,37 @@ def direct_data(q,start=None,end=None):
         return dict(dataset="museum",start=start or 2016,end=end)
     if re.search("系外行星|exoplanet",text) and not re.search("质量|轨道|半径|宜居|距离|生命",text):
         return dict(dataset="planet",start=start or 2016,end=end)
-    if re.search(rules["unmatchedScope"],text) or re.search(rules["xm"],text) or re.search("厦门|各省|城市间|城市的|各市|地级市|市级|省份|省级|省会|北京|上海|广州|福建|浙江|广东|省的|市的|个体|本科|大学生|学生|受访者|公司|企业|家庭|居民|问卷|小时|日度|季度|每月|生育意愿",text):
+    region_text=re.sub(rules["wdi"]["urbanLabel"],"城镇",text)
+    if re.search(sourcing.policy()["region"],region_text,re.I) or re.search(rules["unmatchedScope"],region_text) or re.search(rules["xm"],text) or re.search("厦门|各省|城市间|城市的|各市|地级市|市级|省份|省级|省会|北京|上海|广州|福建|浙江|广东|省的|市的|个体|本科|大学生|学生|受访者|公司|企业|家庭|居民|问卷|小时|日度|季度|每月|生育意愿",text):
         return None
-    ids=[i["id"] for i in detect(text,dataset()["measures"],lambda m:[m["label"],m["original"],m["id"],*m["words"]])]
+    if wdi_gap(text):
+        return None
+    target=wdi_text(text)
+    ids=[i["id"] for i in detect(target,dataset()["measures"],
+         lambda m:[wdi_text(w) for w in [m["label"],m["original"],m["id"],*m["words"]]])]
     if re.search("寿命|活得.{0,2}[长久]|长寿",text):
         female=bool(re.search("女性|女生|女人|男女|女的|男性.*女",text))
         male=bool(re.search("男性|男生|男人|男女|男的|女性.*男",text))
         if female or male:
             ids=(["SP.DYN.LE00.FE.IN"] if female else [])+(["SP.DYN.LE00.MA.IN"] if male else [])
-    if not ids and re.search("人口",text) and not re.search("户籍|密度|老龄|年龄|流动|城乡|外来|性别|教育|迁|出生|素质|结构|青少年|就业|失业",text):
+    if not ids and re.search("人口",target) and not re.search("户籍|密度|老龄|年龄|流动|城乡|外来|性别|教育|迁|出生|素质|结构|青少年|就业|失业|占比|比重|比例|城镇|城市|岁",target):
         ids=["SP.POP.TOTL"]
     if not ids or (len(ids)==1 and re.search(rules["cause"],text) and not re.search("为什么|原因",text)):
         return None
-    for short,long in (("中美","中国和美国"),("中日","中国和日本"),("中韩","中国和韩国"),("日韩","日本和韩国")):
+    text=re.sub("国内生产总值|世界银行|world bank"," ",text)
+    for short,long in (("中美","中国和美国"),("中日","中国和日本"),("中韩","中国和韩国"),("日韩","日本和韩国"),("中印","中国和印度")):
         text=text.replace(short,long)
     loc=detect(text.replace('中国香港','香港').replace('中国澳门','澳门'),list(dataset()["countries"]),
                  lambda k:[k,dataset()["countries"][k],dataset()["english"][k],
                            *{"CHN":["我国","国内","全国"],"WLD":["全球"],"HKG":["香港"],"MAC":["澳门"]}.get(k,[])])
-    cross=bool(re.search("各国|哪些国家|国家越|跨国|越.*越|世界上|国家之间|最多的国家",text))
+    if len(loc)==2:
+        def country(k):
+            return "(?:"+re.escape(dataset()["countries"][k])+"|"+k+")"
+        if re.search(country(loc[1])+rules["wdi"]["minus"]+country(loc[0]),target,re.I):
+            loc.reverse()
+    cross=bool(re.search("各国|各经济体|哪些国家|国家越|跨国|越.*越|世界上|国家之间|最多的国家|全球.*(?:相关|关联|关系)",text))
+    if cross and loc==["WLD"]:
+        loc=[]
     if not loc and not cross:
         return {"dataset":"world","indicators":ids,"countries":[],"start":start,"end":end,"needs_location":True}
     if cross and not loc:
@@ -394,6 +426,11 @@ def wish(query,limit=5,access="all",exclude=(),start=None,end=None):
         request=None
     if request and request.get("dataset")!="world" and {"student":"student-study","weather":"geo-ghcn","planet":"tech-nasa","sea":"geo-psmsl","museum":"archive-art"}.get(request["dataset"]) in exclude:
         request=None
+    if request:
+        from study import source_ids
+        limits=sourcing.restrictions(query)
+        if any(not sourcing.permitted(sid,limits) for sid in source_ids(request)):
+            request=None
     if request and access in ("all","public"):
         request={k:v for k,v in request.items() if v is not None}
         result["request"]=request
@@ -405,6 +442,8 @@ def wish(query,limit=5,access="all",exclude=(),start=None,end=None):
                 result["gap"]=str(e)
         else:
             result["gap"]="未指明经济体。可比较各地或询问用户，不要默替为某个地区。"
+    elif not request and wdi_gap(query) and re.search("世界银行|wdi|国家|各国|跨国|两国|哪国",query,re.I):
+        result["gap"]=wdi_gap(query)
     result["hint"]="先核对变量定义和样本范围。观测不覆盖愿望时只描述能回答的部分。"
     return result
 

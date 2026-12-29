@@ -66,7 +66,9 @@ def definitions(online=False,public_samples=False,public_data=False):
                   "columns":array(string(90),8),"databases":array(string(64),3)},["name","measure"])
     request=obj({k:v for k,v in values.items() if k not in ("limit","offset","live")},["dataset"])
     request["type"]=["object","null"]
-    plan=obj({"question":string(500),"unit":string(500),"method":string(1000),
+    constraints=obj({"include":array(ENTRY,30),"exclude":array(ENTRY,30),"outside":array(string(64),3),
+                     **{k:{"type":"boolean"} for k in ("publicOnly","campus","daily","region","nav","historicStation","existingOnly")}},[])
+    plan=obj({"question":string(500),"unit":string(500),"method":string(1000),"constraints":constraints,
               "variables":array(variable,8,1),"steps":array(string(600),6,1),
               "limitation":string(800),"fallback":string(800),"request":request},
              ["question","unit","method","variables","steps","limitation","fallback"])
@@ -92,6 +94,8 @@ def definitions(online=False,public_samples=False,public_data=False):
     review.update(mode={"type":"string","enum":["auto",*course.MODES]},
                   brief={"type":"string","maxLength":course_review.MAX_TEXT},direction={"type":"string","maxLength":course_review.MAX_TEXT},draft=string(course_review.MAX_TEXT),
                   feedback={"type":"string","maxLength":course_review.MAX_TEXT},
+                  verification_stop={"type":"string","maxLength":2048,
+                                     "description":"Optional stop criterion from the verification plan, for use with review_json. Only numerical coverage thresholds are retained."},
                   stage={"type":"string","enum":["followup","organize"]},
                   review_json=string(course_review.MAX_REVIEW))
     optional_column={"type":"string","maxLength":200}
@@ -102,6 +106,7 @@ def definitions(online=False,public_samples=False,public_data=False):
     calendar={"type":"integer","minimum":1000,"maximum":9999}
     inspection=obj({"mapping":array(optional_column,160),"keys":array(string(200),4),
                     "numeric":array(string(200),160),"year":optional_column,
+                    "targets":array(obj({"column":string(200),"values":array(string(200),200,1)},["column","values"]),4),
                     "start":calendar,"end":calendar,"minimum":cparams["minimum"]},[])
     index={"type":"integer","minimum":1,"maximum":5}
     proposal=string(course_review.MAX_REVIEW)
@@ -252,7 +257,7 @@ class Server:
                 return error(-32602,"Missing protocolVersion")
             self.initialized=True
             result={"protocolVersion":version if version in SUPPORTED else SUPPORTED[0],
-                    "serverInfo":{"name":"luwen","version":"3.2.0"},
+                    "serverInfo":{"name":"luwen","version":"3.3.0"},
                     "capabilities":{"tools":{"listChanged":False}}}
         elif method=="ping":
             result={}

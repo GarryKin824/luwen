@@ -4,6 +4,8 @@
 
 ```powershell
 py -3.12 -B -X utf8 tests/sheets/run.py
+py -3.12 -B -X utf8 src/web/build.py
+py -3.12 -B -X utf8 tests/sheets/test_local_ranges.py
 ```
 
 测试需要 Node、`playwright-core` 和本机 Chromium。可用环境变量 `SHEET_CHROME` 指定浏览器。脚本在本目录生成合成文件，Python 核对预期，再交给断网的浏览器处理同一份字节，逐项对照表格、统计、警示和报错。若装有 openpyxl 和 XlsxWriter，各增加一份真实写表测试。临时文件在结束时清除。产品运行不需要上述测试依赖。
@@ -16,6 +18,8 @@ py -3.12 -B -X utf8 tests/sheets/run.py
 - Excel 默认打开首个可见表。若首表无数据或表头、宽度等不合要求，且另有可见表，保留 `sheets` 和警示，返回空行列，供使用者改选。明确选中无效表会直接报错。
 - `preview(columns, fields)` 只按表头给出 `{fields}`，无须数据行，不产生计数。若多个建议字段同名，允许在预览中手动改选。正式核对仍会拒绝重复对应。
 - `inspect` 只返回结构与统计。含用户指定字段名、所选列名和建议列名，不返回原始行、表名或文件名。列名也可能带隐私信息，对外交接时仍需检查。
+- `options.targets` 可设为 `[{"column":"地区","values":["甲","乙"]},{"column":"层级","values":["一级","二级"]}]`。最多 4 列，每列 1 至 200 个目标，连同明确指定的每个年份最多 4096 个组合。实际值去首尾空格后精确匹配。`coverage` 中的 `expected`、`observed`、`complete` 分别统计目标组合、出现过的组合、有至少一条完整且唯一记录的组合。`missing` 和 `incomplete` 分别最多返回前 24 个组合的零基序号，按目标列顺序做笛卡尔积，指定起止年份时年份最后变化。未明确指定的列不参与组合核对。
+- XLSX 仅对存在明确合并坐标、续行无独立值的纵向区域提供分组选择。`options.groups` 按从 1 开始的列号指定已确认的分组标识，禁止与数值要求重叠。来源表空白保持不变。单列的疑似尾注可用 `options.includeNotes` 再纳入。两项只用于本地文件。
 
 示例配置
 

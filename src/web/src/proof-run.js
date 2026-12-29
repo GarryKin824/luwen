@@ -9,6 +9,7 @@ const proofRun=(()=>{
   }
   function preview(proposal,spec,catalog=[]){
     const clean=plan(proposal,spec),requests=[],seen=new Set();
+    if(typeof proofDiscover!=='undefined')for(const c of clean.checks)proofDiscover.publication(c,spec,catalog,clean.needs);
     const index=typeof proofDiscover==='undefined'?[]:proofDiscover.pack(clean,catalog);
     function add(c,s,role,description){
       const u=publicURL(s,spec);
@@ -17,11 +18,12 @@ const proofRun=(()=>{
       // A publisher's landing page is a manual lead, not a tabular endpoint.
       const target=new URL(url);
       if(target.pathname==='/'&&!target.search)return;
-      if(role!=='source'&&requests.some(r=>r.url===url))return;
+      // Deduplicate transport in run(), not evidence. One publication can
+      // serve distinct checks with different anchors or column requirements.
       seen.add(c.id+' '+url);
       requests.push({id:c.id,role,url,host:u.host,source:c.source,note:description,...(u.manual?{manual:true}:{})});
     }
-    for(const c of clean.checks)add(c,c.url,'source','模型建议的原始入口');
+    for(const c of clean.checks)add(c,c.url,c.catalogURL?'schema':'source',c.catalogURL?'同轮问卷码本，核对题项含义':'模型建议的原始入口');
     for(const c of clean.checks){
       const planned=typeof proofDiscover==='undefined'?[]:proofDiscover.routes(c,spec,index);
       for(const r of planned.slice(0,2))add(c,r.url,r.role,r.note);
@@ -39,13 +41,19 @@ const proofRun=(()=>{
     if(next.requests.some(r=>!old.has(routeKey(r.url))))return false;
     // If an original file was parsed, different columns or filters warrant
     // another check on that file. A changed description is not a new source.
-    const usable=(report?.receipts||[]).filter(r=>r.url&&['rows','columns','sheet','workbook','object','dictionary'].includes(r.kind));
+    const attrs=c=>JSON.stringify([c.sheet,c.values,c.numbers,c.keys,c.time,c.frequency,c.start,c.end,c.where,c.ratios,c.optional,c.asOf,c.anchors]);
+    for(const [id,hit]of next.tables||[]){
+      const prev=before.tables?.get(id),binding=t=>JSON.stringify([t.id,t.measure,t.code,t.url,t.t?.unit,t.t?.columns,t.t?.rows]);
+      const check=work=>work.plan.checks.find(c=>c.id===id);
+      if(!prev||binding(hit)!==binding(prev)||attrs(check(next))!==attrs(check(before))||
+        !(report?.receipts||[]).some(r=>r.id===id&&r.bundled&&r.kind==='rows'))return false;
+    }
+    const usable=(report?.receipts||[]).filter(r=>r.url&&['rows','columns','sheet','workbook','object','dictionary','page','index'].includes(r.kind));
     if(!usable.length)return true;
-    const attrs=c=>JSON.stringify([c.sheet,c.values,c.numbers,c.keys,c.time,c.frequency,c.start,c.end,c.where,c.ratios,c.optional]);
     return next.requests.every(r=>{
       if(!usable.some(x=>routeKey(x.url)===routeKey(r.url)))return true;
       const current=next.plan.checks.find(c=>c.id===r.id);
-      return before.requests.some(b=>routeKey(b.url)===routeKey(r.url)&&attrs(before.plan.checks.find(c=>c.id===b.id))===attrs(current));
+      return before.requests.some(b=>b.role===r.role&&routeKey(b.url)===routeKey(r.url)&&attrs(before.plan.checks.find(c=>c.id===b.id))===attrs(current));
     });
   }
   function authorize(work,urls,spec){
@@ -185,7 +193,12 @@ const proofRun=(()=>{
     if(packet.reader)receipt.reader='DeepSeek Fetch';
     const unsuccessful=x=>Number.isInteger(x)&&(x<200||x>=300||[202,204,205].includes(x));
     if(packet.error||!packet.bytes?.length||unsuccessful(packet.status)||unsuccessful(packet.readerStatus)){
-      receipt.kind='failed';if(packet.hint)receipt.hint=label(packet.hint,250);receipt.error=label(packet.error,180)||'入口没有返回可读正文。';return {receipt};
+      receipt.kind='failed';if(packet.hint)receipt.hint=label(packet.hint,250);
+      const status=receipt.status;
+      receipt.error=[404,410].includes(status)?'HTTP '+status+'，原地址未找到资料，请回到发布机构目录检索。':
+        [401,403].includes(status)?'HTTP '+status+'，入口限制访问，请核对公开查阅条件。':
+        label(packet.error,180)||'入口没有返回可读正文。';
+      return {receipt};
     }
     const bytes=packet.bytes;
     receipt.contentType=proofFiles.mime(packet.type);receipt.bytes=bytes.length;
@@ -324,7 +337,22 @@ const proofRun=(()=>{
     return {parts:all,report:report(work,all)};
   }
   // Standalone file checks deliberately have no proposal, provider or URL.
-  // Browser callers retain the parsed table only until the dialog is closed.
+  // Browser callers may reuse a table in the same in-memory task.
+  function localTable(table){
+    if(!table?.columns?.length||table.columns.length>512)throw Error('未读到可核对的表头，请只保留要核对的列。');
+    const seen=new Map(),trimmed=[];
+    const columns=table.columns.map((name,i)=>{
+      const at='第 '+(table.headerRow||1)+' 行表头的第 '+(i+1)+' 列';
+      const s=proofPlan.field(name);
+      if(!s||proofPlan.label(s,200)!==s)throw Error(at+'为空、过长或含敏感信息，请改用简短列名。');
+      const id=proofPlan.norm(s);
+      if(seen.has(id))throw Error(at+'与第 '+seen.get(id)+' 列重名，请区分列名。');
+      seen.set(id,i+1);
+      if(name!==s)trimmed.push(i+1);
+      return s;
+    });
+    return {table:{...table,columns,...(trimmed.length?{trimmed}:{})}};
+  }
   async function openLocal(bytes,spec,sheet='',extra={}){
     if(!(bytes instanceof Uint8Array)||!bytes.length||bytes.length>proofFiles.bookLimit)
       throw Error('请选择非空表格，XLSX 不超过 24 MB，其他文件不超过 8 MB。');
@@ -335,19 +363,91 @@ const proofRun=(()=>{
     if(r.kind==='index'&&r.sheetOptions?.length)return {sheets:r.sheetOptions};
     if(r.kind!=='rows'||!part.table?.rows?.length)throw Error(r.error||'没有读到数据行。请确认第一行是表头，下面只放一张明细表。');
     if(sheet&&part.table.sheet!==sheet)throw Error('文件里没有选定的工作表。');
-    const names=part.table.columns;
-    if(!names.length||names.length>512||names.some(x=>typeof x!=='string'||!x||proofPlan.field(x)!==x||
-       proofPlan.label(x,200)!==x)||new Set(names).size!==names.length)
-      throw Error('列名重复、缺失、过长或含敏感信息。请检查表头，只保留要核对的列。');
-    return {table:part.table};
+    return localTable(part.table);
+  }
+  function previewYears(t){
+    const columns=t.columns.map((s,i)=>/^(?:year|年度|年份|年)$/i.test(s)?i:-1).filter(i=>i>=0);
+    if(columns.length!==1)return null;
+    const seen=new Set();
+    for(const row of t.rows){
+      const year=String(row[columns[0]]).trim();
+      if(/^[1-9]\d{3}$/.test(year))seen.add(+year);
+    }
+    return seen.size?{first:Math.min(...seen),last:Math.max(...seen),count:seen.size}:null;
   }
   // Column positions are one-based. Missing/duplicate keys are excluded
   // as groups, even when one of the duplicates also has an invalid value.
-  function localSummary(file,choice={},spec){
+  // Completeness of existing rows differs from coverage of a repeated
+  // measurement schedule. Compute a comparison grid only on observed levels,
+  // never imply which combinations the assignment actually requires.
+  function observedGrid(table,keys,numbers,show){
+    const {rows,columns}=table;
+    if(!rows.length||table.sampled||table.aggregated)return {};
+    const indices=keys.map(k=>columns.indexOf(k)),special=[],names=[];
+    const examples=[];
+    const describe=(type,parts)=>{
+      if(show&&parts.length&&examples.length<20)
+        examples.push([type,...parts.map(v=>String(v??'').trim().slice(0,96))]);
+    };
+    for(const field of numbers){
+      const index=columns.indexOf(field);
+      let zero=0,negative=0,nonempty=0;
+      for(const row of rows){
+        const raw=row[index];
+        if(!proofAudit.number(raw))continue;
+        const value=Number(String(raw).normalize('NFKC').replace(/^−/,'-').replace(/[\s,$£¥€%‰]/g,''));
+        if(!Number.isFinite(value))continue;
+        nonempty++;
+        if(value===0)zero++;
+        else if(value<0){
+          negative++;
+          if(negative<=3)describe(field+' · 负值',indices.map(k=>row[k]));
+        }
+      }
+      if(negative||nonempty>1&&zero===nonempty){
+        special.push({position:index+1,negative,zero,count:nonempty});
+      }
+    }
+    const result=special.length?{signs:special}:{};
+    const finish=()=>{if(show&&examples.length)show({keys,examples});return result};
+    if(indices.length<2||rows.length>250000)return finish();
+    let size=1;
+    for(const i of indices){
+      const axis=new Map();
+      for(const row of rows){
+        if(!proofAudit.present(row[i]))return finish();
+        const val=String(row[i]).trim();
+        if(!axis.has(val))axis.set(val,axis.size);
+        if(size*axis.size>Math.min(400000,rows.length*3))return finish();
+      }
+      size*=axis.size;names.push(axis);
+    }
+    if(names.filter(v=>v.size>1).length<2)return finish();
+    const marks=new Uint8Array(size);
+    let distinct=0;
+    for(const row of rows){
+      let pos=0;
+      for(const [j,i]of indices.entries())pos=pos*names[j].size+names[j].get(String(row[i]).trim());
+      if(!marks[pos]){marks[pos]=1;distinct++}
+    }
+    result.observedGrid={levels:names.map(x=>x.size),expected:size,observed:distinct,unseen:size-distinct};
+    if(show&&size!==distinct){
+      const labels=names.map(axis=>Array.from(axis.keys()));
+      for(let ix=0;ix<marks.length&&examples.length<20;ix++)if(!marks[ix]){
+        const parts=[];let value=ix;
+        for(let i=labels.length-1;i>=0;i--){
+          parts.unshift(labels[i][value%labels[i].length]);value=Math.floor(value/labels[i].length);
+        }
+        describe('未出现',parts);
+      }
+    }
+    return finish();
+  }
+  function localSummary(file,choice={},spec,show=null){
     if(file.sheets)return {sheets:file.sheets};
-    const t=file.table;
-    if(!proofPlan.obj(choice)||Object.keys(choice).some(k=>!['keys','numeric','required'].includes(k)))
-      throw Error('请只选择标识列、必填列和数值列。');
+    if(!proofPlan.obj(choice)||Object.keys(choice).some(k=>!['keys','numeric','required','groups','includeNotes','targets','year','start','end'].includes(k)))
+      throw Error('请检查列号和核对范围。');
+    let t=courseSheet.selectedRows(file.table,choice.groups,choice.includeNotes);
     const seen=new Set();
     function cols(k,max){
       const positions=choice[k]===undefined?[]:choice[k];
@@ -358,12 +458,39 @@ const proofRun=(()=>{
       });
     }
     const keys=cols('keys',8),numbers=cols('numeric',24),values=[...numbers,...cols('required',24)];
+    if(choice.groups?.some(i=>numbers.includes(t.columns[i-1])))throw Error('纵向合并仅可用于分组标识。请取消数值列的合并选项。');
     if(values.length>24)throw Error('最多核对 24 个指标。');
     const proposal={source:'本机表格',values,numbers,keys};
     const c=plan({checks:[proposal]},spec).checks[0];
     if(c.issues.length||c.keys.length!==keys.length||c.values.length!==values.length||
        c.numbers.length!==numbers.length)throw Error('请选择不重复且有具体列名的字段。');
-    const stats=proofAudit.audit(t,c).summary;
+    const {year,start,end}=choice,read=t.rows.length;
+    if([year,start,end].some(v=>v!==undefined)&&
+        (!Number.isInteger(year)||year<1||year>t.columns.length||!Number.isInteger(start)||!Number.isInteger(end)||start<1000||end>9999||start>end))
+      throw Error('请选择年份列，并同时填写四位起止年份。');
+    const scope=courseSheet.targetScope(t.columns,choice.targets,t.columns[year-1],start,end);
+    const observed=new Set();
+    if(scope||year){
+      const rows=t.rows.filter(row=>{
+        if(year){
+          const y=String(row[year-1]).trim();
+          if(!/^[1-9]\d{3}$/.test(y)||+y<start||+y>end)return false;
+        }
+        if(scope&&!scope.accept(row))return false;
+        if(year)observed.add(+row[year-1]);
+        return true;
+      });
+      t={...t,rows,scanned:read,preselected:read,excludedByDate:read-rows.length};
+    }
+    const sample={...t};
+    const audit=proofAudit.audit(sample,c),stats=audit.summary;
+    if(scope&&audit.complete)for(const i of audit.complete)scope.pass(t.rows[i]);
+    const ranges=new Map();
+    for(const [j,a,b] of file.table.merges||[]){
+      if(!ranges.has(j))ranges.set(j,{runs:0,rows:0,examples:[]});
+      const item=ranges.get(j);item.rows+=b-a;item.runs++;
+      if(item.examples.length<3)item.examples.push([a,b]);
+    }
     const rows=t.rows.length,columns=t.columns.map((name,i)=>{
       let present=0,numeric=0;
       for(const row of t.rows){
@@ -371,15 +498,24 @@ const proofRun=(()=>{
         present++;
         if(proofAudit.number(row[i]))numeric++;
       }
-      return {position:i+1,name,missing:rows-present,numeric,
+      const range=ranges.get(i);
+      return {position:i+1,name,missing:rows-present,numeric,...(range?{merged:{...range,confirmed:!!choice.groups?.includes(i+1)}}:{}),
         role:keys.includes(name)?'keys':numbers.includes(name)?'numeric':values.includes(name)?'required':''};
     });
     if((keys.length&&!stats.keys)||(values.length&&stats.filledRows==null))
       throw Error('无法唯一定位选中的列。请先检查原表中是否有近似列名。');
     // Don't return source bytes, file paths, observation values or examples.
-    return {format:t.format,section:t.sheet||'',headerRow:t.headerRow||1,rows,partial:!!t.partial,
-      aggregate:!!t.aggregated,summaryRows:stats.summaryRows||0,columns,
+    const lines=file.table.rowNumbers;
+    const profile=(!scope&&!year&&!stats.summaryRows)?observedGrid(t,keys,numbers,show):{};
+    return {format:t.format,section:t.sheet||'',headerRow:t.headerRow||1,rows,partial:!!t.partial,...profile,
+      ...(t.sampled?{sampled:true,previewYears:previewYears(file.table)}:{}),...(t.trimmed?{trimmed:t.trimmed}:{}),
+      ...(lines?.length?{firstRow:lines[0],lastRow:lines.at(-1)}:{}),
+      ...(file.table.notes?.length?{noteRows:file.table.notes.length,includeNotes:!!choice.includeNotes}:{}),
+      ...(scope?{coverage:scope.summary(stats.complete!=null)}:{}),
+      ...(year||scope?{beforeFilter:read}:{}),
+      ...(year?{start,end,missingYears:Array.from({length:end-start+1},(_,i)=>start+i).filter(y=>!observed.has(y))}:{}),
+      aggregate:!!sample.aggregated,summaryRows:stats.summaryRows||0,columns,
       keys:stats.keys||null,filled:stats.filledRows??null,complete:stats.complete??null};
   }
-  return {unchanged,openLocal,localSummary,maxRequests,timeoutMs,exactAddress,pageEligible,preview,authorize,download,sha,analyze,sliceNotice,summary,compare,conflicts,report,run};
+  return {unchanged,openLocal,localTable,localSummary,previewYears,maxRequests,timeoutMs,exactAddress,pageEligible,preview,authorize,download,sha,analyze,sliceNotice,summary,compare,conflicts,report,run};
 })();

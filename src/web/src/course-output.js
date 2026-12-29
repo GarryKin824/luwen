@@ -21,7 +21,16 @@ const courseOutput=(()=>{
  }
  // The checklist and schedule describe the same plan. Do not silently
  // drop its limitations in a handoff, or send private checklist notes.
- const cautions=p=>[...new Set([...p.alerts,...p.warnings].map(clean).filter(Boolean))];
+ function cautions(p){
+   const notes=[...p.warnings,...p.alerts];
+   if(p.params.members>1&&p.tasks.length>1&&p.tasks.every(t=>t.people.length===p.params.members))
+     notes.push('分工都列了全组，请按任务说明确认每人交哪一份、交给谁。');
+   if(p.design?.length){
+     const missing=courseReview.missingDesign(p.materials.filter(m=>m.kind==='collect').flatMap(m=>m.fields),p.design);
+     if(missing.length)notes.unshift('采集表需先补齐每个情景的'+missing.join('、')+'，再比较实验结果。');
+   }
+   return [...new Set(notes.map(clean).filter(Boolean))];
+ }
  function packet(s){
    const p=s.plan;
    const core={version:courseReview.spec.version,params:courseReview.parameters(p.params),...take(p,'title first pass fallback'),
@@ -34,10 +43,14 @@ const courseOutput=(()=>{
      tasks:p.tasks.map(t=>({...take(t,'name work output'),start:t.start,day:t.day,people:[...t.people]})),
      alerts:cautions(p),
      samples:p.materials.flatMap((m,i)=>s.reports[i]?[sampleSummary(i,s.reports[i])]:[])};
+   for(const fact of p.constraints||[]){
+     if(!core.requirements.some(r=>r.rule===clean(fact)))core.requirements.push({rule:clean(fact),fix:'',status:'open'});
+   }
    for(const [i,m] of core.materials.entries()){
      if(s.notes[i]?.state==='no'||s.notes[i]?.state==='yes')core.alerts.push(m.name+' · '+manual[s.notes[i].state]+(s.notes[i].note?'　'+clean(s.notes[i].note):''));
    }
    if(s.join)core.alerts.push('两表交集（提交人统计，需原表复验）　'+s.join.join('；'));
+   if(s.references)core.user_sources=userSources.normalize(s.references);
    if(!modelSession.secretFree(JSON.stringify(core)))throw Error('交接内容含有密钥，请先移除。');
    return core;
  }
@@ -49,7 +62,10 @@ const courseOutput=(()=>{
  }
  const gaps=a=>a.slice(0,12).join('、')+(a.length>12?' 等 '+a.length+' 年':'');
  function localReport(r){
-   const out=['本地表格　共 '+r.rows+' 行，'+r.columns+' 列，范围内 '+r.scopedRows+' 行。'+(r.complete==null?'完整可用行数待核。':'符合本次检查条件 '+r.complete+' 行。')];
+   const c=r.coverage;
+   const scope=c?'目标组合 '+c.expected+' 组，出现 '+c.observed+' 组'+(c.complete==null?'，完整性待核。':'，其中 '+c.complete+' 组有完整且唯一的记录。'):'未比对指定对象和类别组合。';
+   const out=['本地表格　共 '+r.rows+' 行，'+r.columns+' 列，范围内 '+r.scopedRows+' 行。'+(r.complete==null?'完整可用行数待核。':'符合结构检查条件 '+r.complete+' 行。')+scope];
+   if(c)out.push('组合依据　'+c.columns.map(clean).join(' × ')+'。未指定取值的列不参与目标组合核对。');
    if(r.keys.length)out.push('主键　'+r.keys.map(clean).join(' + ')+'　缺失 '+r.badKeys+'　重复 '+r.duplicateKeys+' 组');
    if(r.period)out.push('年份　'+r.period.start+'–'+r.period.end+'　'+(r.period.gaps.length?'缺 '+gaps(r.period.gaps):'区间内年份齐全')+'　无效年份 '+r.invalidYears);
    if(r.completeGaps?.length)out.push("没有完整记录的年份　"+gaps(r.completeGaps));
@@ -65,7 +81,7 @@ const courseOutput=(()=>{
    rows.push(['材料与证据',c.materials.map((m,i)=>{
      const e=p.evidence[i];
      const parts=[(i+1)+'. '+m.name+'　'+courseReview.spec.kinds[m.kind],
-       m.source?'来源线索　'+m.source:'',m.lead,m.scope,
+       m.source?'来源线索　'+m.source:'',m.lead?'获取方法　'+m.lead:'',m.scope?'范围与口径　'+m.scope:'',
        ...e.campus.map(h=>[h.name,access[h.access],h.until,h.requirement?.text,h.url].filter(Boolean).join(' · ')),
        ...e.registry.map(h=>[h.title,h.url].filter(Boolean).join(' · '))];
      for(const [j,f]of m.fields.entries()){
@@ -83,24 +99,54 @@ const courseOutput=(()=>{
  }
  // Group chat is a digest. Preserve the complete structured handoff,
  // original work and any selected corrections in the printable export.
- function message(s){
+ function message(s,concise=false){
    const p=packet(s),params=p.params;
    const line=v=>clean(v).replace(/\s+/g,' ').trim();
    const list=[line(p.title),detail(params)];
    const notes=cautions(s.plan);
-   if(notes.length)list.push('安排前请核对',...notes.map(n=>'· '+line(n)));
-   if(p.first)list.push(line(p.first).replace(/^(?!先做|第一步)/,notes.length?'拟先做：':'先做：'));
+   const blocking=notes.find(n=>/缺 [0-9]+ 个|分母|先补齐|超出|冲突|时长.{0,40}确认/.test(n));
+   if(blocking)list.push('先核对　'+line(blocking));
+   const assigned=sorted=>sorted.some(t=>t.people.length&&t.people.length!==params.members);
    // A multi-owner task has one deadline. Print it once, with its actual
    // assignees. Never cut a prerequisite in half or move it to the last day.
    const sorted=[...p.tasks].sort((a,b)=>(a.start??a.day??999)-(b.start??b.day??999)||(a.day??999)-(b.day??999));
+   if(concise&&params.members>1&&assigned(sorted)){
+     const items=new Map(),allWork=[];
+     for(const t of sorted){
+       const when=t.start===null&&t.day===null?'日期待定':(params.days?'':'建议')+days(t);
+       const linked=t.people.length===params.members&&/(?:^|[，；、;\s])[A-J](?![a-zA-Z0-9])/.test(t.work);
+       if(t.people.length===params.members&&!linked){
+         allWork.push(when+' '+line(t.name));continue;
+       }
+       const who=t.people.length===params.members?'全组':people(t,params);
+       const note=linked?line(t.work):line(t.output)||line(t.work);
+       const task=when+' '+(t.work.startsWith('建议主责')?'建议负责 ':'')+(note||line(t.name));
+       if(!items.has(who))items.set(who,[]);
+       items.get(who).push(task);
+     }
+     for(const [who,actions] of items)list.push(who+'　'+[...new Set(actions)].join('；'));
+     if(allWork.length)list.push('共同完成　'+[...new Set(allWork)].join('；'));
+     const keep=p.requirements.flatMap(r=>[r.fix||'',/^(?:提交　|展示　|评分　|讲述 )/.test(r.rule)?r.rule:'']).map(line).filter(Boolean);
+     if(keep.length)list.push(...new Set(keep));
+     if(notes.some(n=>n!==blocking))list.push('其他待核项见完整分工。');
+     const short=list.filter(Boolean).join('\n');
+     if(!modelSession.secretFree(short))throw Error('请先移除密钥。');
+     return short;
+   }
    for(const t of sorted){
      const all=params.members>1&&new Set(t.people).size===params.members;
      const who=t.people.length===0?'待分配':all?'全组':params.members===1?'':people(t,params);
      const when=t.start===null&&t.day===null?'':(params.days?'':'建议')+days(t);
      const name=line(t.name),out=line(t.output);
-     const brief=out&&out!==name&&(out.length<=20||!name)?[name,out].filter(Boolean).join(' · '):name;
-     list.push([when,who,brief].filter(Boolean).join('　'));
+     const work=line(t.work);
+     const action=work!==name&&(params.members>1||/\d+\s*(?:天|条|份|行|个?月)(?:的)?(?:试样|样例|样本)|分母|≥|≤/.test(work))?work:'';
+     list.push([when,who,[...new Set([name,action,out].filter(Boolean))].join(' · ')].filter(Boolean).join('　'));
    }
+   if(p.first)list.push(line(p.first).replace(/^(?!先做|第一步)/,notes.length?'拟先做：':'先做：'));
+   const facts=p.requirements.filter(r=>/^(?:提交　|展示　|评分　|讲述 |.*(?:PDF|XLSX|分母|答疑|截止|提交时间|评分|分值))/.test(r.rule));
+   if(facts.length)list.push(...new Set(facts.map(r=>line(r.rule))));
+   const rest=notes.filter(n=>n!==blocking);
+   if(rest.length)list.push('其他待核对项',...rest.map(n=>'· '+line(n)));
    const corrections=[...new Set(p.requirements.filter(r=>r.fix).map(r=>line(r.fix)))];
    if(corrections.length)list.push('注意：'+corrections.join('；'));
    if(s.trace?.result&&!s.trace.result.receipts.some(r=>r.role==='source'&&r.kind==='rows'))list.push('数据还未核实，先确认原表再作图。');
@@ -109,20 +155,26 @@ const courseOutput=(()=>{
    if(!modelSession.secretFree(text))throw Error('请先移除密钥。');
    return text;
  }
+ function appendRefs(s,v){
+   const refs=s.references&&userSources.safe(s.references);
+   return refs?v+'\n\n【自行提供的出处与原值（待核对）】\n'+refs:v;
+ }
  function note(s){
    const x=sections(s);
    const v=[x.title,x.meta,...x.rows.flatMap(([name,entries])=>['\n【'+name+'】',...entries.map(items=>items.join('\n'))]),'\n'+x.foot].join('\n');
    if(!modelSession.secretFree(v))throw Error('请先移除密钥。');
-   return v;
+   return appendRefs(s,v);
  }
  function html(s){
    const x=sections(s);
+   const refs=s.references&&userSources.render(s.references);
+   const extra=refs?'<section><h2>自行提供的出处与原值（待核对）</h2><p>'+refs+'</p></section>':'';
    const inner=x.rows.map(([name,entries])=>`<section><h2>${esc(name)}</h2>${entries.map(([h,...body])=>`<article><h3>${esc(h)}</h3>${body.map(l=>`<p>${esc(l)}</p>`).join('')}</article>`).join('')}</section>`).join('');
    const v=`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(x.title)}</title>
 <style>body{margin:32px auto 80px;padding:0 5%;max-width:820px;color:#193449;font:16px/1.75 system-ui,"Microsoft Yahei",sans-serif;overflow-wrap:anywhere}h1{font:650 1.7em/1.4 Georgia,"Songti SC",serif}h2{color:#14675d;font-size:1.12em;border-bottom:2px solid #9ebbb9;padding:0 0 .4em;margin:2em 0 .25em}h3{margin:.5em 0 0;font-size:1em}article{padding:.25em 0 .8em;border-bottom:1px solid #dbe4e7}p{margin:.35em 0}small,footer{font-size:.89em;color:#526977}footer{margin-top:2em}@media print{body{font-size:10.5pt;margin:0;padding:0}h2,h3{break-after:avoid}article{break-inside:avoid}}</style>
-<main><h1>${esc(x.title)}</h1><small>${esc(x.meta)}</small>${inner}<footer>${esc(x.foot)}</footer></main></html>`;
+<main><h1>${esc(x.title)}</h1><small>${esc(x.meta)}</small>${inner}${extra}<footer>${esc(x.foot)}</footer></main></html>`;
    if(!modelSession.secretFree(v))throw Error('请先移除密钥。');
    return v;
  }
- return {message,packet,note,html,cautions,detail,labels,trace,mapped,manual,access,days,people,localReport,gaps};
+ return {message,packet,note,html,cautions,detail,labels,trace,mapped,manual,access,days,people,localReport,gaps,appendRefs};
 })();

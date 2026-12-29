@@ -1,0 +1,52 @@
+/* The opening view only needs the base typography, header and form. */
+body:not([data-view])>header{border-bottom:1px solid var(--line);pointer-events:none}
+body:not([data-view])>header .topline{min-height:68px}
+body:not([data-view])>footer{visibility:hidden}
+.opening-status{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:8px 14px 14px 16px;color:var(--sub);font-size:14px}
+.opening-status small{font-size:13px}
+.opening-status button{background:var(--ink);padding:9px 17px;font-size:15px;border-radius:10px;color:white}
+.opening-status a{min-height:40px}
+.app-boot.opening-course{margin-top:clamp(50px,13svh,142px)}
+.opening-course .scene{display:none}
+.app-boot.opening-course h1{font-size:clamp(27px,3.1vw,35px);margin-bottom:25px}
+.opening-course #opening-question{min-height:128px;padding:18px 20px 8px;line-height:1.65}
+@media(max-width:740px){
+ body:not([data-view])>header .topline{min-height:58px;width:calc(100% - 32px)}
+ body:not([data-view]) main{width:calc(100% - 36px)}
+ .app-boot{margin-top:clamp(36px,10svh,92px)}
+ .app-boot .scene{width:min(312px,87%);margin-bottom:13px}
+ .app-boot h1{font-size:30px;margin-bottom:22px}
+ .app-boot .compose textarea{font-size:16px;min-height:83px;padding:16px 15px 5px}
+ .opening-status{padding:7px 11px 11px}
+ .opening-status button{font-size:14px;padding:9px 13px}
+}
+@media(max-width:640px){
+ .app-boot.opening-course{margin-top:clamp(32px,8svh,74px)}
+ .app-boot.opening-course h1{font-size:26px;margin-bottom:19px}
+ .opening-course #opening-question{min-height:113px;padding:13px 14px 8px}
+}
+@media(max-width:380px){
+ .app-boot:not(.opening-course){margin-top:33px}
+ .opening-status{font-size:13px}
+}
+/* A host may clip a desktop iframe to a narrow column. Use only the visible
+   intersection of this page, including while the rest of the CSS arrives. */
+html.fit-frame body:not([data-view]){width:var(--frame-w);margin-inline:var(--frame-x) 0;container-type:inline-size}
+html.fit-frame body:not([data-view]) :is(main,.topline){width:calc(100% - 44px)}
+@container(max-width:650px){
+ html.fit-frame .app-boot h1{font-size:24px}
+ html.fit-frame .app-boot.opening-course h1{font-size:21px}
+ html.fit-frame .app-boot textarea{font-size:16px}
+}
+/* Leave room for a host's floating right-edge button. Keep the navigation,
+   tables and charts at full width. Neither the host nor its DOM is touched. */
+@media(max-width:780px){
+ html.embedded #app{--host-edge:64px}
+}
+@container(max-width:780px){
+ html.fit-frame #app{--host-edge:64px}
+}
+html.embedded #app :is(.cr-head h1,.cr-tabs,.cr-line,.r-prose,#c-send-meta){padding-right:var(--host-edge,0px)}
+html.embedded #app :is(#opening-question,#q,#c-preview textarea){padding-right:var(--host-edge,22px)}
+html.embedded #app #c-brief{padding-right:max(3px,calc(var(--host-edge,0px) - 12px))}
+html.embedded #app .cr-head .studyTabs{flex-wrap:wrap}

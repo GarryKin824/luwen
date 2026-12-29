@@ -1,6 +1,7 @@
 """The public index used by both the web build and local tools."""
 import json
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qsl
@@ -139,6 +140,17 @@ def dataset():
     subjects=json.loads(read(ASSETS/"subjects.json"))
     routing=json.loads(read(ASSETS/"routing.json"))
     ids={r["id"] for r in sources}
+    limits=routing["constraints"]
+    for rule in limits["limits"]:
+        if set(rule["exclude"])-ids:
+            raise ValueError("Unknown source exclusion")
+        re.compile(rule["match"])
+    for s in sources:
+        info=limits["catalog"].get(s["id"])
+        if info:
+            s["tags"].extend(info["tags"])
+            s.setdefault("notes",[]).insert(0,[info["note"],s["url"]])
+    registry["policy"]["unitWords"]["region"]+="|"+limits["region"]
     catalog = registry["tables"]
     if len(catalog)!=len({t["source"] for t in catalog}):
         raise ValueError("Duplicate field registry")
@@ -246,7 +258,32 @@ def dataset():
 
 @lru_cache(maxsize=1)
 def series():
-    return json.loads(read(ASSETS/"series.json"))
+    data=json.loads(read(ASSETS/"series.json"))
+    # Search terms are maintained separately from the frozen observations.
+    for row in read(ASSETS/"measures.tsv").splitlines():
+        code,label,unit,words,_=row.split("\t")
+        item=data["world"]["series"][code]
+        if (item["label"],item["unit"])!=(label,unit):
+            raise ValueError("WDI metadata mismatch: "+code)
+        item["words"]=words.split("|")
+    return data
+
+
+@lru_cache(maxsize=1)
+def wdi_rules():
+    return json.loads(read(ASSETS/"domains.json"))["wdi"]
+
+
+def wdi_text(value):
+    text=" ".join(unicodedata.normalize("NFKC",value).casefold().split())
+    for pattern,replacement in wdi_rules()["fold"]:
+        text=re.sub(pattern,replacement,text)
+    return text
+
+
+def wdi_gap(value):
+    text=wdi_text(value)
+    return next((reason for pattern,reason in wdi_rules()["gaps"] if re.search(pattern,text)),"")
 
 
 @lru_cache(maxsize=1)

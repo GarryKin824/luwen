@@ -201,11 +201,29 @@ const proofFiles=(()=>{
       h=locate(sheetRecords(data,rowNumbers.slice(start)),check,true);
       if(!h?.supported||h.index!==0||h.hits<2)err(uncertain);
     }
-    if(!h)err(uncertain);
+    if(!h){
+      const i=rows.findIndex(row=>row.length>1);
+      if(i>=0){
+        const seen=new Map();
+        rows[i].forEach((name,j)=>{
+          const at='第 '+rowNumbers[i]+' 行候选表头的第 '+(j+1)+' 列';
+          if(!name.trim())err(at+'缺少列名，请补齐后重试。');
+          if(!field(name))err(at+'名称过长或含隐藏字符、敏感信息，请改用简短列名。');
+          const id=norm(name);
+          if(seen.has(id))err(at+'与第 '+seen.get(id)+' 列重名，请区分列名。');
+          seen.set(id,j+1);
+        });
+      }
+      err(uncertain);
+    }
     if(h.split)err(divided(h.split));
     if(h.conflict)err(ambiguous);
-    const table=courseSheet.proofTable(h.row,data.slice(h.index+1));
+    const first=(start<0?0:start)+h.index+1;
+    const table=courseSheet.section(courseSheet.proofTable(h.row,data.slice(h.index+1)),
+      rowNumbers.slice(first),grid.merges,margin);
     const head=headerInfo(h.line);
+    if(table.notes)head.flags.push('已单列原表第 '+table.notes[0].line+' 行开始的 '+table.notes.length+' 行疑似尾注，未计入明细。');
+    if(table.merges)head.flags.push('原表含纵向合并区域。未确认分组列前，合并续行的空格保持原样。');
     if(margin)head.flags.push('已跳过表格左侧 '+margin+' 个全空列，原始行号不变。');
     return {...table,...head,sheets,sheet,warnings};
   }
@@ -330,6 +348,26 @@ const proofFiles=(()=>{
       if(h&&(h.row.length>1||sep===single))candidates.push({...h,sep});
     }
     if(!candidates.length){
+      if(meta.local&&!inspect){
+        // A duplicate heading can make an otherwise rectangular sheet fail
+        // detection. Diagnose it without inventing a replacement schema.
+        for(const sep of [',','\t',';','|']){
+          let first,next;
+          try{
+            const rows=courseSheet.delimitedRecords(head,sep);
+            first=rows.next().value;next=rows.next().value;
+          }catch{continue}
+          const row=first?.row;
+          if(!row||row.length<2||row.length!==next?.row?.length||
+             !row.every(s=>s.trim()&&s.length<=200)||!row.some(s=>/\p{L}/u.test(s)))continue;
+          const seen=new Map();
+          for(const [i,v] of row.entries()){
+            const key=norm(v.trim());
+            if(seen.has(key))err('第 '+first.line+' 行表头的第 '+(i+1)+' 列与第 '+seen.get(key)+' 列重名，请区分列名。');
+            seen.set(key,i+1);
+          }
+        }
+      }
       if(/(?:csv|tab-separated-values)/i.test(meta.type)||/\.(?:csv|tsv)$/i.test(meta.filename||''))err(uncertain);
       return null;
     }
@@ -491,7 +529,7 @@ const proofFiles=(()=>{
         x.sheetOptions=sheetIndex(grid,'XLSX',check,meta).sheetOptions;
       }
       if(grid.sampled)x.flags.unshift('大表只读开头 2 MiB 内至多 1000 个完整行。计数和键检查只代表这段样本。');
-      return {kind:'rows',format:'XLSX',section:x.sheet,...x,partial:!!grid.sampled||x.sheets?.length>1};
+      return {kind:'rows',format:'XLSX',section:x.sheet,...x,partial:!!grid.sampled||x.sheets?.length>1,...(grid.sampled?{sampled:true}:{})};
     }
     if(bytes.length>limit)err(failLimit);
     const members=ar.list(),files=members.filter(x=>!x.name.endsWith('/')&&!x.name.startsWith('__MACOSX/'));

@@ -40,9 +40,12 @@ const materialIndex=(()=>{
    if(range?.[0]&&range[0]<first||range?.[1]>last)return '仅覆盖所需时段的一部分。';
    return '';
  }
- function lookup(q,{part='',range=null,frequency=''}={}){
+ function lookup(q,{part='',range=null,frequency='',directory=false}={}){
    const subject=norm(q).slice(0,12000),focus=norm(part||subject).slice(0,3000);
-   if(!localArea(subject)||matches(focus,DB.terms.other))return [];
+   const scoped=localArea(subject)&&!matches(focus,DB.terms.other);
+   const hasCity=matches(subject,DB.terms.xm),other=matches(subject,DB.terms.other);
+   const library=matches(focus,DB.routing?.constraints?.library);
+   if(!scoped&&!(directory||library)||!scoped&&other&&!hasCity)return [];
    const s=clean(focus),wanted=frequency||grain(focus)||grain(subject),time=range||period(subject);
    const hits=[];
    for(const r of cities){
@@ -51,10 +54,15 @@ const materialIndex=(()=>{
      const isName=s.includes(clean(r.title));
      const denied=r.rule&&matches(focus,r.rule[2]);
      const match=r.rule&&matches(focus,r.rule[1]);
+     if(!scoped&&!(r.measure==='books'&&library)&&!(directory&&!other&&clean(r.title)===s&&s.length>=5))continue;
      if(denied&&(!wanted||wanted===r.grain)&&!namedTable)continue;
-     if(!namedTable&&!exact.length&&!match)continue;
+     if(!namedTable&&!exact.length&&!match&&!(library&&r.measure==='books'))continue;
      if(['xmu','college'].includes(r.measure)&&!matches(focus,DB.terms.studentCount)&&!namedTable)continue;
-     const conflict=unsupported(r,part?focus+' '+subject:subject,wanted,time);
+     let conflict=unsupported(r,part?focus+' '+subject:subject,wanted,time);
+     if(!conflict&&(!scoped||r.measure==='books'&&/纸质|电子书|实物|纸本|纸张|电子图书/.test(focus))){
+      const others=other?[...new Set(subject.match(new RegExp(DB.terms.other,'g'))||[])].join('、'):'';
+      conflict='仅覆盖厦门市'+(others?'，未覆盖'+others:'')+'。'+(r.measure==='books'?'需另核纸质与电子图书口径。':'');
+     }
      if(!part&&!namedTable&&/岛外/.test(s)&&r.title.includes('岛内')&&!s.includes('岛内')&&!r.title.includes('岛内外'))continue;
      const years=r.years.filter(y=>(!time[0]||y>=time[0])&&(!time[1]||y<=time[1]));
      const score=(namedTable?200:0)+(isName?40:0)+Math.max(0,...exact.map(m=>m.length*5))+(match?9:0)+(wanted===r.grain?5:0);
@@ -99,7 +107,7 @@ const materialIndex=(()=>{
    if(!t)return '';
    const text=norm(q),name=v?String(v.name||''):'';
    const natural=grain(text),detected=grain(name);
-   const want=detected||natural||v?.frequency||grain(v?.measure||'');
+   const want=detected||(intervals.includes(v?.frequency)?v.frequency:'')||natural||grain(v?.measure||'');
    const have=t.frequency,rank=intervals.indexOf(want);
    if(rank>=0&&intervals.indexOf(have)>rank)return '收录的表是'+grainName[have]+'，不支持直接提取'+grainName[want]+'值。';
    if(typeof metadataSearch!=='undefined'){
@@ -133,8 +141,8 @@ const materialIndex=(()=>{
       }
     }
    }
-   for(const r of lookup(q)){
-     result.set(r.id,Math.max(result.get(r.id)||0,r.conflict?9:115+Math.min(20,r.score)));
+   for(const r of lookup(q,{directory:true})){
+     result.set(r.id,Math.max(result.get(r.id)||0,r.conflict&&!r.conflict.startsWith('仅覆盖厦门')?9:115+Math.min(20,r.score)));
    }
    if(!localArea(norm(q))&&!matches(q,DB.terms.other)){
      const indicators=detect(norm(q),metricList,4);
@@ -210,7 +218,7 @@ const observedData=(()=>{
    if(!['xiamen','world','weather','sea','museum','planet','student'].includes(a.kind))return null;
    try{
      const r=compute(a,{},await dataFor(a.kind)),req=recipe(r);
-     if(!reportReady(r)||!req||materialIndex.conflict(req,a))return null;
+     if(!reportReady(r)||!req||materialIndex.conflict(req,a)||r.sourceIds?.some(id=>S.exclude?.has(id)||!sourcing.permitted(id,a.limits)))return null;
      if(a.kind==='world'&&(!a.loc?.length||!a.metrics?.length||a.metrics.some(k=>!req.indicators.includes(k))||
          a.loc.some(c=>!req.countries.includes(c))))return null;
      if(a.range?.[0]&&a.range[0]<r.limits?.start||a.range?.[1]>r.limits?.end)return null;
@@ -244,13 +252,26 @@ const observedData=(()=>{
    preview(r,materialIndex.tableName(fact),reason,choose);
    if($('previewMeasure'))$('previewMeasure').onchange=e=>openTable(e.currentTarget.value,'',true);
  }
- async function sample(id){
-   const q=S.q||S.input||S.qdb||'';
-   const city=materialIndex.lookup(q).find(r=>r.id===id)||[...materialIndex.cityById.values()].find(r=>r.id===id);
-   if(city)return openTable(city.measure,city.conflict,true);
-   if(reportReady(S.report)&&S.report.sourceIds?.includes(id))return preview(S.report);
+ async function sample(id,catalog=false){
+   const q=sampleTopic(),current=S.view!=='course'&&S.report?.sourceIds?.includes(id)?S.report:null;
+   if(reportReady(current)&&!catalog&&id!=='geo-ghcn')return preview(current);
+   if(id==='xm-book'||id==='xm-tour'){
+    const hit=materialIndex.lookup(q).find(r=>r.id===id&&!r.conflict);
+    if(hit)return openTable(hit.measure,'',true);
+    if(catalog||!q||S.view==='finder'||S.view==='saved'){
+      const first=[...materialIndex.cityById.values()].find(r=>r.id===id);
+      if(first)return openTable(first.measure,'来源样表，可核对表名和字段。',true);
+    }
+    return toolDialog(id);
+   }
    const a=infer(samplesById[id][1]);
    try{
+    if(id==='geo-ghcn'){
+     const r=await stationSample();
+     if(!$('modal').open)return;
+     if(!r.rows.length){toast('年度汇总未覆盖所选年份。');return}
+     return preview({...r,empty:false},'年度汇总样本','每年一行。有效日数不足时，年度值留空。逐日分析请用逐日原始 CSV。');
+    }
     const r=compute(a,{},await dataFor(a.kind));
     if(!$('modal').open)return;
     preview(r,'样本数据','仅预览来源样本，未替换当前研究。');
@@ -258,7 +279,7 @@ const observedData=(()=>{
  }
  function listing(q,allowed,omit=new Set()){
    if(!q)return '';
-   const hits=materialIndex.lookup(q).filter(v=>allowed.has(v.id)&&!omit.has(v.measure)).slice(0,3);
+   const hits=materialIndex.lookup(q,{directory:true}).filter(v=>allowed.has(v.id)&&!omit.has(v.measure)).slice(0,3);
    const fields=hits.length||omit.size?[]:materialIndex.specificFields(q).filter(f=>allowed.has(f.source)).slice(0,3);
    if(fields.length)return '<div class="source-matches">'+fields.map(f=>{
      const src=sourceMap.get(f.source);
@@ -293,14 +314,26 @@ const observedData=(()=>{
       else if(checks[i]&&wrong.has(checks[i].source))checks[i]=null;
       if(wrong.has(v.source))delete v.source;
       if(!routes[i].length&&!hit){
-        v.intervalGap=[...wrong.values()][0];warnings.push(v.name+'：'+v.intervalGap);
+        const [sid,reason]=[...wrong][0];
+        v.intervalGap=sourceMap.get(sid).name+' · '+reason;warnings.push(v.name+'：'+v.intervalGap);
       }
     }
-    if(!hit||!sourceMap.has(hit.id)||S.exclude.has(hit.id)||only&&!isPublic(sourceMap.get(hit.id)))return;
+    if(!hit||!sourceMap.has(hit.id)||S.exclude.has(hit.id)||only&&!isPublic(sourceMap.get(hit.id))||
+       !sourcing.permitted(hit.id,plan.constraints||sourcing.restrictions(q)))return;
     const filter=id=>{
      routes[i]=routes[i].filter(s=>s.id!==id);
      if(v.source===id)delete v.source;
     };
+    if(hit.conflict?.startsWith('仅覆盖厦门')){
+     const rec={source:hit.id,status:'incomplete',table:materialIndex.tableName(hit),url:hit.url,
+       proof:hit.url,note:hit.conflict,warning:hit.conflict,localMeasure:hit.measure,alternatives:true};
+     const rest=sourceRecords(checks[i]).filter(p=>p.source!==hit.id);
+     if(!rest.length||rest.every(p=>p.status==='unchecked')){
+       checks[i]={...rec,bySource:[rec,...rest]};
+       routes[i]=[sourceMap.get(hit.id),...routes[i].filter(s=>s.id!==hit.id)];
+     }
+     return;
+    }
     if(hit.conflict){
      if(materialIndex.lookup(q,{part:v.name+' '+(v.terms||[]).join(' ')}).some(r=>!r.conflict&&r.id===hit.id))return;
      filter(hit.id);
@@ -309,7 +342,7 @@ const observedData=(()=>{
      if(!checks[i]||checks[i].source===hit.id||!checks[i].source){
        checks[i]={status:'gap',warning:issue,alternatives:true};
      }
-     v.intervalGap=hit.conflict;return;
+     v.intervalGap='已排除 '+materialIndex.tableName(hit)+' · '+hit.conflict;return;
     }
     const rec=materialIndex.makeRecord(hit,v);
     if(!rec||checks[i]?.status==='gap'&&checks[i].source&&checks[i].source!==hit.id)return;

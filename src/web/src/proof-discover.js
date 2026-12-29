@@ -9,8 +9,78 @@ const proofDiscover=(()=>{
     if(/[\u3400-\u9fff]/.test(a))return true;
     return new RegExp('(?:^|[^a-z0-9_])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:$|[^a-z0-9_])').test(s);
   };
-  const bundle=(db,verifySpec,campus={},official=[])=>({books:db.books,tables:db.tables,aliases:db.aliases,kinds:verifySpec.kinds,campus,official});
+  const bundle=(db,verifySpec,campus={},official=[])=>({books:{...db.books,...verifySpec.supplementBooks},
+    tables:[...db.tables,...arr(verifySpec.supplement)],surveys:verifySpec.surveys,aliases:db.aliases,kinds:verifySpec.kinds,campus,official,
+    links:Object.fromEntries(arr(typeof DB!=='undefined'?DB.sources:[]).filter(x=>db.tables.some(t=>t.wave&&t.source===x.id)).map(x=>[x.id,x.url]))});
   const institution=c=>c.url?new URL(c.url).hostname:'';
+  const years=s=>unique(Array.from(s.matchAll(/(?<!\d)(?:19|20)\d{2}(?!\d)/g),m=>m[0]));
+  // A publisher or a shared column code cannot select a survey round.
+  function round(c,catalog){
+    const identity=norm([c.source,...c.terms].join(' '));
+    const product=arr(catalog.surveys).find(p=>new RegExp(p.match,'i').test(identity));
+    if(!product)return;
+    const candidates=years([identity,c.start,c.end,...arr(c.covers)].join(' '));
+    const year=candidates.length===1?candidates[0]:'';
+    const source=year&&!new RegExp(product.exclude,'i').test([identity,...arr(c.covers)].join(' '))?product.years[year]:'';
+    return {product,source,year};
+  }
+  function publication(c,spec,catalog,needs){
+    const wave=round(c,catalog);
+    const addFind=note=>{if(note&&!c.find.includes(note))c.find=label([note,c.find].filter(Boolean).join(' '),550)};
+    const page=(link,note)=>{
+      const url=publicURL(link,spec).url;
+      if(!url)return;
+      if(!c.page&&url!==c.url){
+        c.page=url;
+        if(!c.url)c.why='已定位发布页，尚未核实原始字段和样本。';
+      }
+      if(url===c.page||url===c.url)addFind(note);
+    };
+    if(wave){
+      const rec=arr(catalog.tables).find(t=>t.source===wave.source);
+      const book=catalog.books?.[rec?.books?.[0]];
+      for(const key of ['url','page']){
+        const found=c[key]?.match(new RegExp(wave.product.urlYear,'i'));
+        if(found&&wave.year&&wave.year!==found[1]){
+          c[key]='';addFind('已排除与所需调查轮次不符的入口，请核对同轮次文件。');
+        }
+      }
+      if(!rec){addFind('待核对调查轮次及问卷对象，先查同轮码本和题干。');return}
+      const target=[...arr(c.covers),...c.terms,c.find].join(' ');
+      const concepts=Object.entries(book?.concepts||{}).filter(([key])=>new RegExp(key,'i').test(target)).flatMap(([,codes])=>codes);
+      const unsupported=code=>!Object.hasOwn(book?.fields||{},code)||concepts.length&&!concepts.includes(code)&&
+        Object.values(book.concepts).some(codes=>codes.includes(code));
+      const item=new RegExp(wave.product.item,'gi');
+      const unchecked=s=>Array.from(s.matchAll(item)).some(m=>unsupported(m[0]));
+      if(c.values.some(unchecked))c.issues.push('拟用题号尚未与同轮问卷及题义对齐，不能据此确认样本。');
+      if([...c.terms,...c.anchors,...c.values,...arr(c.covers)].some(unchecked)){
+        c.terms=c.terms.filter(s=>!unchecked(s));c.anchors=c.anchors.filter(s=>!unchecked(s));
+        const revise=s=>s.replace(item,code=>unsupported(code)?'题号待核':code);
+        if(c.covers)c.covers=c.covers.map((s,i)=>{
+          const n=c.for[i]-1,revised=revise(s);
+          if(needs?.[n]===s)needs[n]=revised;
+          return revised;
+        });
+        c.find=revise(c.find);
+        addFind('拟议题号缺少同轮码本依据或题义不符，请按变量含义核对原题和量表。');
+      }
+      page(rec.url||catalog.links?.[rec.source],rec.note);
+      if(/(?:code[ -]?book|码本|编码手册)/i.test(c.source)&&book?.url&&!c.url&&!/(?:发布页|database|数据文件)/i.test(c.source)){
+        const url=publicURL(book.url,spec).url;
+        if(url){c.url=url;c.why=''}
+      }
+      if(c.url&&book?.url&&publicURL(c.url,spec).url===publicURL(book.url,spec).url)c.catalogURL=true;
+      return;
+    }
+    const name=norm(c.source),terms=unique(c.terms).slice(0,5).join(' · ');
+    if(/(?:^|[^a-z])cfpb\b|consumer financial protection bureau/i.test(name)&&/consent order|执法|同意令|enforcement|处罚/i.test([name,...c.terms].join(' ')))
+      page('https://www.consumerfinance.gov/enforcement/actions/','在 CFPB 执法目录按案名和日期检索'+(terms?'（'+terms+'）':'')+'，进入案件页核对文书。');
+    if(/厦门/.test(name)&&/统计公报|经济和社会发展公报/.test(name)&&typeof DB!=='undefined'){
+      const periods=years([name,c.start,c.end,...arr(c.covers)].join(' '));
+      const url=periods.length===1&&DB.local?.city?.visits?.links?.[periods[0]];
+      if(url)page(url,'查阅'+periods[0]+'年厦门市统计公报原文。分区项目另查“各区经济”和修订注释，分别核对全市数与分区数。');
+    }
+  }
   function match(c,catalog){
     const matches=[],campus=arr(catalog.campus?.[c.id]);
     if(!catalog.books)return {id:c.id,matches,campus};
@@ -22,10 +92,13 @@ const proofDiscover=(()=>{
     const terms=new Set(raw);
     const bounds=[Number(c.start?.slice(0,4)),Number(c.end?.slice(0,4))];
     const when=t=>!Number.isFinite(bounds[0])||!Number.isFinite(bounds[1])||t>=bounds[0]&&t<=bounds[1];
-    const ranked=[];
+    const ranked=[],wave=round(c,catalog);
     for(const t of catalog.tables){
+      if(wave&&t.source!==wave.source)continue;
+      if(t.wave&&!wave&&(!bounds.every(Number.isFinite)||bounds[0]!==t.start||bounds[1]!==t.end))continue;
+      if(t.start&&bounds[1]<t.start||t.end&&bounds[0]>t.end)continue;
       const aliases=unique([t.title,...arr(t.aliases),...arr(catalog.aliases[t.source])].map(norm));
-      const exact=aliases.some(a=>contains(author,a));
+      const exact=wave?.source===t.source||aliases.some(a=>contains(author,a));
       const named=exact||aliases.some(a=>contains(names,a));
       for(const book of arr(t.books)){
         const b=catalog.books[book],kind=catalog.kinds[book]||'field';
@@ -33,10 +106,13 @@ const proofDiscover=(()=>{
         let same=false;
         if(!named&&host)try{same=host===new URL(b.url).hostname&&!['raw.githubusercontent.com','www.github.com','github.com','www.stats.gov.cn'].includes(host)}catch{}
         if(!named&&!same)continue;
+        const conceptText=[...arr(c.covers),...c.terms,...c.values,c.find].join(' ');
+        const concepts=Object.entries(b.concepts||{}).filter(([rule])=>new RegExp(rule,'i').test(conceptText)).flatMap(([,xs])=>xs);
         for(const [code,title]of Object.entries(b.fields)){
           const k=norm(code),v=norm(title),translate=norm(b.translations?.[code]);
           const isIdentifier=['field','parameter','item','category'].includes(kind)?columns.has(k)||c.terms.some(v=>norm(v)===k):terms.has(k)||k.length>=4&&contains(codes,k);
-          let score=isIdentifier?80:terms.has(v)||translate&&terms.has(translate)?60:0;
+          if(concepts.length&&!concepts.includes(code)&&Object.values(b.concepts).some(xs=>xs.includes(code)))continue;
+          let score=concepts.includes(code)?90:isIdentifier?80:terms.has(v)||translate&&terms.has(translate)?60:0;
           if(!score&&['table','indicator'].includes(kind)){
             const overlaps=descriptors.filter(u=>!columns.has(u)&&(contains(v,u)||contains(translate,u)));
             if(overlaps.length)score=Math.min(36,overlaps.reduce((s,u)=>s+u.length,0));
@@ -44,7 +120,8 @@ const proofDiscover=(()=>{
           if(!score||!named&&(!isIdentifier||k.length<6))continue;
           const year=book==='nbs'?Number(code.slice(0,4)):0;
           if(year&&!when(year)&&!when(year-1))continue;
-          ranked.push({score:score+(exact?5:0),year,kind,book,source:t.title,code,title:label(title,180),url:book==='nbs'?b.url+code:b.url,asof:b.date||'',byCode:isIdentifier});
+          const page=b.pages?.[code],url=book==='nbs'?b.url+code:b.url+(page?'#page='+page:'');
+          ranked.push({score:score+(exact?5:0),year,kind,book,source:t.title,code,title:label(title,180)+(page?' · 码本第 '+page+' 页':''),url,asof:b.date||'',byCode:isIdentifier,...(page?{page}:{}),...(t.wave?{period:t.start}:{})});
         }
       }
     }
@@ -52,13 +129,13 @@ const proofDiscover=(()=>{
     const titles=new Set(),precise=new Set(ranked.filter(v=>v.byCode).map(v=>v.book));
     for(const r of ranked){
       const k=r.book+' '+r.code;
-      if(titles.has(k)||precise.has(r.book)&&!r.byCode)continue;
+      if(titles.has(k)||precise.has(r.book)&&!r.byCode&&r.score<90)continue;
       if(r.book==='nbs'&&matches.filter(x=>x.book==='nbs'&&norm(x.title).replace(/^[\d\- ]+/,'')===norm(r.title).replace(/^[\d\- ]+/,'')).length>=2)continue;
       const {score,year,...item}=r;
       titles.add(k);matches.push(item);
       if(matches.length>=6)break;
     }
-    if(/(?:stats\.gov\.cn|国家统计局|国民经济和社会发展统计公报)/i.test(host+author)){
+    if(/(?:^|\.)stats\.gov\.cn$/i.test(host)||/国家统计局|中华人民共和国.{0,8}国民经济和社会发展统计公报/.test(author)){
       const byTable=[];
       for(const rec of arr(catalog.official)){
         if(!when(Number(rec.period)))continue;
@@ -129,5 +206,5 @@ const proofDiscover=(()=>{
     }
     return result;
   }
-  return {bundle,match,pack,routes};
+  return {bundle,match,pack,routes,publication};
 })();

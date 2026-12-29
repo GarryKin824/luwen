@@ -38,7 +38,115 @@ const sourcing=(()=>{
   if(sides.every(ids=>ids.length))return sides[0].filter(id=>sides[1].includes(id));
   return sides.find((ids,i)=>ids.length===1&&/^[a-z][a-z0-9-]{2,16}$/.test(pair[i+1]))||[];
  }
- const descriptions=DB.sources.map(s=>[s.id,norm(s.name+' '+(s.scope||''))]);
+ const policy=rules.constraints;
+ // Keep directory wording for the details view. Negative clauses are never positive search evidence.
+ const positive=s=>String(s||'').replace(new RegExp(policy.negative,'gi'),' ');
+ const descriptions=DB.sources.map(s=>[s.id,norm(s.name+' '+positive(s.scope))]);
+ const families=new Map(Object.entries(policy.families).map(([k,ids])=>[norm(k),ids]));
+ const namesByLength=[...new Set(DB.sources.flatMap(s=>[s.name,s.full,...(rules.aliases[s.id]||[])]).concat([...families.keys()])
+   .filter(Boolean).map(norm).filter(w=>w.length>=2))].sort((a,b)=>b.length-a.length);
+ function namedSource(value){
+  const text=norm(value);
+  for(const [outside,p] of Object.entries(policy.external)){
+   const m=text.match(new RegExp(p,'i'));
+   if(m)return {outside,rest:text.slice(m[0].length)};
+  }
+  const name=namesByLength.find(w=>text.startsWith(w)&&!(/[a-z0-9]$/.test(w)&&/^[a-z0-9]/.test(text.slice(w.length))));
+  if(name)return {ids:families.get(name)||resolve(name),rest:text.slice(name.length)};
+  const agencyName=text.match(new RegExp(policy.agency,'i'))?.[0];
+  if(agencyName)return {outside:agencyName,rest:text.slice(agencyName.length)};
+  const prefix=text.match(new RegExp(policy.sourcePrefix,'i'))?.[0];
+  if(prefix)return namedSource(text.slice(prefix.length));
+  // An unnamed publisher stays a lead. Do not treat indicators (GDP, NDVI...) as publishers.
+  const agency=text.match(/^([a-z][a-z0-9-]{2,14})(?=\s*(?:数据库|数据中心|档案库|原始库|站点档案|官方|发布|提供))/i);
+  return agency?{outside:agency[1].toUpperCase(),rest:text.slice(agency[1].length)}:null;
+ }
+ // Treat an explicitly named product as its own field namespace. A source
+ // from the same discipline cannot confirm another publisher's column names.
+ function requestedProduct(q){
+  const raw=String(q||'').normalize('NFKC').split(new RegExp(policy.fallback,'i'))[0];
+  if(!policy.namedRequest||match(policy.multipleProducts,raw))return;
+  const candidates=[];
+  for(const m of raw.matchAll(new RegExp(policy.namedRequest,'gi'))){
+    const name=m[2].trim(),left=raw.slice(0,m.index),right=raw.slice(m.index+m[0].length);
+    if(/(?:不|别|不可|禁止|排除|允许|可以|是否|任选|比如|优先|例如|尝试|资料|利|采|查|应)$/.test(left)||
+       /^\s*(?:[、/]|或|和|与|以及|之[间中]|比如|例如|对比|为例)/.test(right)||match(policy.unqualifiedProduct,name))continue;
+    const named=namedSource(name);
+    if(named?.ids?.length||named?.outside&&named.outside!==norm(name).split(/\s/)[0].toUpperCase())continue;
+    if(!m[1]&&!/[a-z][a-z\d-]{2,}/i.test(name)&&!/(?:大学|研究[院所]|机构|中心|委员会|学会|学院|统计局|档案馆|博物馆|图书馆).{2,}/.test(name))continue;
+    if(resolve(name).length||/(?:[ ](?:and|or)[ ]|结合|并用|和|以及|整理|检索|查找|调查研究)/i.test(name))continue;
+    if(!candidates.includes(name))candidates.push(name);
+  }
+  return candidates.length===1?candidates[0]:'';
+ }
+ function restrictions(q,old={}){
+  const input=norm(q),main=input.split(new RegExp(policy.fallback,'i'))[0];
+  const r={...old},include=[],exclude=[],outside=[];
+  const add=(pattern,deny)=>{
+   for(const m of main.matchAll(new RegExp(pattern,'gi'))){
+    if(!deny&&/不$|并非$/.test(main.slice(0,m.index)))continue;
+    let rest=main.slice(m.index+m[0].length);
+    for(let i=0;i<6;i++){
+     const item=namedSource(rest);if(!item)break;
+     if(item.ids)(deny?exclude:include).push(...item.ids);
+     if(item.outside&&!deny)outside.push(item.outside);
+     const sep=item.rest.match(new RegExp(policy.alternate,'i'));
+     if(!sep)break;
+     rest=item.rest.slice(sep[0].length);
+    }
+   }
+  };
+  add(policy.include,false);add(policy.exclude,true);
+  const requested=requestedProduct(q);
+  if(requested&&!include.length&&!outside.length)outside.push(requested);
+  if(/取消(?:数据)?来源限制|来源不限|不限(?:制)?(?:数据库|来源)|不再限定(?:来源|数据库)|其他库也可以|改用其他库|允许更换来源|也可用其他来源/.test(input)){
+   delete r.include;delete r.outside;delete r.exclude;
+   outside.length=include.length=0;
+  }
+  if(include.length||outside.length){
+   r.include=[...new Set(include)];r.outside=[...new Set(outside)];
+   if(r.exclude)r.exclude=r.exclude.filter(id=>!include.includes(id));
+  }
+  if(exclude.length)r.exclude=[...new Set([...(r.exclude||[]),...exclude])];
+  const campus=match(policy.accessCampus,main)||/厦大\s*(?:csmar|wind|ifind|国泰安|同花顺|万得)/.test(main);
+  if(campus||include.some(id=>sourceMap.get(id)?.kind==='馆藏'))r.publicOnly=false;
+  else if(match(policy.accessOnly,main)&&!/(?:备选|备用|后备|兜底)/.test(main.replace(/(?:只|仅).{0,8}(?:公开|免登录).*/,' ')))r.publicOnly=true;
+  if(/(?:优先|先查|先用|首选).{0,10}(?:学校|校内|校园网|厦大|馆藏)|馆藏优先|(?:厦大|馆藏|校园网).{0,80}(?:万一|备选|取不到|拿不到)/.test(input))r.campus=true;
+  if(/不再要求逐日|取消日频|允许月度|可以改(?:成|为)?月|同意改(?:成|为)?月/.test(input))delete r.daily;
+  else if(/逐日|日频|日度|每日|每天|按日/.test(main)&&/必须|老师要求|只(?:能|接受|允许)|不能|不得|不准|不允许|硬要求|严格|不可代替/.test(main))r.daily=true;
+  if(match(policy.region,main))r.region=true;
+  else if(/改(?:成|用|为).{0,6}(?:国家|全国|跨国)/.test(main))delete r.region;
+  if(match(policy.denominators,main))r.nav=true;
+  if(/(?:允许|可以|改为|加上|新增|需要)(?:重新|额外)?(?:发放问卷|做访谈|实地调查|现场采集)/.test(input))delete r.existingOnly;
+  if(match(policy.existingOnly,input))r.existingOnly=true;
+  if(/浮标|ndbc|buoy/.test(input)&&/(?:19|20)\d\d/.test(input))r.historicStation=true;
+  return r;
+ }
+ function permitted(id,r={}){
+  return (!r.include||r.include.includes(id))&&!r.exclude?.includes(id)&&(!r.publicOnly||sourceMap.get(id)?.kind==='公开');
+ }
+ function fits(id,v,context=''){
+  const text=norm(v.name+' '+v.measure);
+  if(policy.limits.some(rule=>rule.exclude.includes(id)&&!match(rule.unless,text)&&match(rule.match,rule.scope?text+' '+context:text)))return false;
+  const scope=sourceMap.get(id)?.scope;
+  if(!scope)return true;
+  const negative=scope.match(new RegExp(policy.negative,'gi'))||[];
+  return !negative.some(phrase=>[v.name,...(v.terms||[])].map(norm).some(k=>k.length>=2&&norm(phrase).includes(k)&&!norm(positive(scope)).includes(k)));
+ }
+ function descriptive(question){
+  const q=norm(question).replace(/(?:不要|不做|无需|不涉及|不用|不讨论|不检验|不分析|不作)(?:做)?(?:因果|相关性|相关|关系|回归|检验|影响)(?:推断|分析|检验|解释)?/g,'');
+  return match(policy.derived,q)&&!match(policy.relationship,q);
+ }
+ function incompatibleField(v,code,label){
+  return match(policy.categorical,norm(v.name))&&match(policy.quantity,code+' '+label);
+ }
+ function parentSources(name){
+  const ids=resolve(name);
+  if(ids.length)return ids;
+  const embedded=namedSource(name);
+  if(!embedded?.ids||!embedded.rest||!/(?:表|数据库|数据集|子库|数据|dataset|database)/i.test(embedded.rest))return [];
+  return embedded.ids.filter(k=>sourceMap.get(k)?.kind==='馆藏');
+ }
  const vocabulary=dictRows([...fieldPaths,...DB.concepts].filter(t=>!rules.noAutomatic.includes(t.id)),t=>[t.label,...t.words]);
  function distinct(items){
   const replaced=new Set(items.flatMap(t=>t.supersedes||[]));
@@ -67,7 +175,7 @@ const sourcing=(()=>{
   return v.mode==='manual'||match(rules.primary,v.name+' '+v.measure)||(v.mode==='collect'&&!hits.length);
  }
  function allowedSource(id,v,context){
-  return eligible(rules.sourceGuards[id]||{},norm(v.name+' '+v.measure+' '+context),context);
+  return fits(id,v,context)&&eligible(rules.sourceGuards[id]||{},norm(v.name+' '+v.measure+' '+context),context);
  }
  function columns(f){
   if(f.components)return f.components;
@@ -224,7 +332,7 @@ const sourcing=(()=>{
   }
   for(const name of new Set([v.name,...(v.terms||[]),...(v.databases||[])])){
    if(fieldRegistry.generic(name))continue;
-   const ids=resolve(name);
+   const ids=parentSources(name);
    if(ids.length){
     for(const id of ids){
      if(scores.has(id))scores.set(id,scores.get(id)+7);
@@ -253,5 +361,6 @@ const sourcing=(()=>{
   return [...new Set(valid)];
  }
  const leads=v=>names(v.databases).filter(name=>!resolve(name).length).slice(0,2);
- return {topics,primary,schema,evidence,overlap,allowedSource,score,resolve,eligible,names,leads,distinct,signal};
+ return {topics,primary,schema,evidence,overlap,allowedSource,score,resolve,eligible,names,leads,distinct,signal,
+  policy,positive,restrictions,permitted,fits,descriptive,incompatibleField,parentSources};
 })();
