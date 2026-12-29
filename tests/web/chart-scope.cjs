@@ -90,6 +90,27 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
   const change=await p.evaluate(()=>[document.querySelector('.question h1').textContent,priorContext().previous]);
   assert.match(change[0],/厦门大学/);assert.match(change[1].question,/厦门大学/);
   assert.equal(change[1].request.measure,'xmu');
+  const follow=async text=>{
+   const version=await p.evaluate(()=>S.version);
+   await p.fill('#followQ',text);
+   await p.press('#followQ','Enter');
+   await p.waitForFunction(old=>S.version>old&&S.view==='result'&&!!document.querySelector('#followQ'),version);
+   return p.evaluate(()=>({title:document.querySelector('.question h1')?.textContent,
+     head:S.report?.head,request:priorContext().previous.request,source:priorContext().evidence?.source}));
+  };
+  const single=await follow('只看2024年');
+  assert.equal(single.request?.measure,'xmu');assert.match(single.head,/47,734/);
+  const enrolled=await follow('只研究在校生人数');
+  assert.equal(enrolled.request?.measure,'xmu');assert.match(enrolled.title,/厦门大学/);
+  assert.match(enrolled.head,/2024 年.*在校生.*47,734/);assert.match(enrolled.source,/表 9-6/);
+  const grads=await follow('只看2025年毕业生人数');
+  assert.equal(grads.request?.measure,'xmu');assert.match(grads.head,/2025 年.*毕业生.*11,973/);
+  const switched=await follow('只研究2024年厦门六区常住人口');
+  assert.equal(switched.request?.measure,'pop');assert.doesNotMatch(switched.title,/厦门大学/);
+  await p.selectOption('#cityKey','xmu');
+  await p.waitForFunction(()=>S.report.cityKey==='xmu');
+  const other=await follow('只研究2024年北京大学在校生人数');
+  assert.notEqual(other.request?.measure,'xmu');assert.notEqual(other.request?.measure,'pop');
   assert.deepEqual(logs,[]);assert.deepEqual(http,[]);
   console.log('Chart CSV, original table, district and date selection, station coverage, source scope and handoff OK');
  }finally{await browser.close()}

@@ -133,6 +133,18 @@ test('pagination header, standalone field dictionary and calendar provenance sta
   await inspect({rows:dates,summaryRows:rows},true,'day order',check,dates);
 });
 
+test('a field dictionary takes precedence over administrative arrays even if a field name overlaps',async()=>{
+  const fields=Object.keys(rows[0]).map(name=>({fieldName:name,name:name.toUpperCase(),dataTypeName:'text'}));
+  const item={columns:fields,owners:[{id:'a',name:'group'}],permissions:[{station:'R8',day:days[0],signal:9}]};
+  const r=await one(check,item);
+  assert.equal(r.kind,'dictionary');
+  assert.deepEqual(r.dictionary.map(x=>x.column),['station','day','signal']);
+  assert.ok(!r.complete&&!r.rows);
+  assert.equal((await one(check,{...item,entries:rows})).kind,'rows');
+  assert.equal((await one(check,{...item,records:rows})).complete,2);
+  assert.notEqual((await one(check,{...item,error:'not authorized'})).kind,'dictionary');
+});
+
 test('JSON-stat status is an observation flag, SDMX checks only the selected dataset and series envelopes',async()=>{
   const options={...check,values:['value'],numbers:['value']};
   const other=rows.map(({station,day,signal:value})=>({station,day,value}));

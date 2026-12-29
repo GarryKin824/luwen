@@ -93,11 +93,32 @@ const courseReview=(()=>{
      return {...t,people:[propose?i+1:roles.indexOf(labels[i])+1],work:(propose?'建议主责（可调整）：':'')+work,output};
    });
  }
+ const refs=spec.taskReferences,customRoles=new RegExp(refs.custom);
+ // A role must be named in the plan and be the subject of a task action.
+ // Keep real column names, experiment labels and custom rosters intact.
+ function taskReferences(tasks,members,context,materials){
+   const roles=new Map();
+   if(members>1&&!customRoles.test(context)){
+     for(const [,a,b] of context.matchAll(new RegExp(refs.roster,'g'))){
+       const key=a||b,n=key.charCodeAt(0)-64;
+       if(n<=members)roles.set(key,n);
+     }
+   }
+   const columns=materials.some(m=>m.fields.some(f=>[f.name,f.column].some(v=>/^(?:first|pass)$/i.test(v))));
+   const actor=new RegExp(refs.actor,'g'),pilot=new RegExp(refs.pilot,'g');
+   for(const t of tasks)for(const k of ['work','output']){
+     if(!columns)t[k]=t[k].replace(pilot,'$1试做建议和通过条件');
+     if(roles.size)t[k]=t[k].replace(actor,(raw,before,group)=>{
+       const keys=group.match(/[A-J]/g);
+       return keys.every(r=>roles.has(r))?before+'组员 '+keys.map(r=>roles.get(r)).join('、')+' ':raw;
+     });
+   }
+ }
  // Run only on a fresh review, never on a saved schedule or manual edit.
  function reconcileOwners(tasks,members,draft,notes){
    if(!(members>1)||!draft||!tasks.length)return;
    const roles=Array.from({length:members},(_,i)=>String.fromCharCode(65+i));
-   const custom=/(?:组员|队员|成员)\s*\d+\s*[（(：:=是对应]*\s*[A-J]|[A-J]\s*[（(：:=是对应]*\s*(?:组员|队员|成员)\s*\d+/u.test(draft);
+   const custom=customRoles.test(draft);
    const all=tasks.length>1&&tasks.every(t=>t.people.length===members);
    if(!custom){
      let next=0,letters=false;
@@ -119,7 +140,7 @@ const courseReview=(()=>{
    // Letters in alternatives, treatment arms and chart names are not people.
    const names=tasks.map(t=>{
      if(/全组|全员|共同|一起|每人|人人|集体/.test(t.name+t.work))return;
-     return t.name.match(/^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])(?![A-Za-z0-9组类区站点方案])/u)?.[1]||
+     return t.name.match(/^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])(?![A-Za-z0-9]|\s*[组类区站点方案超])/u)?.[1]||
        t.work.match(/^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])\s*(?:负责|主责|牵头)(?!.*[，,、；;]\s*[A-J])/u)?.[1];
    });
    if(!roles.every(r=>names.includes(r)&&new RegExp('(?:队长|队员|组长|组员|成员|同学)\\s*'+r+'(?![A-Za-z])|(?:^|[^A-Za-z])'+r+'\\s*(?:同学|负责|担任|队长|组长)','u').test(draft)))return;
@@ -219,8 +240,30 @@ const courseReview=(()=>{
    }
    if(dropped)warnings.push('部分题号缺少同轮码本依据或题义不符，先按变量含义查原题，再选列。');
  }
+ // A short name can identify unrelated publishers or several products of one
+ // publisher. Resolve only that name; longer, independent matches still work.
+ function catalogGate(m){
+   const identity=norm([m.source,m.name].join(' '));
+   const context=norm([identity,m.page,m.lead,m.scope,...arr(m.fields).map(f=>f.name)].join(' '));
+   const selected=new Map();
+   for(const [word,rule] of Object.entries(DB.routing.homonyms||{})){
+     if(!explicit(word,context))continue;
+     const hits=Object.keys(rule.hints).filter(id=>rule.hints[id].some(h=>
+       /[\u3400-\u9fff]/.test(h)?context.includes(h):explicit(h,context)));
+     selected.set(word,hits.length===1?hits[0]:!hits.length?rule.default:'');
+   }
+   const years=[...new Set(norm([identity,m.scope,m.start,m.end].join(' ')).match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g)||[])].map(Number);
+   function period(t){
+     if(!years.length||t.wave)return true;
+     if(t.fixedPeriod)return years.includes(t.end)&&(years.length===1||years.includes(t.start));
+     return (!t.start||Math.max(...years)>=t.start)&&(!t.end||Math.min(...years)<=t.end);
+   }
+   const allows=(id,word)=>!selected.has(norm(word))||selected.get(norm(word))===id;
+   return {allows,period};
+ }
  function evidence(m,days){
    const {tables,samples,aliases}=DB.routing;
+   const gate=catalogGate(m);
    const books={...DB.routing.books,...DB.verifySpec.supplementBooks};
     const claimed=new Set(DB.sources.filter(s=>s.kind==='馆藏').flatMap(s=>arr(aliases[s.id])).map(norm));
    const source=norm(m.source);
@@ -228,9 +271,9 @@ const courseReview=(()=>{
     const w=norm(raw);
     const marked=new Set(raw.split(/[^a-zA-Z0-9]+/).filter(t=>(t.match(/[A-Z]/g)||[]).length>=2).map(norm));
    const allow=!['collect','make'].includes(m.kind);
-   const rating=alias=>{
+   const rating=(alias,id)=>{
      const x=norm(alias);
-     if(!x||!allow)return 0;
+     if(!x||!allow||!gate.allows(id,x))return 0;
      if(x===source||x===norm(m.name))return 4;
      if(/^[a-z]+$/.test(x)&&!marked.has(x))return 0;
       if(explicit(x,source))return 3;
@@ -241,7 +284,7 @@ const courseReview=(()=>{
    if(allow)for(const src of DB.sources){
      if(src.kind!=='馆藏')continue;
      const names=[src.name,src.full,...arr(aliases[src.id]),...arr(src.tags).filter(t=>/^[A-Z]{3,}$/.test(t)&&!claimed.has(norm(t)))];
-     const grade=Math.max(0,...names.map(rating));
+     const grade=Math.max(0,...names.map(a=>rating(a,src.id)));
      if(grade)ranking.push([grade,src.id]);
    }
    ranking.sort((a,b)=>b[0]-a[0]||String(a[1]).localeCompare(String(b[1])));
@@ -252,7 +295,7 @@ const courseReview=(()=>{
    }
    if(m.kind==='campus'&&!campus.length)m.kind=/现场|实地|拦访|当面询问|自行采集/.test([m.source,m.name,m.lead].join(' '))?'collect':'course';
    const wave=allow&&survey(m);
-   let matched=allow&&m.kind!=='collect'?tables.map(t=>[t,Math.max(0,...[t.source,t.title,...arr(t.aliases),...arr(aliases[t.source])].map(rating))])
+   let matched=allow&&m.kind!=='collect'?tables.filter(gate.period).map(t=>[t,Math.max(0,...[t.source,t.title,...arr(t.aliases),...arr(aliases[t.source])].map(a=>rating(a,t.source)))])
      .filter(x=>x[1]).sort((a,b)=>b[1]-a[1]||a[0].source.localeCompare(b[0].source)).map(x=>x[0]):[];
    const exact=matched.filter(t=>[t.source,t.title,...arr(t.aliases),...arr(aliases[t.source])].some(a=>source&&norm(a)===source));
     if(exact.length)matched=exact;
@@ -365,19 +408,75 @@ const courseReview=(()=>{
      break;
    }
  }
+ // Only compare explicit totals for one collection activity. A numbered
+ // deliverable can be one person's quota, and recovered rows are observations.
+ function checkTotals(p,draft){
+   const prefix='采集总量冲突';
+   const old=p.warnings.findIndex(w=>w.startsWith(prefix));
+   if(old>=0)p.warnings.splice(old,1);
+   const compact=s=>String(s||'').replace(/[* \t]/g,'');
+   const partial=/实际|实收|回收|已采|已收|有效|缺失|缺测|剔除|去重|抽查|试记|试扫|试采|试点|预试|子样本|其中|配额|每人|每组|各组|各自|人均|分批|第[一二三四五六七八九十\d]+(?:批|组|轮|阶段)|至少|最多|不超过/;
+   const claims=(value,scope='')=>compact(value).split(/[。；;\n]/).flatMap(line=>{
+     if(partial.test(scope+line))return [];
+     return [...line.matchAll(/(计划(?:合计|共计?|采集|记录)?|合计|总计|共计?)约?([1-9]\d{0,7})(次(扫描|巡查|观察|观测|测量|采集|访谈)|[条行](?:(扫描|巡查|观察|观测|测量|采集|访谈)?记录)?)(?=$|[，,。；;、：:（(）)])/g)]
+       .map(m=>({planned:m[1].startsWith('计划'),n:m[2],unit:m[3],kind:m[4]||m[5]||''}));
+   });
+   const plans=claims(draft).filter(c=>c.planned);
+   const kinds=new Set(plans.map(c=>c.kind).filter(Boolean));
+   if(new Set(plans.map(c=>c.n)).size!==1||kinds.size!==1)return;
+   const [kind]=kinds,target=plans.find(c=>c.kind);
+   const perRow=compact(draft).split(/[。；;\n]/).some(line=>line.includes(kind)&&
+     /每(?:行|条记录).{0,32}(?:一次|一个.{0,6}时点)|每次.{0,18}一(?:行|条记录)/.test(line));
+   const checks=[
+     ...p.tasks.map(t=>['任务',t.name+t.work,t.work+'；'+t.output]),
+     ...p.materials.filter(m=>m.kind==='collect').map(m=>['采集表',m.name,m.test])
+   ];
+   for(const [where,name,value]of checks){
+     const other=claims(value,name).find(c=>c.n!==target.n&&(c.kind?c.kind===kind:name.includes(kind))&&
+       (perRow||c.unit.startsWith('次')===target.unit.startsWith('次')));
+     if(!other)continue;
+     p.warnings.unshift(prefix+'。方案计划 '+target.n+' '+target.unit+'，分工中的'+where+'写了 '+other.n+' '+other.unit+'。请先统一全组交付总量，实际回收数另记。');
+     return;
+   }
+ }
+ // A second planning pass can lose restrictions that the first pass retained.
+ // Keep quotes and assignments intact. Only qualify a newly proposed fallback.
+ function surveyLimits(front,tasks,draft,instructions,warnings,fresh){
+   if(!/问卷|调查/.test(instructions+draft))return;
+   const restricted=/本班|同班|同一班|单班|一个班/.test(instructions)||/(?:只|仅)调查(?:本班|同班|一个班)|扩班.{0,8}(?:许可|同意)/.test(draft);
+   const single=restricted&&
+     !/不同班|多班|各班|不限(?:于)?(?:本班|同班|一个班)|(?<!不)(?:允许|可(?:以)?)(?:扩班|跨班|换班|扩到)/.test(instructions);
+   const expands=s=>/(?:[2-9两二三四五六七八九]个(?:同年级)?班|其他班|另一个班|多个?班|扩班|换班|跨班)/.test(s)&&
+     !/许可|同意|获批|不扩|禁止|不得|不跨|不换/.test(s);
+   const assignments=tasks.map(t=>t.work+' '+t.output);
+   const outside=single&&(expands(front.fallback)||assignments.some(s=>expands(s)&&/调查|招募|发放|抽样|扩班|换班/.test(s)));
+   const midpoint=/秩相关|Spearman/i.test(draft)&&/按(?:档位顺序|等级)编码/.test(draft)&&
+     !/(?:指定|要求|必须|改用).{0,6}(?:组中值|中点)/.test(instructions)&&assignments.some(s=>/组中值.{0,24}(?:折算|换算)/.test(s)&&!/不用|不按|不取|避免|敏感性|稳健性/.test(s));
+   if(!outside&&!midpoint)return;
+   const fixed=/禁止扩班|不得扩班|不允许扩班/.test(instructions);
+   if(fresh&&single&&expands(front.fallback))
+     front.fallback='先按本班实际回收数报告，样本不足时只列频数。'+(fixed?'':'以下扩班办法须经许可后再采用。'+front.fallback);
+   warnings.unshift('分工与方案冲突。'+(single?(fixed?'只调查本班。':'只调查本班，扩班须先获许可。'):'')+
+     (midpoint?'秩相关按档位顺序编码，不把组中值当作实测值。':''));
+ }
  function studyChecks(draft,p,conditions,brief){
    const body=draft.replace(/[* \t]/g,''),notes=[],source=brief.replace(/[* \t]/g,'');
    rehearsal(body,source,notes);
    calendar(body,source,notes);
-   const constraints=conditions.replace(/[* \t]/g,'')+'\n'+body;
+   const supplied=conditions.replace(/[* \t]/g,''),constraints=supplied+'\n'+body;
    const windows=constraints.match(/(?:共|合计|覆盖|[需须]排|安排|=)(\d{1,3})个?(?:可能的|可用的?|观察)?(?:窗(?:口)?|时段|班次)/);
-   const cap=constraints.match(/每人(?:最多|不超过?|至多|≤)(\d{1,3})个?(?:观察)?(?:窗(?:口)?|时段|班次)/);
+   const limit=/每人(?:最多|不超过?|至多|≤)(\d{1,3})个?(?:观察)?(?:窗(?:口)?|时段|班次)/;
+   const given=supplied.match(limit),cap=given||body.match(limit);
    if(p.members&&windows&&cap){
      const demand=+windows[1],supply=p.members*Number(cap[1]);
-     if(demand>supply)notes.push('若要覆盖 '+demand+' 个时段，按方案每人最多 '+cap[1]+' 个，'+p.members+' 人只能覆盖 '+supply+' 个，还缺 '+(demand-supply)+' 个。请分开列试记和正式观察。');
+     if(demand>supply)notes.push((given?'按题面每人最多 '+cap[1]+' 个时段':'若采用草稿中每人最多 '+cap[1]+' 个时段的假设')+'，'+p.members+' 人至多覆盖 '+supply+' 个，距 '+demand+' 个还缺 '+(demand-supply)+' 个。'+(given?'':'请先确认个人上限。')+'试记和正式观察分开计数。');
    }
-   if(/停收[^\n。]{0,16}仍在/.test(body)&&/(?:离场|收工)[^\n。]{0,16}仍在/.test(body))
-     notes.push('停收新到者和结束观察有两个时点。先统一在途记录的最终判定时点，同一人只归一类，再算分母。');
+   if(/停收[^\n。]{0,16}仍在/.test(body)&&/(?:离场|收工)[^\n。]{0,16}仍在/.test(body)&&
+      !/停收.{0,10}(?:终止观察|判定为|不再跟踪)/.test(supplied)){
+     const queue=/排队|等待|等候/.test(body)&&/开始服务|服务开始|上机|开始办理|开始使用/.test(body);
+     notes.push(queue?'停收后不再纳入新到者，已入组者跟到离场，每人只记一次。已知到达和开始服务的时刻，就能计算等待时长。离场时服务未完，服务时长留空。放弃者单列，仍在排队者只记等待下限。':
+       '停收新到者和结束观察有两个时点。先统一在途记录的最终判定时点，同一人只归一类，再算分母。');
+   }
    if(/剔除[^。\n]{0,10}时段记录/.test(body)&&/剔除[^。\n]{0,10}时段[A-Z]\/[A-Z]/.test(body))
      notes.push('剔除整个时段与只剔除部分状态会改变分母。请先统一采集表和分析规则。');
    for(const m of body.matchAll(/(?:^|[，、；：\n])([\u4e00-\u9fff]{1,8}率)[（(=]([A-Z]\/\([A-Z](?:\+[A-Z]){1,10}\))/gu))
@@ -434,7 +533,9 @@ const courseReview=(()=>{
    }
    if(!materials.length)warnings.push('未能提取材料清单，请检查首稿中的出处。');
    if(arr(obj.requirements).length!==requirements.length||arr(obj.materials).length!==materials.length)warnings.push('部分条目无法解析，请对照首稿。');
-   const tasks=schedule(obj.tasks,p,warnings,restoredAnswer!==undefined&&isObject(review)?'':draft);
+   const fresh=!(restoredAnswer!==undefined&&isObject(review)),instructions=sourceBrief+'\n'+direction;
+   const tasks=schedule(obj.tasks,p,warnings,fresh&&!customRoles.test(instructions)?draft:'');
+   if(fresh)taskReferences(tasks,p.members,instructions+'\n'+draft,materials);
    warnings.push(...timing(tasks),...studyChecks(draft,p,direction+'\n'+sourceBrief,sourceBrief));
    const design=designFields(draft,materials);
     if(arr(obj.alerts).length>40)warnings.push('只列前 40 条提醒，请对照首稿。');
@@ -447,12 +548,14 @@ const courseReview=(()=>{
    if(!front.first||!front.pass)warnings.push('先定好试做步骤和通过条件，再扩大工作量。');
    if(!front.fallback)warnings.push('缺少受阻时的备选，请确认是否需要向老师说明。');
    checkItems(materials,front,tasks,warnings);
+   surveyLimits(front,tasks,draft,instructions,warnings,fresh);
+   checkTotals({warnings,tasks,materials},draft);
    const gates=cutoffs(trace?.current?.plan).filter(x=>!anchor(front.pass).includes(anchor(x)));
    if(gates.length)front.pass=[front.pass,'正式样本另按核验计划检查覆盖条件（'+gates.join('、')+'）。试样通过后还要核对全量数据。'].filter(Boolean).join('　');
    const constraints=submission(sourceBrief,draft);
    return {version:spec.version,params:p,...front,requirements,materials,tasks,alerts,anchors,design,constraints,
      warnings:[...new Set(warnings)],samples:[],evidence:materials.map(m=>evidence(m,p.days))};
  }
- return {spec,system,parameters,question,request,conversation,followupInput,followup:spec.followup,safeCopy,decode,schedule,timing,evidence,assess,positive,missingDesign,survey,agrees};
+ return {spec,system,parameters,question,request,conversation,followupInput,followup:spec.followup,safeCopy,decode,schedule,timing,checkTotals,evidence,assess,positive,missingDesign,survey,agrees,catalogGate};
 })();
 

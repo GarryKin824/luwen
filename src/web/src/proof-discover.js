@@ -13,6 +13,8 @@ const proofDiscover=(()=>{
     tables:[...db.tables,...arr(verifySpec.supplement)],surveys:verifySpec.surveys,aliases:db.aliases,kinds:verifySpec.kinds,campus,official,
     links:Object.fromEntries(arr(typeof DB!=='undefined'?DB.sources:[]).filter(x=>db.tables.some(t=>t.wave&&t.source===x.id)).map(x=>[x.id,x.url]))});
   const institution=c=>c.url?new URL(c.url).hostname:'';
+  const material=c=>({kind:'data',source:c.source,name:c.source,lead:'',fields:[],page:c.page||c.url,
+    scope:[...arr(c.terms),...arr(c.covers),c.start,c.end].join(' ')});
   const years=s=>unique(Array.from(s.matchAll(/(?<!\d)(?:19|20)\d{2}(?!\d)/g),m=>m[0]));
   // A publisher or a shared column code cannot select a survey round.
   function round(c,catalog){
@@ -93,11 +95,13 @@ const proofDiscover=(()=>{
     const bounds=[Number(c.start?.slice(0,4)),Number(c.end?.slice(0,4))];
     const when=t=>!Number.isFinite(bounds[0])||!Number.isFinite(bounds[1])||t>=bounds[0]&&t<=bounds[1];
     const ranked=[],wave=round(c,catalog);
+    const gate=typeof courseReview!=='undefined'&&courseReview.catalogGate?.(material(c));
     for(const t of catalog.tables){
+      if(gate&&!gate.period(t))continue;
       if(wave&&t.source!==wave.source)continue;
       if(t.wave&&!wave&&(!bounds.every(Number.isFinite)||bounds[0]!==t.start||bounds[1]!==t.end))continue;
       if(t.start&&bounds[1]<t.start||t.end&&bounds[0]>t.end)continue;
-      const aliases=unique([t.title,...arr(t.aliases),...arr(catalog.aliases[t.source])].map(norm));
+      const aliases=unique([t.title,...arr(t.aliases),...arr(catalog.aliases[t.source])].map(norm)).filter(a=>!gate||gate.allows(t.source,a));
       const exact=wave?.source===t.source||aliases.some(a=>contains(author,a));
       const named=exact||aliases.some(a=>contains(names,a));
       for(const book of arr(t.books)){
@@ -206,5 +210,5 @@ const proofDiscover=(()=>{
     }
     return result;
   }
-  return {bundle,match,pack,routes,publication};
+  return {bundle,match,pack,routes,publication,material};
 })();

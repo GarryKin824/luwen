@@ -223,7 +223,7 @@ const courseResult=(()=>{
  }
  function issues(s){
    const current=s.trace?.answer||s.restoredAnswer||s.draft||'';
-   const checks=[...designCheck.notes(current,s.sourceBrief,s.params?.members),
+   const checks=[...designCheck.notes(current,[s.direction,s.sourceBrief].filter(Boolean).join('\n'),s.params?.members),
      ...courseIntake.languageNotes(current,[s.sourceBrief,s.direction].filter(Boolean).join('\n'))];
    return checks.length?`<aside class="cr-issues"><strong>需要核对</strong>${courseView.warn(checks)}</aside>`:'';
  }

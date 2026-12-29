@@ -400,6 +400,7 @@ function adjust(id,value){
  if(r?.kind==='table'){
   const next={...r.settings,[id]:['cx','cy'].includes(id)?Number(value):value};
   if(id==='filter'){next.level='';next.exclude='no'}
+  else if($('level')?.tagName==='INPUT')next.level=$('level').value.trim();
   if(id==='calc')next.cx=undefined;
   for(const field of ['lower','code'])if($(field))next[field]=$(field).value.trim();
   S.opts=next;
@@ -435,6 +436,20 @@ function follow(text){
  }
  if(r&&r.kind!=='table'){
   const a=infer(text),loc=a.loc,ps=a.range;
+  if(r.kind==='xiamen'&&S.opts.cityKey){
+   // A manual switch supersedes the opening question. Only a column or a
+   // date filter can refine the selected table without a new lookup.
+   const focus=a.query.replace(/\s/g,'').replace(/^(?:只研究|只看|仅看|只考虑|只用|限定在?|限制在|改看)/,'')
+    .replace(/^(?:从|截至)?(?:\d{4}年?(?:[到至—–~-]\d{4}年?)?(?:以来|起|之后|之前|开始|至今)?|去年|今年|(?:最近|近|过去)[一二两三四五六七八九十\d]+年)的?/,'')
+    .replace(/[?。！!]+$/,'');
+   const col=DB.local.city[r.cityKey].columns.findIndex(name=>focus===norm(name)||focus===norm(name)+'人数');
+   if(col>=0&&!r.compare&&(!ps.some(valid)||!r.hideTime)){
+    S.active={...S.active,query:a.query,cityKey:r.cityKey,compare:''};
+    if(ps.some(valid)){S.opts.start=ps[0]??r.limits.start;S.opts.end=ps[1]??r.limits.end}
+    adjust('cityView',String(col));return;
+   }
+   if(focus||!ps.some(valid)||r.hideTime)return ask(text);
+  }
   if(r.kind==='world'&&loc.length&&(!a.metrics.length||/换|改|就看|加上|对比|再看/.test(text))){
    S.opts.loc=/加上|再加|也加/.test(text)?[...new Set([...r.where,...loc])].slice(0,5):loc;
    S.opts.view=r.hasPair?'dual':'time';
@@ -464,7 +479,7 @@ function dialogData(all=false){
  const selected=dataSlice(S.report),r=all?S.report:selected;
  const switcher=selected!==S.report?btn(all?'data':'fullData',all?'当前分类':'全部分类','','link'):'';
  const title='数据表 · '+r.rows.length.toLocaleString()+' 行';
- const body=`<div class="table-wrap"><table><thead><tr>${r.keys.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>
+ const body=`<div class="table-wrap${r.kind==='table'&&r.settings?.agg==='share'?' share-table':''}"><table><thead><tr>${r.keys.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>
  ${r.rows.slice(0,300).map(row=>'<tr>'+row.map((v,i)=>'<td>'+esc(observedData.cell(r,v,i))+'</td>').join('')+'</tr>').join('')}
  </tbody></table></div>${r.rows.length>300?'<p class="muted">预览前 300 行，下载包含所有行。</p>':''}<div class="dialog-tail">${switcher}${btn(all?'csvAll':'csv',icon('download',16)+'下载 CSV','','primary')}</div>`;
  showDialog(title,body);

@@ -85,14 +85,17 @@ const sourceCheck=(()=>{
    if(/[\u3400-\u9fff]/u.test(a))return true;
    return new RegExp('(?:^|[^a-z0-9])'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:$|[^a-z0-9])').test(n);
  };
+ const materialIdentity=s=>({name:s.table,source:s.name,kind:'data',page:s.page,start:s.start,end:s.end,lead:'',fields:s.fields||[]});
  function sources(s){
-   const db=built(),n=norm(s.name),t=norm(s.table);
+   const db=built(),n=norm(s.name),t=norm(s.table),gate=courseReview.catalogGate(materialIdentity(s));
    const ranked=[];
    db.tables.forEach(item=>{
+     if(!gate.period(item))return;
      let weight=0;
      if(s.reader==='wdi'&&item.source==='ext-world-bank-wdi')weight=10;
      for(const k of [item.source,item.title,...arr(item.aliases),...arr(db.aliases[item.source])]){
        const a=norm(k);
+       if(!gate.allows(item.source,a))continue;
        if(a&&a===n||a&&a===t)weight=Math.max(weight,5);
        else if(hasAlias(n,a)||hasAlias(t,a))weight=Math.max(weight,2);
      }
@@ -145,7 +148,7 @@ const sourceCheck=(()=>{
      });
      return {name:f.name,column:f.column,hits:best.slice(0,3),snapshots};
    });
-   const campus=courseReview.evidence({name:s.table,kind:'data',source:s.name,lead:'',fields:[]},1).campus.map(x=>({name:x.name,url:x.url,access:x.requirement?.text||'',until:x.until||'',status:x.status||'',asof:x.requirement?.asof||''}));
+   const campus=courseReview.evidence(materialIdentity(s),1).campus.map(x=>({name:x.name,url:x.url,access:x.requirement?.text||'',until:x.until||'',status:x.status||'',asof:x.requirement?.asof||''}));
    return {refs,tables:tables.slice(0,6),fields,campus};
  }
  const analyze=q=>({plan:q,items:q.sources.map(s=>({catalog:catalog(s),request:endpoint(s)}))});

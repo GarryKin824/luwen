@@ -83,7 +83,7 @@ const courseOutput=(()=>{
      const parts=[(i+1)+'. '+m.name+'　'+courseReview.spec.kinds[m.kind],
        m.source?'来源线索　'+m.source:'',m.lead?'获取方法　'+m.lead:'',m.scope?'范围与口径　'+m.scope:'',
        ...e.campus.map(h=>[h.name,access[h.access],h.until,h.requirement?.text,h.url].filter(Boolean).join(' · ')),
-       ...e.registry.map(h=>[h.title,h.url].filter(Boolean).join(' · '))];
+       ...e.registry.map(h=>[h.title,h.url,h.note].filter(Boolean).join(' · '))];
      for(const [j,f]of m.fields.entries()){
        const ef=e.fields[j];
        parts.push([f.name,f.column,f.unit,trace[ef.status]].filter(Boolean).join(' · '),...receipt(ef));
@@ -114,12 +114,15 @@ const courseOutput=(()=>{
      const items=new Map(),allWork=[];
      for(const t of sorted){
        const when=t.start===null&&t.day===null?'日期待定':(params.days?'':'建议')+days(t);
-       const linked=t.people.length===params.members&&/(?:^|[，；、;\s])[A-J](?![a-zA-Z0-9])/.test(t.work);
+       const named=/(?:^|[，,；;。：:\s])组员\s*[0-9]/.test(t.work);
+       const linked=t.people.length===params.members&&(named||/(?:^|[，；、;\s])[A-J](?![a-zA-Z0-9])/.test(t.work));
        if(t.people.length===params.members&&!linked){
          allWork.push(when+' '+line(t.name));continue;
        }
        const who=t.people.length===params.members?'全组':people(t,params);
-       const note=linked?line(t.work):line(t.output)||line(t.work);
+       // A second teammate may have a handoff only in the action, not the deliverable.
+       const note=named?[...new Set([line(t.work),line(t.output)].filter(Boolean))].join(' · '):
+         linked?line(t.work):line(t.output)||line(t.work);
        const task=when+' '+(t.work.startsWith('建议主责')?'建议负责 ':'')+(note||line(t.name));
        if(!items.has(who))items.set(who,[]);
        items.get(who).push(task);

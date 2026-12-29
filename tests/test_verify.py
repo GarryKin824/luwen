@@ -22,6 +22,19 @@ def execute(s,table=None,edits=None):
 def pack(s):
     return json.dumps(dict(sources=[s]),ensure_ascii=False)
 class Check(unittest.TestCase):
+    def test_homonyms_and_publication_window(self):
+        def paths(source, title, lo=None, hi=None):
+            request = cv.normalize(plan(name=source,table=title,start=lo,end=hi,fields=[text('value')]))
+            result = cv.catalog(request)
+            return [x['name'] for x in result['campus']], [x['id'] for x in result['refs']]
+        self.assertEqual(paths('ACS','期刊 · American Chemical Society'), (['ACS'],[]))
+        self.assertEqual(paths('ACS','人口估计',2018,2022), ([],['us-acs']))
+        self.assertEqual(paths('ACS','人口估计',2015,2019), ([],[]))
+        self.assertEqual(paths('ACS','年报'), ([],[]))
+        self.assertEqual(paths('CNKI','论文'), (['中国知网 CNKI'],[]))
+        self.assertEqual(paths('JCR','分区')[0],['JCR（Web of Science）'])
+        self.assertEqual(paths('CEIC','CEIC中国经济数据库')[0],['CEIC 中国经济数据库'])
+
     def test_proposals_untrusted(self):
         for bad in [plan(where={}),plan(keys='station'),plan(areas='USA'),plan(start='2020'),plan(start=2018,end=None),
             plan(where=[dict(column='kind',values=['A',None])]),plan(fields=[dict(name='v',type='numeric')]),plan(fields=[]),
@@ -81,6 +94,10 @@ class Check(unittest.TestCase):
                 (plan(fields=[number('new')]),dict(mapping=['v'])),(plan(where=[dict(column='x',values=['X'])]),{})]
         proposals=[intl(),plan(name='Crossref',fields=[text('DOI')]),plan(name='中国统计年鉴',fields=[text('2011/html/B0101C.HTM')]),plan(reader='socrata',table='City Service Calls',code='data.cityofnewyork.us'),
                    plan(name='ENTSO-E Transparency Platform'),plan(name='中国知网'),plan(name='City',reader='fred',code='CPIAUCSL'),plan(keys='x'),plan(time=12)]
+        for name,title,lo,hi in [('ACS','期刊 · American Chemical Society',None,None),('ACS','统计数据',None,None),
+                                ('ACS','社区调查 · 人口',2018,2022),('data.census.gov','ACS 5-year',2011,2015),
+                                ('CEIC','CEIC全球经济数据库',None,None),('OUP','Oxford Journals',None,None)]:
+            proposals.append(plan(name=name,table=title,start=lo,end=hi))
         for t in cv.base._catalog()[0]['tables']:
             proposals.append(plan(name=t['title'],table=t['title'],fields=[text('not_test_123')]))
         db=cv.base.dataset()

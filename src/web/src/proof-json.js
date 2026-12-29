@@ -568,6 +568,10 @@ const proofJSON=(()=>{
       }).map(c=>c.path));
       // Preserve collisions between dotted literal names and nested routes.
       const identified=candidates.filter(c=>named.has(c.path));
+      // A catalog may contain lists of owners, grants, releases or approvals.
+      // Shared keys (e.g. "id") cannot turn those lists into observations.
+      // A named record collection still takes precedence over a dictionary.
+      if(dict&&!identified.length)return dict;
       if(identified.length&&identified.length<candidates.length){
         candidates.splice(0,candidates.length,...identified);
         flags.push('另有用途未标明的记录组，仅按明示的明细组核对。');

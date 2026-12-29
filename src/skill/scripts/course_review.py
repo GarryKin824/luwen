@@ -168,12 +168,41 @@ def _individual_steps(task, roles):
     return items
 
 
+_REFS = {key: re.compile(pattern) for key, pattern in SPEC['taskReferences'].items()}
+
+
+def _task_references(tasks, members, context, materials):
+    """Only clarify generated actions identifying an established teammate."""
+    roles = {}
+    if (members or 0) > 1 and not _REFS['custom'].search(context):
+        for a, b in _REFS['roster'].findall(context):
+            key = a or b
+            n = ord(key) - 64
+            if n <= members:
+                roles[key] = n
+    columns = any(f[k].lower() in ('first', 'pass') for m in materials
+                  for f in m['fields'] for k in ('name', 'column'))
+
+    def actor(match):
+        keys = re.findall('[A-J]', match[2])
+        if not all(r in roles for r in keys):
+            return match[0]
+        return match[1] + '组员 ' + '、'.join(str(roles[r]) for r in keys) + ' '
+
+    for task in tasks:
+        for key in ('work', 'output'):
+            if not columns:
+                task[key] = _REFS['pilot'].sub(r'\1试做建议和通过条件', task[key])
+            if roles:
+                task[key] = _REFS['actor'].sub(actor, task[key])
+
+
 def _owners(tasks, members, draft, notes):
     """Only a fresh model review can propose owners. Imports have no draft."""
     if not members or members <= 1 or not draft or not tasks:
         return
     roles = 'ABCDEFGHIJ'[:members]
-    custom = re.search(r'(?:组员|队员|成员)\s*\d+\s*[（(：:=是对应]*\s*[A-J]|[A-J]\s*[（(：:=是对应]*\s*(?:组员|队员|成员)\s*\d+', draft)
+    custom = _REFS['custom'].search(draft)
     grouped = len(tasks) > 1 and all(len(t['people']) == members for t in tasks)
     if not custom:
         rows, next_member, letters = [], 0, False
@@ -198,7 +227,7 @@ def _owners(tasks, members, draft, notes):
     def owner(t):
         if re.search('全组|全员|共同|一起|每人|人人|集体', t['name'] + t['work']):
             return None
-        return (re.match(r'^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])(?![A-Za-z0-9组类区站点方案])', t['name'])
+        return (re.match(r'^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])(?![A-Za-z0-9]|\s*[组类区站点方案超])', t['name'])
                 or re.match(r'^(?:队长|队员|组长|组员|成员|同学)?\s*([A-J])\s*(?:负责|主责|牵头)(?!.*[，,、；;]\s*[A-J])', t['work']))
 
     names = [owner(t) for t in tasks]
@@ -331,12 +360,40 @@ def _explicit(alias, text, acronyms):
     return bool(re.search(r'[\u3400-\u9fff]', alias))
 
 
-def _rank(index, material, *, exact_source=False):
+def catalog_gate(material):
+    """Use a publisher's independent identifiers to resolve shared names."""
+    identity = _norm(' '.join(str(material.get(k) or '') for k in ('source','name')))
+    context = _norm(' '.join([identity, *(str(material.get(k) or '') for k in ('page','lead','scope')),
+                             *(f.get('name','') for f in material.get('fields',[]))]))
+    selected = {}
+    for word, rule in _catalog()[0].get('homonyms',{}).items():
+        if not _explicit(word, context, {word}):
+            continue
+        hits = [key for key, hints in rule['hints'].items() if any(
+            h in context if re.search(r'[\u3400-\u9fff]',h) else _explicit(h,context,{h}) for h in hints)]
+        selected[word] = hits[0] if len(hits)==1 else rule['default'] if not hits else ''
+    dates = identity + ' ' + ' '.join(str(material.get(k) or '') for k in ('scope','start','end'))
+    years = {int(y) for y in re.findall(r'(?<!\d)(?:19|20)\d{2}(?!\d)', _norm(dates))}
+
+    def period(t):
+        if not years or t.get('wave'):
+            return True
+        if t.get('fixedPeriod'):
+            return t.get('end') in years and (len(years)==1 or t.get('start') in years)
+        return ((not t.get('start') or max(years) >= t['start']) and
+                (not t.get('end') or min(years) <= t['end']))
+
+    return (lambda key, word: selected.get(_norm(word),key)==key), period
+
+
+def _rank(index, material, *, exact_source=False, gate=None):
     if material['kind'] in ('collect', 'make'):
         return []
     source, name = _norm(material['source']), _norm(material['name'])
+    allows, period = gate or catalog_gate(material)
     if exact_source:
-        exact = sorted(key for key, names in index.items() if source in names)
+        index = {k:v for k,v in index.items() if period(_catalog()[3].get(k,{}))}
+        exact = sorted(key for key, names in index.items() if source in names and allows(key,source))
         if exact:
             return exact
     context = material['source'] + ' ' + material['name']
@@ -354,7 +411,7 @@ def _rank(index, material, *, exact_source=False):
 
     ranked = []
     for key, names in index.items():
-        rank = max(map(score, names), default=0)
+        rank = max((score(a) for a in names if allows(key,a)), default=0)
         if rank:
             ranked.append((-rank, key))
     return [key for _, key in sorted(ranked)]
@@ -418,7 +475,8 @@ def _check_items(materials, front, tasks, warnings):
 def evidence(material, days):
     """Resolve explicit sources, then look for exact, case-sensitive column codes."""
     routing, official, names, tables, titles = _catalog()
-    campus = course.campus(_rank(names, material)[:4], days if days is not None else 1)
+    gate = catalog_gate(material)
+    campus = course.campus(_rank(names, material, gate=gate)[:4], days if days is not None else 1)
     if days is None:
         for hit in campus:
             hit['due'] = None
@@ -428,7 +486,7 @@ def evidence(material, days):
         where = ' '.join(material[k] for k in ('source', 'name', 'lead'))
         material['kind'] = 'collect' if re.search('现场|实地|拦访|当面询问|自行采集', where) else 'course'
     wave = survey(material) if material['kind'] not in ('collect', 'make') else None
-    keys = _rank(titles, material, exact_source=True)
+    keys = _rank(titles, material, exact_source=True, gate=gate)
     if wave:
         keys = [wave['source']] if wave['table'] else []
         if keys:
@@ -619,22 +677,97 @@ def _calendar(body, brief, notes):
         break
 
 
+def _collection_conflict(draft, tasks, materials):
+    """Compare explicit totals for the same collection activity, never replace a reported count."""
+    partial = re.compile(r'实际|实收|回收|已采|已收|有效|缺失|缺测|剔除|去重|抽查|试记|试扫|试采|试点|预试|子样本|其中|配额|'
+                         r'每人|每组|各组|各自|人均|分批|第[一二三四五六七八九十0-9]+(?:批|组|轮|阶段)|至少|最多|不超过')
+    count = re.compile(r'(计划(?:合计|共计?|采集|记录)?|合计|总计|共计?)约?([1-9][0-9]{0,7})'
+                       r'(次(扫描|巡查|观察|观测|测量|采集|访谈)|[条行](?:(扫描|巡查|观察|观测|测量|采集|访谈)?记录)?)'
+                       r'(?=$|[，,。；;、：:（(）)])')
+
+    def claims(value, scope=''):
+        for line in re.split(r'[。；;\n]', re.sub(r'[* \t]', '', value)):
+            if partial.search(scope + line):
+                continue
+            for match in count.finditer(line):
+                yield match[1].startswith('计划'), match[2], match[3], match[4] or match[5] or ''
+
+    plans = [(n, unit, kind) for planned, n, unit, kind in claims(draft) if planned]
+    kinds = {kind for _, _, kind in plans if kind}
+    if len({n for n, _, _ in plans}) != 1 or len(kinds) != 1:
+        return ''
+    target, target_unit, kind = next(row for row in plans if row[2])
+    per_row = any(kind in line and re.search(r'每(?:行|条记录).{0,32}(?:一次|一个.{0,6}时点)|每次.{0,18}一(?:行|条记录)', line)
+                  for line in re.split(r'[。；;\n]', re.sub(r'[* \t]', '', draft)))
+    checks = [('任务', t['name'] + t['work'], t['work'] + '；' + t['output']) for t in tasks]
+    checks.extend(('采集表', m['name'], m['test']) for m in materials if m['kind'] == 'collect')
+    for where, name, value in checks:
+        for _, n, unit, activity in claims(value, name):
+            if (n != target and (activity == kind if activity else kind in name)
+                    and (per_row or unit.startswith('次') == target_unit.startswith('次'))):
+                return (f'采集总量冲突。方案计划 {target} {target_unit}，分工中的{where}写了 {n} {unit}。'
+                        '请先统一全组交付总量，实际回收数另记。')
+    return ''
+
+
+def _survey_limits(front, tasks, draft, instructions, warnings):
+    """Carry the population and ordinal analysis forward without rewriting quotes or tasks."""
+    if not re.search(r'问卷|调查', instructions + draft):
+        return
+    restricted = (re.search(r'本班|同班|同一班|单班|一个班', instructions)
+                  or re.search(r'(?:只|仅)调查(?:本班|同班|一个班)|扩班.{0,8}(?:许可|同意)', draft))
+    single = restricted and not re.search(
+        r'不同班|多班|各班|不限(?:于)?(?:本班|同班|一个班)|(?<!不)(?:允许|可(?:以)?)(?:扩班|跨班|换班|扩到)', instructions)
+
+    def expands(text):
+        return (re.search(r'[2-9两二三四五六七八九]个(?:同年级)?班|其他班|另一个班|多个?班|扩班|换班|跨班', text)
+                and not re.search(r'许可|同意|获批|不扩|禁止|不得|不跨|不换', text))
+
+    assignments = [t['work'] + ' ' + t['output'] for t in tasks]
+    outside = single and (expands(front['fallback']) or any(
+        expands(s) and re.search(r'调查|招募|发放|抽样|扩班|换班', s) for s in assignments))
+    midpoint = (re.search(r'秩相关|Spearman', draft, re.I) and re.search(r'按(?:档位顺序|等级)编码', draft)
+                and not re.search(r'(?:指定|要求|必须|改用).{0,6}(?:组中值|中点)', instructions)
+                and any(re.search(r'组中值.{0,24}(?:折算|换算)', s)
+                        and not re.search(r'不用|不按|不取|避免|敏感性|稳健性', s) for s in assignments))
+    if not outside and not midpoint:
+        return
+    fixed = re.search(r'禁止扩班|不得扩班|不允许扩班', instructions)
+    if single and expands(front['fallback']):
+        front['fallback'] = '先按本班实际回收数报告，样本不足时只列频数。' + (
+            '' if fixed else '以下扩班办法须经许可后再采用。' + front['fallback'])
+    scope = ('只调查本班。' if fixed else '只调查本班，扩班须先获许可。') if single else ''
+    method = '秩相关按档位顺序编码，不把组中值当作实测值。' if midpoint else ''
+    warnings.insert(0, '分工与方案冲突。' + scope + method)
+
+
 def _study_checks(draft, params, conditions, brief=''):
     body = re.sub(r'[* \t]', '', draft)
     source = re.sub(r'[* \t]', '', brief)
     notes = []
     _rehearsal(body, source, notes)
     _calendar(body, source, notes)
-    combined = re.sub(r'[* \t]', '', conditions) + '\n' + body
+    supplied = re.sub(r'[* \t]', '', conditions)
+    combined = supplied + '\n' + body
     windows = re.search(r'(?:共|合计|覆盖|[需须]排|安排|=)([0-9]{1,3})个?(?:可能的|可用的?|观察)?(?:窗(?:口)?|时段|班次)', combined)
-    cap = re.search(r'每人(?:最多|不超过?|至多|≤)([0-9]{1,3})个?(?:观察)?(?:窗(?:口)?|时段|班次)', combined)
+    limit = re.compile(r'每人(?:最多|不超过?|至多|≤)([0-9]{1,3})个?(?:观察)?(?:窗(?:口)?|时段|班次)')
+    given = limit.search(supplied)
+    cap = given or limit.search(body)
     if params['members'] and windows and cap:
         demand, supply = int(windows[1]), params['members'] * int(cap[1])
         if demand > supply:
-            notes.append(f"若要覆盖 {demand} 个时段，按方案每人最多 {cap[1]} 个，{params['members']} 人只能覆盖 "
-                         f"{supply} 个，还缺 {demand - supply} 个。请分开列试记和正式观察。")
-    if re.search(r'停收[^\n。]{0,16}仍在', body) and re.search(r'(?:离场|收工)[^\n。]{0,16}仍在', body):
-        notes.append('停收新到者和结束观察有两个时点。先统一在途记录的最终判定时点，同一人只归一类，再算分母。')
+            premise = f'按题面每人最多 {cap[1]} 个时段' if given else f'若采用草稿中每人最多 {cap[1]} 个时段的假设'
+            confirm = '' if given else '请先确认个人上限。'
+            notes.append(f"{premise}，{params['members']} 人至多覆盖 {supply} 个，距 {demand} 个还缺 "
+                         f"{demand - supply} 个。{confirm}试记和正式观察分开计数。")
+    if (re.search(r'停收[^\n。]{0,16}仍在', body) and re.search(r'(?:离场|收工)[^\n。]{0,16}仍在', body)
+            and not re.search(r'停收.{0,10}(?:终止观察|判定为|不再跟踪)', supplied)):
+        queue = re.search('排队|等待|等候', body) and re.search('开始服务|服务开始|上机|开始办理|开始使用', body)
+        if queue:
+            notes.append('停收后不再纳入新到者，已入组者跟到离场，每人只记一次。已知到达和开始服务的时刻，就能计算等待时长。'
+                         '离场时服务未完，服务时长留空。放弃者单列，仍在排队者只记等待下限。')
+        else:
+            notes.append('停收新到者和结束观察有两个时点。先统一在途记录的最终判定时点，同一人只归一类，再算分母。')
     if re.search(r'剔除[^。\n]{0,10}时段记录', body) and re.search(r'剔除[^。\n]{0,10}时段[A-Z]/[A-Z]', body):
         notes.append('剔除整个时段与只剔除部分状态会改变分母。请先统一采集表和分析规则。')
     for label, formula in re.findall(r'(?:^|[，、；：\n])([\u4e00-\u9fff]{1,8}率)[（(=]([A-Z]/\([A-Z](?:\+[A-Z]){1,10}\))', body):
@@ -735,7 +868,10 @@ def _assess(obj, params, brief='', draft='', *, direction='', verification_stop=
     materials = _materials(raw, warnings)
     if len(rules) != len(requirements) or len(raw) != len(materials):
         warnings.append('部分条目无法解析，请对照首稿。')
-    tasks = _schedule(_items(obj.get('tasks')), params, warnings, draft)
+    instructions = brief + '\n' + direction
+    tasks = _schedule(_items(obj.get('tasks')), params, warnings, '' if _REFS['custom'].search(instructions) else draft)
+    if not imported:
+        _task_references(tasks, params['members'], instructions + '\n' + draft, materials)
     warnings.extend(_study_checks(draft, params, direction + '\n' + brief, brief))
     design = _design_fields(draft, materials)
     if len(tasks) > 1 and (params['members'] or 0) > 1 and all(len(t['people']) == params['members'] for t in tasks):
@@ -759,6 +895,11 @@ def _assess(obj, params, brief='', draft='', *, direction='', verification_stop=
     if not result['fallback']:
         warnings.append('缺少受阻时的备选，请确认是否需要向老师说明。')
     _check_items(materials, result, tasks, warnings)
+    if not imported:
+        _survey_limits(result, tasks, draft, instructions, warnings)
+    conflict = _collection_conflict(draft, tasks, materials)
+    if conflict:
+        warnings.insert(0, conflict)
     if imported:
         _handoff_checks(obj, materials, requirements, anchors, warnings)
     else:

@@ -124,6 +124,59 @@ def add_profiles(routing, topics):
     routing["probes"]=probes
 
 
+def catalog_homonyms(sources, routing):
+    """Compile only names shared by different products. The clients use the
+    same publisher/subject evidence, without maintaining lists of exceptions."""
+    def clean(s):
+        return ' '.join(unicodedata.normalize('NFKC', s or '').lower().split())
+    by_id = {s['id']: s for s in sources}
+    tables = {t['source']: t for t in routing['tables']}
+    by_name, labels = {}, {}
+    claimed = {clean(a) for s in sources if s['kind']=='馆藏' for a in routing['aliases'].get(s['id'], [])}
+    for k, s in by_id.items():
+        t = tables.get(k, {})
+        if not t and s['kind'] != '馆藏':
+            continue
+        acronyms = [a for a in s.get('tags', []) if re.fullmatch(r'[A-Z]{3,}',a) and clean(a) not in claimed]
+        aliases = [s['name'], s.get('full'), t.get('title'), *acronyms,
+                   *routing['aliases'].get(k, []), *t.get('aliases', [])]
+        labels[k] = {clean(a) for a in [*aliases, *s.get('tags', [])] if a}
+        for a in map(clean, aliases):
+            if re.fullmatch(r'[a-z]{3,12}', a):
+                by_name.setdefault(a, set()).add(k)
+    result = {}
+    for name, ids in sorted(by_name.items()):
+        if len(ids) < 2:
+            continue
+        choices, primary = {}, []
+        for k in sorted(ids):
+            s, t = by_id[k], tables.get(k, {})
+            tokens = set(labels[k])
+            if re.search(r'(?<![a-z0-9])' + name + r'(?![a-z0-9])', clean(s['name'])):
+                primary.append(k)
+            hostname = urlsplit(s.get('direct') or s['url']).hostname
+            if hostname:
+                tokens.add(hostname)
+                if hostname.count('.') >= 2:
+                    tokens.add(hostname.split('.', 1)[1])
+            for z in list(tokens):
+                if ' ' in z:
+                    tokens.update(re.findall(r'[a-z]{5,}', z))
+            for z in (s.get('subject'), t.get('family')):
+                for part in re.findall(r'[\u3400-\u9fff]{2,}', clean(z)):
+                    tokens.add(part)
+                    if part.endswith('统计') and len(part) >= 4:
+                        tokens.add(part[:-2])
+            tokens.difference_update({name, '理学', '工学', '医学', '社会科学', '综合', 'american', 'society', 'series', 'bureau', 'survey', 'community', 'journal', 'journals', 'science', 'database'})
+            choices[k] = {z for z in tokens if len(z) >= 2}
+        # Terms shared by two entries cannot tell them apart.
+        unique = {k: sorted(v.difference(*(w for other, w in choices.items() if other != k)))
+                  for k, v in choices.items()}
+        same_kind = len({by_id[k]['kind'] for k in ids}) == 1
+        result[name] = dict(hints=unique, default=primary[0] if same_kind and len(primary)==1 else '')
+    return result
+
+
 @lru_cache(maxsize=1)
 def dataset():
     snapshot=json.loads(read(ASSETS/"snapshot.json"))
@@ -237,6 +290,7 @@ def dataset():
                       for s in sources}
     for s in sources:
         s["tags"]=list(dict.fromkeys(s["tags"]+routing["aliases"].get(s["id"],[])))
+    routing["homonyms"]=catalog_homonyms(sources,routing)
     if len(ids)!=len(sources) or len(subjects)!=len({t["id"] for t in subjects}):
         raise ValueError("Duplicate records")
     for x in sources+subjects:

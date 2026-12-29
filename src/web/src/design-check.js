@@ -110,9 +110,23 @@ const designCheck=(()=>{
    p.method=align(p.method);p.steps=p.steps.map(align);
    for(const v of p.variables)v.measure=align(v.measure);
  }
+ // Preserve same-day joins between input series. A future outcome needs the
+ // following session, unless the series already carries the base date as key.
+ function nextSession(p){
+   const scope=[p.question,p.unit,p.method,...p.steps].join('。');
+   const lead=/(?:下一|下个|下一个|次一)交易日|t\s*[+＋]\s*1(?!\d)/i;
+   if(!/交易日/.test(scope)||!lead.test(scope))return;
+   for(const v of p.variables){
+     if((!lead.test(v.name+v.measure)&&!/次日/.test(v.name))||/已(?:前移|移位|错位|映射)|基准日键|滞后键/.test(v.measure))continue;
+     const value=v.measure.replace(/(^|[；;，,。])\s*(?:与|和)\s*(?:t\s*日?|当日)\s*按(?:交易日期|交易日|日期)(?:匹配|对齐|合并|配对)(?=$|[；;，,。])/ig,
+       '$1按交易所日历取 t 的下一交易日值');
+     if(value.length<=500)v.measure=value;
+   }
+ }
  function plan(p,request,previous){
    const q=compact(request);
    intervalNotation(p,request);
+   nextSession(p);
    const scope=p.question+p.unit;
    if(fieldwork.test(scope+' '+p.method)){
      schedule(p,q,previous);
@@ -147,13 +161,18 @@ const designCheck=(()=>{
    const span=s.match(/(\d{1,3})(?:天|个(?:观察日|工作日|周[一二三四五六日](?:\/周[一二三四五六日])?))×(?:每天)?(\d{1,2})个?时段[=＝](\d{1,4})个?(?:可能的|可用的?)?(?:窗|时段)/);
    const count=s.match(/(?:合计|总计|预计)(?:约)?(\d{1,4})个?(?:窗|时段)/);
    if(span&&count&&+span[1]*+span[2]===+span[3]&&+count[1]>+span[3]){
-     const cap=s.match(/每人(?:最多|不超过?|至多|≤)(\d{1,3})个?(?:观察)?(?:窗|时段)/);
+     const limit=/每人(?:最多|不超过?|至多|≤)(\d{1,3})个?(?:观察)?(?:窗(?:口)?|时段|班次)/;
+     const given=compact(request).match(limit),cap=given||s.match(limit);
      const supply=cap&&members&&members*+cap[1];
-     checks.push('可选时段上限为 '+span[1]+' × '+span[2]+' = '+span[3]+' 个。'+(supply&&supply<+span[3]?'按每人最多 '+cap[1]+' 个，'+members+' 人至多覆盖 '+supply+' 个。':'')+'原估计的 '+count[1]+' 个不可用，先按日期排班，试记与正式样本分开计数。');
+     const capacity=supply&&supply<+span[3]?(given?'按题面每人最多 '+cap[1]+' 个时段':'若采用草稿中每人最多 '+cap[1]+' 个时段的假设')+'，'+members+' 人至多覆盖 '+supply+' 个。'+(given?'':'请先确认个人上限。'):'';
+     checks.push('可选时段上限为 '+span[1]+' × '+span[2]+' = '+span[3]+' 个。'+capacity+'原估计的 '+count[1]+' 个不可用，先按日期排班，试记与正式样本分开计数。');
    }
-   if(/停收[^。\n]{0,15}仍在(?:队列|排队)/.test(s)&&/离场[^。\n]{0,12}仍在(?:队|排队)/.test(s)&&
-      !/停收.{0,10}(?:终止观察|判定为|不再跟踪)/.test(compact(request)))
-     checks.push('停收后不再纳入新到者。已入组者跟到离场，期间已完成或放弃的按实际状态记，离场仍在等待的只记一次。');
+   if(/停收[^。\n]{0,16}仍在(?:队列|排队)/.test(s)&&/(?:离场|收工)[^。\n]{0,16}仍在(?:队|排队)/.test(s)&&
+      !/停收.{0,10}(?:终止观察|判定为|不再跟踪)/.test(compact(request))){
+     checks.push(/开始服务|服务开始|上机|开始办理|开始使用/.test(s)?
+       '停收后不再纳入新到者，已入组者跟到离场，每人只记一次。已知到达和开始服务的时刻，就能计算等待时长。离场时服务未完，服务时长留空。放弃者单列，仍在排队者只记等待下限。':
+       '停收后不再纳入新到者。已入组者跟到离场，期间已完成或放弃的按实际状态记，离场仍在等待的只记一次。');
+   }
    if(/主分析剔除(?:该|整个?)时段记录/.test(s)&&/主分析剔除(?:该|整个?)时段[A-Z]\/[A-Z]/.test(s))
      checks.push('主分析对异常时段有两套剔除范围。请先选定整段或指定类别，分子和分母同步筛选。');
    return checks;

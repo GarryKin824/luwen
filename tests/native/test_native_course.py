@@ -218,6 +218,57 @@ class Native(unittest.TestCase):
         ambiguous = course_review.review(**args, review_json=encode(dict(checklist, materials=[material,material])))
         self.assertTrue(all(len(m['fields']) == 1 for m in ambiguous['materials']))
 
+    def test_collection_totals_and_proposed_limits(self):
+        draft = '每行是一个站点的一次巡查。计划 72 次巡查。'
+        def assess(output, body=draft, brief='三人观察', materials=None):
+            task = dict(name='现场巡查', work='覆盖所有站点', output=output, start=1, day=5, people=[1,2,3])
+            return course_review.review(**PARAMS, brief=brief, draft=body,
+                                        review_json=encode(dict(tasks=[task], materials=materials or [])))
+        output = '全组合计36条巡查记录'
+        result = assess(output)
+        self.assertRegex(result['warnings'][0], '总量冲突.*72.*36')
+        self.assertEqual(result['tasks'][0]['output'], output)
+        for partial in ('实际回收合计36条巡查记录','第一批合计36条巡查记录','每人计划24条巡查记录',
+                        '试记合计36条巡查记录','子样本合计36条巡查记录','共36条访谈记录','合计72条巡查记录','36条巡查记录'):
+            self.assertNotIn('总量冲突', encode(assess(partial)['warnings']))
+        self.assertNotIn('总量冲突', encode(assess(output, draft+'另一方案计划48次巡查。')['warnings']))
+        self.assertNotIn('总量冲突', encode(assess(output, '每行是半天汇总。计划72次巡查。')['warnings']))
+        ledger = dict(kind='collect', name='巡查台账', test='合计约36条，另记漏扫。', fields=[])
+        self.assertRegex(assess('提交记录', materials=[ledger])['warnings'][0], '总量冲突.*72.*36')
+        body = '共8个时段，每人最多2个时段。'
+        self.assertRegex(encode(assess('排班',body)['warnings']), '若采用草稿.*还缺 2 个')
+        self.assertIn('还缺 5 个', encode(assess('排班',body,'每人最多1个时段。')['warnings']))
+        self.assertNotIn('还缺', encode(assess('排班',body,'每人最多3个时段。')['warnings']))
+
+    def test_consistent_survey_and_waiting_rules(self):
+        def assess(brief, draft):
+            action = dict(name='汇总', work='按组中值折算分钟', output='统计表', people=[1], start=1, day=1)
+            body = dict(fallback='样本不足则扩到其他班级。', tasks=[action])
+            return course_review.review(**PARAMS, brief=brief, draft=draft, review_json=encode(body))
+        draft = '本班一次问卷，按档位顺序编码后计算秩相关。'
+        plan = assess('只调查本班学生，匿名问卷。', draft)
+        self.assertRegex(plan['fallback'], '本班.*许可')
+        self.assertRegex(plan['warnings'][0], '本班.*按档位顺序')
+        self.assertEqual(assess('调查本班，允许扩班。', draft)['fallback'], '样本不足则扩到其他班级。')
+        line = '排队观察。停收时仍在队列者记滞留，离场时仍在排队者也记滞留。开始服务并观察到服务结束才算完成。'
+        self.assertRegex(encode(assess('排队观察', line)['warnings']), '开始服务.*等待时长.*服务时长.*留空')
+        self.assertNotIn('跟到离场', encode(assess('停收即终止观察', line)['warnings']))
+
+    def test_trading_day_pairing(self):
+        import study
+        rows = [dict(name='次日收益', measure='计算t+1日收益；与t日按交易日期匹配，单位%。'),
+                dict(name='交易日期', measure='用于t与t+1同日历日匹配。'),
+                dict(name='当日价格', measure='收盘价与净值按交易日期匹配。'),
+                dict(name='次日收益', measure='已前移一日；与t日按交易日期匹配。')]
+        raw = dict(question='当日成交量与下一交易日收益有何关系？', unit='每行一个交易日', method='按日比较',
+                   variables=rows, steps=['先核对'], limitation='口径待核', fallback='另取样本')
+        result = study.clean_plan(raw)
+        for row in result['variables'][:2]:
+            self.assertRegex(row['measure'], '交易所日历.*下一交易日')
+        for i in (2, 3):
+            self.assertEqual(result['variables'][i]['measure'], rows[i]['measure'])
+        self.assertEqual(study.clean_plan(result), result)
+
     def test_public_numbers_and_false_evidence(self):
         text = course_review.scrub('组长：核对截止日期20240229，100000000元，编号 87654321人，13123456789人。组长：测试同学。')
         for expected in ['组长：核对', '20240229', '100000000元']:

@@ -14,7 +14,7 @@ def main():
     catalog = dataset()
     routing = catalog['routing']
     web = ROOT / 'src/web/src'
-    data = dict(sources=catalog['sources'], routing={key: routing[key] for key in ('tables','aliases','samples','books')},
+    data = dict(sources=catalog['sources'], routing={key: routing[key] for key in ('tables','aliases','samples','books','homonyms')},
                 course=json.loads((SKILL/'assets/course.json').read_text('utf8')),
                 verifySpec=json.loads((SKILL/'assets/course_verify.json').read_text('utf8')),
                 courseReview=json.loads((SKILL/'assets/course_review.json').read_text('utf8')))
@@ -34,6 +34,11 @@ def main():
             material(src['name'], kind='campus')
     for name, code in [('WDI','date'),('OpenAlex + OBIS','id'),('WDI','Date'),('无来源','secret')]:
         material(name, code)
+    for name, label, scope in [('ACS','期刊 / American Chemical Society',''),('ACS','人口统计','2018至2022'),
+                               ('ACS','数据',''),('data.census.gov','ACS 5-year','2011–2015 或 2015–2019'),
+                               ('CEIC','CEIC中国',''),('CEIC','CEIC全球经济数据库',''),('JCR','期刊分区','')]:
+        material(name, name=label)
+        materials[-1]['scope']=scope
     for source, name in [('Open-Meteo', 'Daily wind speed'), ('Report', 'Who counts the votes?'),
                          ('Reading', 'Which choice was made?'), ('', 'WHO figures'),
                          ('', '使用 iFinD 终端'), ('', '来自 ＷＤＩ 的某表')]:
@@ -52,8 +57,17 @@ def main():
     tasks = [dict(name=role, start=1, day=1, people=[1], work='取30天样例', output='样本表')
              for role in ('A选题', 'B核验', 'C文献')]
     roster = dict(checklist, tasks=tasks)
+    roles = 'B 主责，A 协助；C 主责出图。'
+    handover = dict(checklist, tasks=[
+        dict(name='清洗', start=1, day=1, people=[2], work='按 first 与 pass 在两个街区试样', output='清洗表，A 抽查 20 行'),
+        dict(name='首图', start=2, day=2, people=[3], work='A 组、B 超、实验组 A、样本 A；B 写说明', output='图注，A 与 C 交叉检查')
+    ])
     stop = '连续≥365天，否则换频率。内部备注'
     cases = [
+        dict(brief='交接', draft=roles, review=handover),
+        dict(brief='交接', direction='组员1对应C', draft=roles, review=handover),
+        dict(brief='交接', draft=roles, review=dict(handover, materials=[
+            dict(name='原表', kind='data', fields=[dict(column='first'), dict(column='pass')])])),
         dict(brief='提交调研设计', draft='队长A、队员B、队员C', review=roster, trace=dict(current=dict(plan=dict(stop=stop)))),
         dict(brief='提交调研设计', draft='方案A、方案B、方案C', review=roster),
         dict(brief='提交调研设计', draft='情景实验（折扣高/低 × 取餐早/晚），受访者对每个情景给购买意愿打分。', review=checklist),

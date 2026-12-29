@@ -49,3 +49,53 @@ test('unknown filters and unsupported estimates never yield downloadable ranking
   assert.ok(r.empty,q);assert.deepEqual(r.rows,[]);assert.deepEqual(r.points,[]);
  }
 });
+const sessions='小组,余额,成功,人数,上年成功率\n东,0,1,1,80\n东,0,0,10,70\n东,1,0,1,70\n西,0,0,1,99\n西,1,1,1,78\n北,1,0,10,40';
+test('conditional proportions report their denominator and keep zero populations blank',()=>{
+ const q='按小组分组，余额=0时计算成功的占比';
+ const r=run(sessions,q);
+ assert.deepEqual(r.rows,[['东',50,1,2],['西',0,0,1],['北',null,0,0]]);
+ assert.deepEqual(r.points,[['东',50],['西',0]]);
+ assert.deepEqual(run(sessions+'\n东,3,1,2,85',q).rows,r.rows);
+ assert.deepEqual(run(sessions,'按小组分组，余额=0时求成功平均值').rows,[['东',.5,2],['西',0,1]]);
+ assert.equal(run(sessions,'按小组分组，人数=1时求成功平均值').rows.find(row=>row[0]==='东')[2],2);
+ assert.equal(run(sessions,'按小组分组，人数=10时求成功平均值').rows.find(row=>row[0]==='东')[2],1);
+});
+test('unresolved population cannot silently turn into a full sample even on confirm',()=>{
+ const q='按小组分组，计算成功的比例，分母为各组符合条件的尝试次数';
+ for(const question of [q,'按小组分组，计算符合条件时的成功均值','按小组分组，人数=3时求成功均值']){
+  const r=run(sessions,question,null,{confirmed:true});
+  assert.ok(r.pending);assert.deepEqual(r.rows,[]);
+ }
+ const custom=run(sessions,q,null,{filter:'1',level:'0',confirmed:true});
+ assert.deepEqual(custom.rows[0],['东',50,1,2]);
+ assert.deepEqual(run(sessions,'画图',custom.settings).rows,custom.rows);
+ assert.equal(run(sessions,'按小组求上年成功率的平均值').rows[2][1],40);
+});
+test('ratio requires a binary event, not its own filter, an arbitrary count or a fraction of invalid codes',()=>{
+ for(const question of ['按小组分组，求全部记录中人数的占比','按小组分组，计算成功=1的占比','按小组分组，人数=10且余额=0时的成功比例']){
+  assert.deepEqual(run(sessions,question).rows,[],question);
+ }
+ const t='小组,人数,成功\n东,2,1\n西,3,9\n东,2,0';
+ assert.deepEqual(run(t,'按小组分组，计算全部记录成功的占比',null,{confirmed:true}).rows,[]);
+});
+test('many distinct counts remain filterable without rendering every observed number',()=>{
+ const t='类别,人数,达标\n'+Array.from({length:60},(_,i)=>'一组,'+i+','+(i===0?1:0)).join('\n');
+ const a=run(t,'按类别分组，人数=0时的达标占比');
+ assert.deepEqual(a.rows,[['一组',100,1,1]]);
+ const b=run(t,'按类别分组，计算达标占比',null,{filter:'1',level:'0.0',confirmed:true});
+ assert.deepEqual(b.rows,a.rows);
+ assert.ok(run(t,'按类别分组，人数=61时的达标占比').empty);
+});
+test('daily extremes preserve source times and ties after removing a declared missing code',()=>{
+ const table='采样时间,浓度\n2025-01-02 10:30,7\n2025-01-01 09:10,91\n2025-01-02 11:30,7\n2025-01-02 12:30,-1\n2025-01-01 10:00,4';
+ const hi=run(table,'剔除浓度=91后的每日最大浓度和峰值对应时间');
+ assert.equal(hi.settings.agg,'max');
+ assert.deepEqual(hi.rows,[['2025-01-01',4,1,1,'2025-01-01 10:00'],['2025-01-02',7,3,2,'2025-01-02 10:30、2025-01-02 11:30']]);
+ const lo=run(table,'改为各日最小值',hi.settings);
+ assert.deepEqual(lo.points,[['2025-01-01',4],['2025-01-02',-1]]);
+ const mean=run(table,'改成平均值',lo.settings);
+ assert.equal(mean.rows[1][1],13/3);
+ assert.ok(run(table,'计算每日最高和最低浓度').pending);
+ const highest=run(table,'每天最高浓度和时间，先剔除 91 这种缺测码');
+ assert.deepEqual(highest.rows,hi.rows);
+});

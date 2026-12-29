@@ -459,7 +459,7 @@ const course=(()=>{
  }
  function makeSession(brief,draft,sourceBrief=$('c-send-text').value.trim()){
    const settings=rv.parameters({mode:'auto',...params()});
-   const alerts=[...designCheck.notes(draft,sourceBrief,settings.members),
+   const alerts=[...designCheck.notes(draft,[direction(),sourceBrief].filter(Boolean).join('\n'),settings.members),
      ...intake.languageNotes(draft,[sourceBrief,direction()].filter(Boolean).join('\n'))];
    const urls=$('include-refs')?.checked?userSources.inspect(D.brief).urls.join('\n'):'';
    const references=userSources.safe(userSources.combine(D.references,urls));
@@ -494,7 +494,7 @@ const course=(()=>{
      const plan=s.trace?.current?.plan;
      const instructions=[s.direction,
        intake.languageGuide([s.sourceBrief,s.direction].filter(Boolean).join('\n')),
-       ...designCheck.notes(organized,s.sourceBrief,s.params?.members),
+       ...designCheck.notes(organized,[s.direction,s.sourceBrief].filter(Boolean).join('\n'),s.params?.members),
        plan?'分工按原有角色交付，区分试样和正式门槛。保留实验条件、分母、评分与提交时刻。':'',
        plan?.stop?'核验计划的正式样本条件和备选（须写入继续条件，与试样分开）：'+plan.stop:'',
        plan?.reviewNote?'核验计划的判断依据（尚待验证）：'+plan.reviewNote:'',
@@ -705,7 +705,7 @@ const course=(()=>{
    const previous=rv.timing(p.tasks);
    p.warnings=p.warnings.filter(w=>!previous.includes(w)&&!w.startsWith('分工')&&!w.startsWith('未收到可执行的分工')&&!w.startsWith('只列前 100 项任务'));
    p.warnings.push(...rv.timing(tasks));
-   p.tasks=tasks;s.edited=true;reShow(s);
+   p.tasks=tasks;rv.checkTotals(p,s.organizedText||s.draft);s.edited=true;reShow(s);
  }
  function fieldEditor(f={}){
    const controls=[['name','字段或变量'],['column','列名或代码'],['unit','口径 / 单位']].map(([k,label])=>
@@ -740,6 +740,7 @@ const course=(()=>{
      p.materials[i]=m;p.evidence[i]=evidence;
      delete s.reports[i];delete s.notes[i];s.join=null;
      p.warnings=p.warnings.filter(v=>!v.startsWith('未能提取材料清单'));
+     rv.checkTotals(p,s.organizedText||s.draft);
      s.edited=true;
    }
    rememberOpen(s);if(!s.open.includes(i))s.open.push(i);
@@ -752,7 +753,7 @@ const course=(()=>{
  }
  function evidencePreview(raw){
    const proposal=proofPlan.plan(raw,DB.proofSpec);
-   const campus=Object.fromEntries(proposal.checks.map(c=>[c.id,rv.evidence({source:c.source,name:c.source,kind:'data',lead:'',fields:[]},1).campus.map(t=>
+   const campus=Object.fromEntries(proposal.checks.map(c=>[c.id,rv.evidence(proofDiscover.material(c),1).campus.map(t=>
      ({name:t.name,url:t.url,status:t.status||'',access:t.requirement?.text||'',asof:t.requirement?.asof||''}))]));
    const catalog=proofDiscover.bundle(DB.routing,DB.verifySpec,campus,DB.publicFields);
    return proofRun.preview(raw,DB.proofSpec,catalog);

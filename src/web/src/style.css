@@ -221,6 +221,10 @@ dialog::backdrop{background:rgba(18,34,44,.32)}
 #pickTerm,#batchLocate{width:100%;padding:7px 11px}
 .place-list{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;font-size:14px}
 .table-wrap{max-height:56vh;overflow:auto;scrollbar-width:thin;background:#fff}
+@media(max-width:480px){
+ .share-table :is(th,td){padding-inline:5px;font-size:13px}
+ .share-table :is(th,td):first-child{max-width:32vw;white-space:normal;overflow-wrap:anywhere}
+}
 table{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;max-width:340px;overflow:hidden;text-overflow:ellipsis}
 th:first-child,td:first-child{text-align:left}

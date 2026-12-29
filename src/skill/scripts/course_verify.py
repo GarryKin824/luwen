@@ -97,12 +97,19 @@ def named(n,a):
     if n==a and n:return True
     if len(a)<3 or a not in n:return False
     return bool(re.search('[\u3400-\u9fff]',a)or re.search(r'(?:^|[^a-z0-9])'+re.escape(a)+r'(?:$|[^a-z0-9])',n))
+def identity_for(s):
+    return dict(name=s['table'],kind='data',source=s['name'],lead='',fields=s.get('fields',[]),
+                start=s.get('start'),end=s.get('end'),page=s.get('page'))
+
 def related(s):
     db=base._catalog()[0];n,t=norm(s['name']),norm(s['table'])
+    allows,period=base.catalog_gate(identity_for(s))
     rank=[]
     for item in db['tables']:
+        if not period(item):continue
         weight=10 if s['reader']=='wdi'and item['source']=='ext-world-bank-wdi'else 0
         for a in map(norm,[item['source'],item['title'],*item.get('aliases',[]),*db['aliases'].get(item['source'],[])]):
+            if not allows(item['source'],a):continue
             if a and a in (n,t):weight=max(weight,5)
             elif named(n,a)or named(t,a):weight=max(weight,2)
         if weight:rank.append((weight,item))
@@ -144,7 +151,7 @@ def catalog(s):
             if f['column']and rec and f['column'] in rec['counts']:
                 snapshots.append(dict(id=t['source'],url=rec['url'],label=rec['label'],asof=rec['date'],rows=rec['rows'],filled=rec['counts'][f['column']]))
         fields.append(dict(name=f['name'],column=f['column'],hits=top[:3],snapshots=snapshots))
-    official_rows=base.evidence(dict(name=s['table'],kind='data',source=s['name'],lead='',fields=[]),1)['campus']
+    official_rows=base.evidence(identity_for(s),1)['campus']
     return dict(refs=refs,tables=tables[:6],fields=fields,campus=[dict(name=x['name'],url=x['url'],access=(x.get('requirement')or{}).get('text',''),
         until=x.get('until')or'',status=x.get('status')or'',asof=(x.get('requirement')or{}).get('asof',''))for x in official_rows])
 def analyze(reply):

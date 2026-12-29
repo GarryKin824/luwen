@@ -37,6 +37,26 @@ def short(text, limit):
     return " ".join(text.split())
 
 
+def _next_session(plan):
+    """Align explicit future-date instructions, leaving contemporaneous inputs unchanged."""
+    scope = '。'.join([plan['question'], plan['unit'], plan['method'], *plan['steps']])
+    lead = re.compile(r'(?:下一|下个|下一个|次一)交易日|t\s*[+＋]\s*1(?![0-9])', re.I)
+    if '交易日' not in scope or not lead.search(scope):
+        return
+    for v in plan['variables']:
+        if ((not lead.search(v['name'] + v['measure']) and '次日' not in v['name'])
+                or re.search(r'已(?:前移|移位|错位|映射)|基准日键|滞后键', v['measure'])):
+            continue
+        value = re.sub(r'(^|[；;，,。])\s*(?:与|和)\s*(?:t\s*日?|当日)\s*按(?:交易日期|交易日|日期)'
+                       r'(?:匹配|对齐|合并|配对)(?=$|[；;，,。])',
+                       r'\1按交易所日历取 t 的下一交易日值', v['measure'], flags=re.I)
+        value = re.sub(r'(^|[；;，,。])(?:用于|按|将|把)?\s*(?:t(?:日)?\s*(?:与|和|、|及|到|至|→)\s*t\s*[+＋]\s*1(?:日)?|当日与次日|当日与下一交易日)'
+                       r'\s*(?:按|在|做|进行)?同(?:一)?(?:交易|日历|自然)?日(?:合并|配对|匹配|对齐)',
+                       r'\1按交易所日历把 t 与下一交易日配对，任一端缺测则剔除该对，不跨缺口顺延', value, flags=re.I)
+        if len(value) <= 500:
+            v['measure'] = value
+
+
 def clean_plan(raw):
     if not isinstance(raw, dict):
         raise ValueError("请提供结构化研究方案。")
@@ -102,6 +122,7 @@ def clean_plan(raw):
         if item.get("source"):
             v["source"] = short(item.get("source"), 100)
         result["variables"].append(v)
+    _next_session(result)
     return result
 
 
